@@ -3,16 +3,16 @@
   "game_id": "guess",
   "rules_version": "1.0",
   "suite_type": "official",
-  "suite_id": "v0.3",
-  "generated_at": "2026-12-05T11:27:46Z",
+  "suite_id": "v1.2",
+  "generated_at": "2026-12-13T16:05:55Z",
   "puzzles": [
     {
       "id": "guess-easy-01",
       "game_id": "guess",
       "tier": "easy",
-      "seed": 2130453643,
+      "seed": 1975562972,
       "difficulty_metrics": {
-        "primary": 1075,
+        "primary": 1097,
         "length": 4,
         "num_colors": 6,
         "allow_duplicates": false,
@@ -33,14 +33,14 @@
         ],
         "allow_duplicates": false,
         "max_guesses": 10,
-        "code_fingerprint": "d31f06af4c9a25189094c1f85110ecec77305dc667312ba1425ea15c2059fc37"
+        "code_fingerprint": "9f6561152ac35c1e8b9169dbc37197817038cc06062bfd2104edec9cbac3fa66"
       },
       "witness": {
         "secret_code": [
           "Y",
+          "G",
           "B",
-          "R",
-          "G"
+          "P"
         ],
         "tool_calls": [
           {
@@ -48,23 +48,23 @@
             "arguments": {
               "code": [
                 "Y",
+                "G",
                 "B",
-                "R",
-                "G"
+                "P"
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "e2198eed3bf97a2cdb9b1c39449edc31ee70bc343f88d130a1974ea37957ff26"
+      "puzzle_hash": "c9da913dfb0cdd0b21e63334e573dee53d93bf64c4dff00e9912d2e2a3114955"
     },
     {
       "id": "guess-easy-02",
       "game_id": "guess",
       "tier": "easy",
-      "seed": 760595574,
+      "seed": 2129879436,
       "difficulty_metrics": {
-        "primary": 1088,
+        "primary": 1103,
         "length": 4,
         "num_colors": 6,
         "allow_duplicates": false,
@@ -85,36 +85,88 @@
         ],
         "allow_duplicates": false,
         "max_guesses": 10,
-        "code_fingerprint": "781989e4131b378b390a07f7ad7a4a368428ae3e8a7a2ab83a683d561fb4010b"
+        "code_fingerprint": "1b386b68fe4bb635b22cd6800254972317a256cf84bfdaa575a719410e93d8a0"
       },
       "witness": {
         "secret_code": [
-          "R",
-          "O",
-          "Y",
-          "B"
+          "B",
+          "P",
+          "G",
+          "O"
         ],
         "tool_calls": [
           {
             "name": "guess",
             "arguments": {
               "code": [
-                "R",
-                "O",
-                "Y",
-                "B"
+                "B",
+                "P",
+                "G",
+                "O"
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "f1ecf430382c184f307961445a51e01d8e122890598f4d69b51503792692a70f"
+      "puzzle_hash": "c5c7b253864d8ca64fd1a8644eeb7e9459eeae33e3d559006ef25e35a6941fe7"
     },
     {
       "id": "guess-easy-03",
       "game_id": "guess",
       "tier": "easy",
-      "seed": 2025287998,
+      "seed": 1798549328,
+      "difficulty_metrics": {
+        "primary": 1089,
+        "length": 4,
+        "num_colors": 6,
+        "allow_duplicates": false,
+        "max_guesses": 10,
+        "distinct_colors": 4,
+        "repeat_count": 0,
+        "max_multiplicity": 1
+      },
+      "payload": {
+        "length": 4,
+        "colors": [
+          "R",
+          "G",
+          "B",
+          "Y",
+          "O",
+          "P"
+        ],
+        "allow_duplicates": false,
+        "max_guesses": 10,
+        "code_fingerprint": "9b761f59b5cd21eec2fca35002197305f510f92e876062b91b6b313e995e2ea4"
+      },
+      "witness": {
+        "secret_code": [
+          "O",
+          "B",
+          "R",
+          "Y"
+        ],
+        "tool_calls": [
+          {
+            "name": "guess",
+            "arguments": {
+              "code": [
+                "O",
+                "B",
+                "R",
+                "Y"
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "190fe073e8be97979084963a64b851e5944307c591413637fe28fc0a83a35a98"
+    },
+    {
+      "id": "guess-easy-04",
+      "game_id": "guess",
+      "tier": "easy",
+      "seed": 860644059,
       "difficulty_metrics": {
         "primary": 1080,
         "length": 4,
@@ -137,168 +189,12 @@
         ],
         "allow_duplicates": false,
         "max_guesses": 10,
-        "code_fingerprint": "0021dc97d2d66c069664ed062382b58acacc156529f5d6c566a69ffb16542191"
+        "code_fingerprint": "5b3b1c8ec5989c8599a526ce6ed3975ba07a5e11e1df7ee8c79601f1dd2e9366"
       },
       "witness": {
         "secret_code": [
-          "R",
-          "G",
-          "Y",
-          "O"
-        ],
-        "tool_calls": [
-          {
-            "name": "guess",
-            "arguments": {
-              "code": [
-                "R",
-                "G",
-                "Y",
-                "O"
-              ]
-            }
-          }
-        ]
-      },
-      "puzzle_hash": "968719bfeb1cce4940c5a58556c5da6b572dc6e783905cd3a48546c2d88a53a4"
-    },
-    {
-      "id": "guess-easy-04",
-      "game_id": "guess",
-      "tier": "easy",
-      "seed": 1477814654,
-      "difficulty_metrics": {
-        "primary": 1083,
-        "length": 4,
-        "num_colors": 6,
-        "allow_duplicates": false,
-        "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 0,
-        "max_multiplicity": 1
-      },
-      "payload": {
-        "length": 4,
-        "colors": [
-          "R",
-          "G",
           "B",
-          "Y",
           "O",
-          "P"
-        ],
-        "allow_duplicates": false,
-        "max_guesses": 10,
-        "code_fingerprint": "fc5ce95358dea515e635d899f896bf8fd9c0e14fe8d28d90e8485caaf84d659a"
-      },
-      "witness": {
-        "secret_code": [
-          "Y",
-          "R",
-          "O",
-          "G"
-        ],
-        "tool_calls": [
-          {
-            "name": "guess",
-            "arguments": {
-              "code": [
-                "Y",
-                "R",
-                "O",
-                "G"
-              ]
-            }
-          }
-        ]
-      },
-      "puzzle_hash": "328fe2284ebb32c54b78148a2d33eec80a15b06f634c0fe7b9ca1d99081d606a"
-    },
-    {
-      "id": "guess-easy-05",
-      "game_id": "guess",
-      "tier": "easy",
-      "seed": 1345491923,
-      "difficulty_metrics": {
-        "primary": 1087,
-        "length": 4,
-        "num_colors": 6,
-        "allow_duplicates": false,
-        "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 0,
-        "max_multiplicity": 1
-      },
-      "payload": {
-        "length": 4,
-        "colors": [
-          "R",
-          "G",
-          "B",
-          "Y",
-          "O",
-          "P"
-        ],
-        "allow_duplicates": false,
-        "max_guesses": 10,
-        "code_fingerprint": "92e03f695238700044cf9f4b3a0a5845a3aea3ae4da38d9203b279f250d3a502"
-      },
-      "witness": {
-        "secret_code": [
-          "R",
-          "Y",
-          "O",
-          "B"
-        ],
-        "tool_calls": [
-          {
-            "name": "guess",
-            "arguments": {
-              "code": [
-                "R",
-                "Y",
-                "O",
-                "B"
-              ]
-            }
-          }
-        ]
-      },
-      "puzzle_hash": "4adcaa024230ae5ee12ab4d2e7cbbd690554ed74e8e22ad56dbbac217614dc25"
-    },
-    {
-      "id": "guess-easy-06",
-      "game_id": "guess",
-      "tier": "easy",
-      "seed": 846263804,
-      "difficulty_metrics": {
-        "primary": 1090,
-        "length": 4,
-        "num_colors": 6,
-        "allow_duplicates": false,
-        "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 0,
-        "max_multiplicity": 1
-      },
-      "payload": {
-        "length": 4,
-        "colors": [
-          "R",
-          "G",
-          "B",
-          "Y",
-          "O",
-          "P"
-        ],
-        "allow_duplicates": false,
-        "max_guesses": 10,
-        "code_fingerprint": "21ec4533c8288b3f36f36d417f398aadaddae9f68062fa5d70cc1e136bb67d0c"
-      },
-      "witness": {
-        "secret_code": [
-          "Y",
-          "P",
           "G",
           "R"
         ],
@@ -307,8 +203,8 @@
             "name": "guess",
             "arguments": {
               "code": [
-                "Y",
-                "P",
+                "B",
+                "O",
                 "G",
                 "R"
               ]
@@ -316,15 +212,15 @@
           }
         ]
       },
-      "puzzle_hash": "b01f86999c1502b98e0101278ab89e66bfc9f668a2a4610fb6e6f98401e96701"
+      "puzzle_hash": "86e64a3d376ecfe815d932e2f32884286095613905b9c59d736ade1df38507c7"
     },
     {
-      "id": "guess-easy-07",
+      "id": "guess-easy-05",
       "game_id": "guess",
       "tier": "easy",
-      "seed": 1757852865,
+      "seed": 2058675822,
       "difficulty_metrics": {
-        "primary": 1092,
+        "primary": 1104,
         "length": 4,
         "num_colors": 6,
         "allow_duplicates": false,
@@ -345,149 +241,45 @@
         ],
         "allow_duplicates": false,
         "max_guesses": 10,
-        "code_fingerprint": "e47d90257c48b2f6f87133d97de3097ccc515fccaf4bcfecb6bf22db3d7a0abc"
+        "code_fingerprint": "62552cc3fa08033fa5b194cfc52734e5339f6a9149fd130e54df060c8bddb87a"
       },
       "witness": {
         "secret_code": [
-          "R",
-          "O",
           "P",
-          "G"
+          "Y",
+          "R",
+          "O"
         ],
         "tool_calls": [
           {
             "name": "guess",
             "arguments": {
               "code": [
-                "R",
-                "O",
                 "P",
-                "G"
-              ]
-            }
-          }
-        ]
-      },
-      "puzzle_hash": "2884481135ea9cda0855716b42dd871b684a7e409e8206359f99e373c7255b91"
-    },
-    {
-      "id": "guess-easy-08",
-      "game_id": "guess",
-      "tier": "easy",
-      "seed": 1411209530,
-      "difficulty_metrics": {
-        "primary": 1102,
-        "length": 4,
-        "num_colors": 6,
-        "allow_duplicates": false,
-        "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 0,
-        "max_multiplicity": 1
-      },
-      "payload": {
-        "length": 4,
-        "colors": [
-          "R",
-          "G",
-          "B",
-          "Y",
-          "O",
-          "P"
-        ],
-        "allow_duplicates": false,
-        "max_guesses": 10,
-        "code_fingerprint": "26e75689d0405ac88cd130bc2da0f4e86253dac3992d78f05096142478ecaa24"
-      },
-      "witness": {
-        "secret_code": [
-          "R",
-          "O",
-          "P",
-          "Y"
-        ],
-        "tool_calls": [
-          {
-            "name": "guess",
-            "arguments": {
-              "code": [
-                "R",
-                "O",
-                "P",
-                "Y"
-              ]
-            }
-          }
-        ]
-      },
-      "puzzle_hash": "4efe497d9448fadc7dac17cffea08594ad61efae76a8babe083132d2d64c29ed"
-    },
-    {
-      "id": "guess-easy-09",
-      "game_id": "guess",
-      "tier": "easy",
-      "seed": 61693488,
-      "difficulty_metrics": {
-        "primary": 1085,
-        "length": 4,
-        "num_colors": 6,
-        "allow_duplicates": false,
-        "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 0,
-        "max_multiplicity": 1
-      },
-      "payload": {
-        "length": 4,
-        "colors": [
-          "R",
-          "G",
-          "B",
-          "Y",
-          "O",
-          "P"
-        ],
-        "allow_duplicates": false,
-        "max_guesses": 10,
-        "code_fingerprint": "afb121fd8e63b7eeb55cccd13bcbddc9770eedd189999ffd06b69e02cffe3260"
-      },
-      "witness": {
-        "secret_code": [
-          "O",
-          "Y",
-          "R",
-          "G"
-        ],
-        "tool_calls": [
-          {
-            "name": "guess",
-            "arguments": {
-              "code": [
-                "O",
                 "Y",
                 "R",
-                "G"
+                "O"
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "54857585dfca1b1327ddc344d2782544e6e210f432524ac9566bec157ec5b7cf"
+      "puzzle_hash": "ddbf342b9a5f6e0fe4cb0c9b6b2621ccf34f8ddb80e4004bd8ac7a1669477c26"
     },
     {
       "id": "guess-medium-01",
       "game_id": "guess",
       "tier": "medium",
-      "seed": 549433781,
+      "seed": 912379780,
       "difficulty_metrics": {
-        "primary": 2151,
+        "primary": 2203,
         "length": 5,
         "num_colors": 7,
         "allow_duplicates": true,
         "max_guesses": 10,
         "distinct_colors": 2,
         "repeat_count": 3,
-        "max_multiplicity": 3
+        "max_multiplicity": 4
       },
       "payload": {
         "length": 5,
@@ -502,47 +294,47 @@
         ],
         "allow_duplicates": true,
         "max_guesses": 10,
-        "code_fingerprint": "d6a11cdba15186bab43b0921f3360f000a34e4b0cd8aefa3347b386ad91d65f9"
+        "code_fingerprint": "9de56a02a00683b24e6cc9b3ecee1e49020e1c3fb7f4c235540a781aeda72f31"
       },
       "witness": {
         "secret_code": [
-          "B",
-          "R",
-          "B",
-          "R",
-          "B"
+          "G",
+          "C",
+          "G",
+          "G",
+          "G"
         ],
         "tool_calls": [
           {
             "name": "guess",
             "arguments": {
               "code": [
-                "B",
-                "R",
-                "B",
-                "R",
-                "B"
+                "G",
+                "C",
+                "G",
+                "G",
+                "G"
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "e7d93e996f7828b2f9a26f578c487bc3bf908f955757515053cb7a174cae7134"
+      "puzzle_hash": "9377c228b3372b97a4ecd006d02e2ba17e916ce243d3b788d7d406ecaeede9ab"
     },
     {
       "id": "guess-medium-02",
       "game_id": "guess",
       "tier": "medium",
-      "seed": 1594177521,
+      "seed": 1935097942,
       "difficulty_metrics": {
-        "primary": 2150,
+        "primary": 2209,
         "length": 5,
         "num_colors": 7,
         "allow_duplicates": true,
         "max_guesses": 10,
-        "distinct_colors": 3,
-        "repeat_count": 2,
-        "max_multiplicity": 2
+        "distinct_colors": 2,
+        "repeat_count": 3,
+        "max_multiplicity": 4
       },
       "payload": {
         "length": 5,
@@ -557,47 +349,47 @@
         ],
         "allow_duplicates": true,
         "max_guesses": 10,
-        "code_fingerprint": "3b303a0f10781f898f35dd3f55df9d70b5dd5aad5f918b63812a12a4f182aebb"
+        "code_fingerprint": "14f61d94f6718c86003cb9942085644824dbe09a6946c757b5aaa731dbde604f"
       },
       "witness": {
         "secret_code": [
-          "O",
-          "O",
           "Y",
           "Y",
-          "R"
+          "Y",
+          "R",
+          "Y"
         ],
         "tool_calls": [
           {
             "name": "guess",
             "arguments": {
               "code": [
-                "O",
-                "O",
                 "Y",
                 "Y",
-                "R"
+                "Y",
+                "R",
+                "Y"
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "f08ddb35b9c015347b07bc7725edcbb39f515258da12331b7e290ad3755f7d96"
+      "puzzle_hash": "701994f59620384a744cbd5dc67ff6f135ac5f63e323a3db3c3d8d1c87227620"
     },
     {
       "id": "guess-medium-03",
       "game_id": "guess",
       "tier": "medium",
-      "seed": 836039999,
+      "seed": 1763739822,
       "difficulty_metrics": {
-        "primary": 2103,
+        "primary": 2161,
         "length": 5,
         "num_colors": 7,
         "allow_duplicates": true,
         "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 1,
-        "max_multiplicity": 2
+        "distinct_colors": 3,
+        "repeat_count": 2,
+        "max_multiplicity": 3
       },
       "payload": {
         "length": 5,
@@ -612,47 +404,47 @@
         ],
         "allow_duplicates": true,
         "max_guesses": 10,
-        "code_fingerprint": "e84332e269c43c376060668aa7b7937004fee2995a5a29b11d5007859d905080"
+        "code_fingerprint": "8536f96eb28cbb1a1951d17d530454be84e2a23bac4c63ae43c0970d0b761097"
       },
       "witness": {
         "secret_code": [
+          "O",
           "Y",
-          "G",
-          "G",
-          "C",
-          "B"
+          "Y",
+          "B",
+          "Y"
         ],
         "tool_calls": [
           {
             "name": "guess",
             "arguments": {
               "code": [
+                "O",
                 "Y",
-                "G",
-                "G",
-                "C",
-                "B"
+                "Y",
+                "B",
+                "Y"
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "96715604cc50821f939f1866a8c5d881de85a192d8b0e190eed196602e90bfc5"
+      "puzzle_hash": "c6e88a6b86b736187c65726150c39da2381f0e68e3a2d7ed81008c0eb242fabf"
     },
     {
       "id": "guess-medium-04",
       "game_id": "guess",
       "tier": "medium",
-      "seed": 2025756207,
+      "seed": 292920653,
       "difficulty_metrics": {
-        "primary": 2122,
+        "primary": 2162,
         "length": 5,
         "num_colors": 7,
         "allow_duplicates": true,
         "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 1,
-        "max_multiplicity": 2
+        "distinct_colors": 3,
+        "repeat_count": 2,
+        "max_multiplicity": 3
       },
       "payload": {
         "length": 5,
@@ -667,69 +459,14 @@
         ],
         "allow_duplicates": true,
         "max_guesses": 10,
-        "code_fingerprint": "89425ddc7704bf940982732e4176c48701c08d169e6dd8baa83a7ecab78cf709"
+        "code_fingerprint": "46eb0ff0b9a2c1dad25a7276131befd632912a75f05e2e931cc02970451b2c5f"
       },
       "witness": {
         "secret_code": [
-          "C",
-          "Y",
-          "P",
-          "B",
-          "B"
-        ],
-        "tool_calls": [
-          {
-            "name": "guess",
-            "arguments": {
-              "code": [
-                "C",
-                "Y",
-                "P",
-                "B",
-                "B"
-              ]
-            }
-          }
-        ]
-      },
-      "puzzle_hash": "048e7613a8ab290af059bdbaf350ac128d3e11a4a1db20829bddc9131fef2e14"
-    },
-    {
-      "id": "guess-medium-05",
-      "game_id": "guess",
-      "tier": "medium",
-      "seed": 1267033108,
-      "difficulty_metrics": {
-        "primary": 2096,
-        "length": 5,
-        "num_colors": 7,
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 1,
-        "max_multiplicity": 2
-      },
-      "payload": {
-        "length": 5,
-        "colors": [
           "R",
-          "G",
           "B",
-          "Y",
           "O",
-          "P",
-          "C"
-        ],
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "code_fingerprint": "aa4acf72602eb19a5e7dac39479fe54ac9077ee06b09b12e54394b279f304d18"
-      },
-      "witness": {
-        "secret_code": [
-          "Y",
-          "G",
-          "G",
-          "B",
+          "O",
           "O"
         ],
         "tool_calls": [
@@ -737,31 +474,31 @@
             "name": "guess",
             "arguments": {
               "code": [
-                "Y",
-                "G",
-                "G",
+                "R",
                 "B",
+                "O",
+                "O",
                 "O"
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "67d7655381b4affecb5fa865270d082f864e8a69685f98d115fd2132d251fde5"
+      "puzzle_hash": "98673c136c3226079943f0ad9874e22b81422f6b0e41bb21242168db9b0accb4"
     },
     {
-      "id": "guess-medium-06",
+      "id": "guess-medium-05",
       "game_id": "guess",
       "tier": "medium",
-      "seed": 1779383861,
+      "seed": 740061765,
       "difficulty_metrics": {
-        "primary": 2077,
+        "primary": 2120,
         "length": 5,
         "num_colors": 7,
         "allow_duplicates": true,
         "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 1,
+        "distinct_colors": 3,
+        "repeat_count": 2,
         "max_multiplicity": 2
       },
       "payload": {
@@ -777,14 +514,14 @@
         ],
         "allow_duplicates": true,
         "max_guesses": 10,
-        "code_fingerprint": "101ae0905032ef3ad1584431e40464d4a970f563243dc51f9fc046a4d5a5d207"
+        "code_fingerprint": "c35e3d1c5b1a569b611d0d0552ee0abad5164b237bcb471c4acc9424b0ef847c"
       },
       "witness": {
         "secret_code": [
           "R",
           "G",
-          "B",
-          "P",
+          "O",
+          "O",
           "R"
         ],
         "tool_calls": [
@@ -794,195 +531,30 @@
               "code": [
                 "R",
                 "G",
-                "B",
-                "P",
+                "O",
+                "O",
                 "R"
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "e5ddb5bae88911168448c78385c0f42e2f793301cee65ac3df46a0ce83d50dae"
-    },
-    {
-      "id": "guess-medium-07",
-      "game_id": "guess",
-      "tier": "medium",
-      "seed": 518381386,
-      "difficulty_metrics": {
-        "primary": 2104,
-        "length": 5,
-        "num_colors": 7,
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 1,
-        "max_multiplicity": 2
-      },
-      "payload": {
-        "length": 5,
-        "colors": [
-          "R",
-          "G",
-          "B",
-          "Y",
-          "O",
-          "P",
-          "C"
-        ],
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "code_fingerprint": "9939ff4faabb3b030eeb0badba76aa62720eb046c0733a916d6e8407c94f3db2"
-      },
-      "witness": {
-        "secret_code": [
-          "G",
-          "O",
-          "C",
-          "G",
-          "P"
-        ],
-        "tool_calls": [
-          {
-            "name": "guess",
-            "arguments": {
-              "code": [
-                "G",
-                "O",
-                "C",
-                "G",
-                "P"
-              ]
-            }
-          }
-        ]
-      },
-      "puzzle_hash": "97f85ca2972931a98b63c9a89e5d223b70703804599bd988fc05621391a92a2f"
-    },
-    {
-      "id": "guess-medium-08",
-      "game_id": "guess",
-      "tier": "medium",
-      "seed": 1674470502,
-      "difficulty_metrics": {
-        "primary": 2086,
-        "length": 5,
-        "num_colors": 7,
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 1,
-        "max_multiplicity": 2
-      },
-      "payload": {
-        "length": 5,
-        "colors": [
-          "R",
-          "G",
-          "B",
-          "Y",
-          "O",
-          "P",
-          "C"
-        ],
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "code_fingerprint": "0503c9bfe754bc75f16a63c1d5aa70e108f0898048645e60179ecc6ab06f8fec"
-      },
-      "witness": {
-        "secret_code": [
-          "R",
-          "C",
-          "R",
-          "G",
-          "O"
-        ],
-        "tool_calls": [
-          {
-            "name": "guess",
-            "arguments": {
-              "code": [
-                "R",
-                "C",
-                "R",
-                "G",
-                "O"
-              ]
-            }
-          }
-        ]
-      },
-      "puzzle_hash": "7681035389d5ba2a761782cbdad65065d899be099804a880df99e099300c14da"
-    },
-    {
-      "id": "guess-medium-09",
-      "game_id": "guess",
-      "tier": "medium",
-      "seed": 499968,
-      "difficulty_metrics": {
-        "primary": 2095,
-        "length": 5,
-        "num_colors": 7,
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 1,
-        "max_multiplicity": 2
-      },
-      "payload": {
-        "length": 5,
-        "colors": [
-          "R",
-          "G",
-          "B",
-          "Y",
-          "O",
-          "P",
-          "C"
-        ],
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "code_fingerprint": "0575fccbb6028fcb202a429e7ba6562ac6c72e025345dfc1d41c9e60b1320e6b"
-      },
-      "witness": {
-        "secret_code": [
-          "C",
-          "G",
-          "B",
-          "Y",
-          "G"
-        ],
-        "tool_calls": [
-          {
-            "name": "guess",
-            "arguments": {
-              "code": [
-                "C",
-                "G",
-                "B",
-                "Y",
-                "G"
-              ]
-            }
-          }
-        ]
-      },
-      "puzzle_hash": "f881e99a1bb13dd64525b603d91df5b47cc37929c045c9ca17af8ff74fdf2cef"
+      "puzzle_hash": "e6468bba15dca0a94437fdf537a543f24ae255121346e3318865456fa3fab8f9"
     },
     {
       "id": "guess-hard-01",
       "game_id": "guess",
       "tier": "hard",
-      "seed": 1165703815,
+      "seed": 1504439199,
       "difficulty_metrics": {
-        "primary": 3129,
+        "primary": 3198,
         "length": 6,
         "num_colors": 8,
         "allow_duplicates": true,
         "max_guesses": 10,
-        "distinct_colors": 5,
-        "repeat_count": 1,
-        "max_multiplicity": 2
+        "distinct_colors": 4,
+        "repeat_count": 2,
+        "max_multiplicity": 3
       },
       "payload": {
         "length": 6,
@@ -998,49 +570,49 @@
         ],
         "allow_duplicates": true,
         "max_guesses": 10,
-        "code_fingerprint": "5455d3470277f1efe02676692d92d501e0e8df356a9cdd30b22e25445339a650"
+        "code_fingerprint": "de281a395e6dbd8dcb6f57dcbc6d07f0e94d404c4e6f444383777ae714d9e543"
       },
       "witness": {
         "secret_code": [
-          "R",
-          "C",
-          "B",
-          "P",
+          "W",
           "O",
-          "O"
+          "O",
+          "B",
+          "O",
+          "C"
         ],
         "tool_calls": [
           {
             "name": "guess",
             "arguments": {
               "code": [
-                "R",
-                "C",
-                "B",
-                "P",
+                "W",
                 "O",
-                "O"
+                "O",
+                "B",
+                "O",
+                "C"
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "350168c23cea6fe3f1e0e69d03c44318dc8aafa07a6706c4c059532ffb4b72de"
+      "puzzle_hash": "b36b3a20ad77cfea44dd2bf180db44225930a00d3884c5396c691521966a3ba3"
     },
     {
       "id": "guess-hard-02",
       "game_id": "guess",
       "tier": "hard",
-      "seed": 711003776,
+      "seed": 1559889211,
       "difficulty_metrics": {
-        "primary": 3197,
+        "primary": 3172,
         "length": 6,
         "num_colors": 8,
         "allow_duplicates": true,
         "max_guesses": 10,
-        "distinct_colors": 3,
-        "repeat_count": 3,
-        "max_multiplicity": 3
+        "distinct_colors": 4,
+        "repeat_count": 2,
+        "max_multiplicity": 2
       },
       "payload": {
         "length": 6,
@@ -1056,42 +628,42 @@
         ],
         "allow_duplicates": true,
         "max_guesses": 10,
-        "code_fingerprint": "7a660654b0388e6346b45abca6c624f592f0f67f784ff03e75f48913505c5860"
+        "code_fingerprint": "81e586e36d7b7c1fc52d1e8c868b85a4a7a8149b836952b9baf9d028d3a9b563"
       },
       "witness": {
         "secret_code": [
-          "Y",
+          "C",
           "G",
-          "Y",
-          "O",
-          "O",
-          "Y"
+          "P",
+          "P",
+          "W",
+          "G"
         ],
         "tool_calls": [
           {
             "name": "guess",
             "arguments": {
               "code": [
-                "Y",
+                "C",
                 "G",
-                "Y",
-                "O",
-                "O",
-                "Y"
+                "P",
+                "P",
+                "W",
+                "G"
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "e6799830a7062edd4344365d32a2dcbf87a017e60229c306322c89a7e1427b53"
+      "puzzle_hash": "e7a96f11fe7e13fe5344a729402961469f4533293aee6e534359ba5a13600b1b"
     },
     {
       "id": "guess-hard-03",
       "game_id": "guess",
       "tier": "hard",
-      "seed": 896853324,
+      "seed": 1506085930,
       "difficulty_metrics": {
-        "primary": 3142,
+        "primary": 3172,
         "length": 6,
         "num_colors": 8,
         "allow_duplicates": true,
@@ -1114,363 +686,15 @@
         ],
         "allow_duplicates": true,
         "max_guesses": 10,
-        "code_fingerprint": "2cf736981c315e6d3e6d36cb842c370018c96dca803a30ebb3c67893cd37222a"
+        "code_fingerprint": "fd988da35b0c35b408bfb5ab68af68f33e755d8b8f68e4118aa2eb103bf0e6de"
       },
       "witness": {
         "secret_code": [
-          "O",
-          "R",
-          "G",
-          "G",
           "C",
-          "O"
-        ],
-        "tool_calls": [
-          {
-            "name": "guess",
-            "arguments": {
-              "code": [
-                "O",
-                "R",
-                "G",
-                "G",
-                "C",
-                "O"
-              ]
-            }
-          }
-        ]
-      },
-      "puzzle_hash": "f5ad9a3234e489bfc59778ecc790268498f993ff5d650cbedb7fb44893d89a28"
-    },
-    {
-      "id": "guess-hard-04",
-      "game_id": "guess",
-      "tier": "hard",
-      "seed": 895310707,
-      "difficulty_metrics": {
-        "primary": 3099,
-        "length": 6,
-        "num_colors": 8,
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "distinct_colors": 5,
-        "repeat_count": 1,
-        "max_multiplicity": 2
-      },
-      "payload": {
-        "length": 6,
-        "colors": [
-          "R",
-          "G",
-          "B",
-          "Y",
           "O",
-          "P",
+          "O",
+          "R",
           "C",
-          "W"
-        ],
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "code_fingerprint": "c7a7836118ba279ee1f7db836baebb2e689df70f54490dec0b5188c6306b77e3"
-      },
-      "witness": {
-        "secret_code": [
-          "R",
-          "O",
-          "B",
-          "W",
-          "R",
-          "G"
-        ],
-        "tool_calls": [
-          {
-            "name": "guess",
-            "arguments": {
-              "code": [
-                "R",
-                "O",
-                "B",
-                "W",
-                "R",
-                "G"
-              ]
-            }
-          }
-        ]
-      },
-      "puzzle_hash": "9d93abf390386ad0e9359e24b4f84a2c01e6b04731e0595a3c9f7567dbbfe63b"
-    },
-    {
-      "id": "guess-hard-05",
-      "game_id": "guess",
-      "tier": "hard",
-      "seed": 1203015232,
-      "difficulty_metrics": {
-        "primary": 3190,
-        "length": 6,
-        "num_colors": 8,
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 2,
-        "max_multiplicity": 2
-      },
-      "payload": {
-        "length": 6,
-        "colors": [
-          "R",
-          "G",
-          "B",
-          "Y",
-          "O",
-          "P",
-          "C",
-          "W"
-        ],
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "code_fingerprint": "c523a7a291a42f96b72f95776a27210b44a2501ab461caef1d7a728c363caa75"
-      },
-      "witness": {
-        "secret_code": [
-          "W",
-          "O",
-          "C",
-          "W",
-          "Y",
-          "Y"
-        ],
-        "tool_calls": [
-          {
-            "name": "guess",
-            "arguments": {
-              "code": [
-                "W",
-                "O",
-                "C",
-                "W",
-                "Y",
-                "Y"
-              ]
-            }
-          }
-        ]
-      },
-      "puzzle_hash": "9dbf53bc242999e6162d4e90a3d137562491a11610d9adb201645307d6c9fa0c"
-    },
-    {
-      "id": "guess-hard-06",
-      "game_id": "guess",
-      "tier": "hard",
-      "seed": 206444113,
-      "difficulty_metrics": {
-        "primary": 3121,
-        "length": 6,
-        "num_colors": 8,
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 2,
-        "max_multiplicity": 2
-      },
-      "payload": {
-        "length": 6,
-        "colors": [
-          "R",
-          "G",
-          "B",
-          "Y",
-          "O",
-          "P",
-          "C",
-          "W"
-        ],
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "code_fingerprint": "c0c6ae5bf6988bce4ef45f212fc691dbe1ee3a32d1973d6c7c882944fc8eb4dc"
-      },
-      "witness": {
-        "secret_code": [
-          "G",
-          "Y",
-          "R",
-          "Y",
-          "O",
-          "G"
-        ],
-        "tool_calls": [
-          {
-            "name": "guess",
-            "arguments": {
-              "code": [
-                "G",
-                "Y",
-                "R",
-                "Y",
-                "O",
-                "G"
-              ]
-            }
-          }
-        ]
-      },
-      "puzzle_hash": "7a9d5a82284076e930993f16628da7731a518b0ddce33a24cbe4502156514772"
-    },
-    {
-      "id": "guess-hard-07",
-      "game_id": "guess",
-      "tier": "hard",
-      "seed": 93348557,
-      "difficulty_metrics": {
-        "primary": 3188,
-        "length": 6,
-        "num_colors": 8,
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 2,
-        "max_multiplicity": 3
-      },
-      "payload": {
-        "length": 6,
-        "colors": [
-          "R",
-          "G",
-          "B",
-          "Y",
-          "O",
-          "P",
-          "C",
-          "W"
-        ],
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "code_fingerprint": "196ca802da53d77e18cb21275c7143b52ea921cd0a5f950b2b606099b3b3ea57"
-      },
-      "witness": {
-        "secret_code": [
-          "P",
-          "W",
-          "O",
-          "G",
-          "G",
-          "G"
-        ],
-        "tool_calls": [
-          {
-            "name": "guess",
-            "arguments": {
-              "code": [
-                "P",
-                "W",
-                "O",
-                "G",
-                "G",
-                "G"
-              ]
-            }
-          }
-        ]
-      },
-      "puzzle_hash": "8d2825f040332723939b43da2acf15a80cf81fbef5c91d4e8fc20eb26e13b837"
-    },
-    {
-      "id": "guess-hard-08",
-      "game_id": "guess",
-      "tier": "hard",
-      "seed": 764117042,
-      "difficulty_metrics": {
-        "primary": 3156,
-        "length": 6,
-        "num_colors": 8,
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 2,
-        "max_multiplicity": 2
-      },
-      "payload": {
-        "length": 6,
-        "colors": [
-          "R",
-          "G",
-          "B",
-          "Y",
-          "O",
-          "P",
-          "C",
-          "W"
-        ],
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "code_fingerprint": "051bfdc7b34a6f6258c16ce331ab5754d2801ecba0e1ff4272f0eaf1f378861b"
-      },
-      "witness": {
-        "secret_code": [
-          "G",
-          "W",
-          "W",
-          "Y",
-          "R",
-          "G"
-        ],
-        "tool_calls": [
-          {
-            "name": "guess",
-            "arguments": {
-              "code": [
-                "G",
-                "W",
-                "W",
-                "Y",
-                "R",
-                "G"
-              ]
-            }
-          }
-        ]
-      },
-      "puzzle_hash": "b580f4b608a4708068e9d2a5198117f164ba27daa25e1bfd8730df75826cf4c7"
-    },
-    {
-      "id": "guess-hard-09",
-      "game_id": "guess",
-      "tier": "hard",
-      "seed": 1300132804,
-      "difficulty_metrics": {
-        "primary": 3141,
-        "length": 6,
-        "num_colors": 8,
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 2,
-        "max_multiplicity": 3
-      },
-      "payload": {
-        "length": 6,
-        "colors": [
-          "R",
-          "G",
-          "B",
-          "Y",
-          "O",
-          "P",
-          "C",
-          "W"
-        ],
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "code_fingerprint": "95e6478e43a2448bf4db4226340a655900ce82d968f465756c199236506fb244"
-      },
-      "witness": {
-        "secret_code": [
-          "G",
-          "O",
-          "G",
-          "R",
-          "G",
           "P"
         ],
         "tool_calls": [
@@ -1478,18 +702,134 @@
             "name": "guess",
             "arguments": {
               "code": [
-                "G",
+                "C",
                 "O",
-                "G",
+                "O",
                 "R",
-                "G",
+                "C",
                 "P"
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "9507b11f6a914285959bc075041459cf870e19cbafa32d0f6799e3bb1f02cb11"
+      "puzzle_hash": "4a40057d9b7b577498fe6ba286481808ef8f141ed475fd13a443676a2c2595b0"
+    },
+    {
+      "id": "guess-hard-04",
+      "game_id": "guess",
+      "tier": "hard",
+      "seed": 1359886392,
+      "difficulty_metrics": {
+        "primary": 3173,
+        "length": 6,
+        "num_colors": 8,
+        "allow_duplicates": true,
+        "max_guesses": 10,
+        "distinct_colors": 4,
+        "repeat_count": 2,
+        "max_multiplicity": 3
+      },
+      "payload": {
+        "length": 6,
+        "colors": [
+          "R",
+          "G",
+          "B",
+          "Y",
+          "O",
+          "P",
+          "C",
+          "W"
+        ],
+        "allow_duplicates": true,
+        "max_guesses": 10,
+        "code_fingerprint": "bd75b21fc9fceaccfe36283615352f1a76d9c4d91867c398fdc8b318b48a1667"
+      },
+      "witness": {
+        "secret_code": [
+          "B",
+          "W",
+          "O",
+          "B",
+          "P",
+          "B"
+        ],
+        "tool_calls": [
+          {
+            "name": "guess",
+            "arguments": {
+              "code": [
+                "B",
+                "W",
+                "O",
+                "B",
+                "P",
+                "B"
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "7e33a195f5bbf47c2b68997033eba44224755b656efe4cd9ae4d24609b52c01a"
+    },
+    {
+      "id": "guess-hard-05",
+      "game_id": "guess",
+      "tier": "hard",
+      "seed": 2074840906,
+      "difficulty_metrics": {
+        "primary": 3148,
+        "length": 6,
+        "num_colors": 8,
+        "allow_duplicates": true,
+        "max_guesses": 10,
+        "distinct_colors": 4,
+        "repeat_count": 2,
+        "max_multiplicity": 2
+      },
+      "payload": {
+        "length": 6,
+        "colors": [
+          "R",
+          "G",
+          "B",
+          "Y",
+          "O",
+          "P",
+          "C",
+          "W"
+        ],
+        "allow_duplicates": true,
+        "max_guesses": 10,
+        "code_fingerprint": "ae8b5d072a35df4ff06d84b5fa6c648281329bce20e458d6de6b51186cdda8c6"
+      },
+      "witness": {
+        "secret_code": [
+          "R",
+          "Y",
+          "W",
+          "Y",
+          "W",
+          "G"
+        ],
+        "tool_calls": [
+          {
+            "name": "guess",
+            "arguments": {
+              "code": [
+                "R",
+                "Y",
+                "W",
+                "Y",
+                "W",
+                "G"
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "cbfc1545816f90ae04dacd02418b86d3c78fd0cb3b1428e9ff1b65fedc2eecd5"
     }
   ]
 }

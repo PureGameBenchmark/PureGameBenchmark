@@ -744,7 +744,7 @@ def test_generate_puzzle_respects_deadline_mono() -> None:
         pass
 
 
-def test_generate_27_loopy_suite_under_budget(tmp_path: Path) -> None:
+def test_generate_15_loopy_suite_under_budget(tmp_path: Path) -> None:
     reg = GameRegistry().discover_builtins()
     assert "loopy" in reg
 
@@ -755,12 +755,12 @@ def test_generate_27_loopy_suite_under_budget(tmp_path: Path) -> None:
         custom_dir,
         suite_type="custom",
         games=["loopy"],
-        per_tier=9,
+        per_tier=5,
         seed=20261205,
         max_workers=1,
     )
     elapsed = time.monotonic() - t0
-    assert elapsed < 8.0, f"27 loopy puzzles took {elapsed:.2f}s (expected < 8.0s)"
+    assert elapsed < 8.0, f"15 loopy puzzles took {elapsed:.2f}s (expected < 8.0s)"
 
     paths = RuntimePaths(
         config_path=tmp_path / "config.yaml",
@@ -772,9 +772,9 @@ def test_generate_27_loopy_suite_under_budget(tmp_path: Path) -> None:
     )
     loaded = load_suite("custom", paths, games=["loopy"], verify_hash=True)
     puzzles = loaded.puzzles_by_game["loopy"]
-    assert len(puzzles) == 27
+    assert len(puzzles) == 15
 
-    errors = verify_suite(reg, loaded, require_27=True)
+    errors = verify_suite(reg, loaded, require_official_counts=True)
     assert not errors, f"verify_suite failed: {errors}"
 
     seen_hashes: set[str] = set()

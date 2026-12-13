@@ -700,7 +700,7 @@ def test_generate_puzzle_respects_deadline_mono() -> None:
     raise AssertionError("Expected TimeoutError when deadline_mono is already expired.")
 
 
-def test_generate_27_minesweeper_suite_under_budget(tmp_path: Path) -> None:
+def test_generate_15_minesweeper_suite_under_budget(tmp_path: Path) -> None:
     registry = GameRegistry().discover_builtins()
     assert "minesweeper" in registry
 
@@ -711,13 +711,13 @@ def test_generate_27_minesweeper_suite_under_budget(tmp_path: Path) -> None:
         custom_dir,
         suite_type="custom",
         games=["minesweeper"],
-        per_tier=9,
+        per_tier=5,
         seed=20261205,
         max_workers=1,
     )
     elapsed = time.monotonic() - t0
     assert elapsed < 5.0, (
-        f"27-puzzle single-process minesweeper generation took {elapsed:.2f}s (target < 5s)"
+        f"15-puzzle single-process minesweeper generation took {elapsed:.2f}s (target < 5s)"
     )
 
     paths = RuntimePaths(
@@ -730,8 +730,8 @@ def test_generate_27_minesweeper_suite_under_budget(tmp_path: Path) -> None:
     )
     loaded = load_suite("custom", paths, games=["minesweeper"], verify_hash=True)
     puzzles = loaded.puzzles_by_game["minesweeper"]
-    assert len(puzzles) == 27
-    assert verify_suite(registry, loaded, require_27=True) == []
+    assert len(puzzles) == 15
+    assert verify_suite(registry, loaded, require_official_counts=True) == []
 
     # Verify tier specs, monotonic primary bands, distinct hashes, and zero-guess solvability
     seen_hashes: set[str] = set()

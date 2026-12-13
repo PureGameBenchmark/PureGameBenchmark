@@ -301,10 +301,15 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
           )[0]
         : null;
 
+    const defaultSuiteVersion =
+      data.official?.suite_version || data.active_suite_version || "v1.2";
+    const defaultRulesVersion =
+      data.official?.rules_version || data.active_rules_version || "2.0";
+
     const cohortOptions = groups
       .map(
         (g, idx) =>
-          `<option value="${idx}" ${idx === cohortIdx ? "selected" : ""}>suite ${escHtml(g.suite_version || "v0")} · rules ${escHtml(g.rules_version || "1.0")} (${g.leaderboard.length} models${g.partial_leaderboard?.length ? ` + ${g.partial_leaderboard.length} partial` : ""})</option>`,
+          `<option value="${idx}" ${idx === cohortIdx ? "selected" : ""}>suite ${escHtml(g.suite_version || defaultSuiteVersion)} · rules ${escHtml(g.rules_version || defaultRulesVersion)} (${g.leaderboard.length} models${g.partial_leaderboard?.length ? ` + ${g.partial_leaderboard.length} partial` : ""})</option>`,
       )
       .join("");
 
@@ -364,14 +369,14 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
             <span class="kpi-label">Active Cohort</span>
             <strong class="kpi-value">${
               suiteType === "official"
-                ? escHtml(activeCohort?.suite_version || "official")
+                ? escHtml(activeCohort?.suite_version || defaultSuiteVersion)
                 : suiteType === "legacy"
                   ? "legacy"
                   : escHtml(customSuiteId || "custom")
             }</strong>
             <span class="kpi-meta">${
               suiteType === "official"
-                ? `rules ${escHtml(activeCohort?.rules_version || "1.0")}`
+                ? `rules ${escHtml(activeCohort?.rules_version || defaultRulesVersion)}`
                 : suiteType === "legacy"
                   ? "Imported Historical Results (no 3D replay)"
                   : "Procedural Custom Suite"
@@ -404,7 +409,7 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
 
             ${
               suiteType === "official"
-                ? `<select id="lb-cohort" class="select-input" aria-label="Official cohort version">${cohortOptions || `<option value="0">No official cohorts</option>`}</select>`
+                ? `<select id="lb-cohort" class="select-input" aria-label="Official cohort version">${cohortOptions || `<option value="0">suite ${escHtml(defaultSuiteVersion)} · rules ${escHtml(defaultRulesVersion)} (0 models)</option>`}</select>`
                 : suiteType === "custom"
                   ? `<select id="lb-custom-suite" class="select-input" aria-label="Custom suite">${customOptions || `<option value="">No custom suites</option>`}</select>`
                   : `<span class="pill badge-neutral" id="lb-legacy-note">Imported historical results · no 3D replay</span>`

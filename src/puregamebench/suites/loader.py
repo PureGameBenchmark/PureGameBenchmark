@@ -11,6 +11,7 @@ from typing import Any, Literal
 
 from puregamebench.core.paths import RuntimePaths
 from puregamebench.core.protocol import (
+    OFFICIAL_PUZZLES_PER_TIER,
     GamePlugin,
     PuzzleSpec,
     StepBudget,
@@ -417,12 +418,16 @@ def check_monotonic_tiers(
 def verify_suite(
     registry: GameRegistry,
     loaded: LoadedSuite,
-    require_27: bool = True,
+    require_official_counts: bool = True,
+    *,
+    expected_per_tier: int = OFFICIAL_PUZZLES_PER_TIER,
 ) -> list[str]:
     """Validate a loaded suite against registered plugins, returning error messages."""
     errors: list[str] = []
     if not loaded.puzzles_by_game:
         return ["Loaded suite contains no games."]
+
+    expected_total = expected_per_tier * len(TIERS)
 
     for game_id, puzzles in loaded.puzzles_by_game.items():
         try:
@@ -452,16 +457,16 @@ def verify_suite(
             if primary_val is not None and puzzle.tier in primaries:
                 primaries[puzzle.tier].append(primary_val)
 
-        if require_27:
+        if require_official_counts:
             for tier in TIERS:
-                if counts[tier] != 9:
+                if counts[tier] != expected_per_tier:
                     errors.append(
-                        f"[{game_id}] Tier {tier!r} expected 9 puzzles for 27-puzzle suite, "
-                        f"got {counts[tier]}."
+                        f"[{game_id}] Tier {tier!r} expected {expected_per_tier} puzzles "
+                        f"for {expected_total}-puzzle suite, got {counts[tier]}."
                     )
-            if len(puzzles) != 27:
+            if len(puzzles) != expected_total:
                 errors.append(
-                    f"[{game_id}] Expected 27 total puzzles, got {len(puzzles)}."
+                    f"[{game_id}] Expected {expected_total} total puzzles, got {len(puzzles)}."
                 )
 
         errors.extend(check_monotonic_tiers(game_id, primaries))

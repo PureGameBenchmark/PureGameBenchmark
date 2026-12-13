@@ -470,7 +470,7 @@ class TestGenerateSuiteGuardsAndAtomicity:
         loaded = load_suite("custom", paths, verify_hash=True)
         assert len(loaded.puzzles_by_game["g1"]) == 6
         assert len(loaded.puzzles_by_game["g2"]) == 6
-        assert verify_suite(reg, loaded, require_27=False) == []
+        assert verify_suite(reg, loaded, require_official_counts=False) == []
 
 
 class TestVerifySuite:
@@ -479,7 +479,7 @@ class TestVerifySuite:
         plugin: _TopLevelFakePlugin,
         tmp_path: Path,
         *,
-        per_tier: int = 9,
+        per_tier: int = 5,
         suite_type: str = "official",
     ) -> LoadedSuite:
         paths = _make_paths(tmp_path)
@@ -498,19 +498,19 @@ class TestVerifySuite:
         )
         return load_suite(suite_type, paths, verify_hash=True)  # type: ignore[arg-type]
 
-    def test_valid_27_official_suite_passes_verify_suite(self, tmp_path: Path) -> None:
+    def test_valid_15_official_suite_passes_verify_suite(self, tmp_path: Path) -> None:
         plugin = _TopLevelFakePlugin("g1")
         reg = _make_registry(plugin)
-        loaded = self._build_loaded(plugin, tmp_path, per_tier=9)
-        assert verify_suite(reg, loaded, require_27=True) == []
+        loaded = self._build_loaded(plugin, tmp_path, per_tier=5)
+        assert verify_suite(reg, loaded, require_official_counts=True) == []
 
     def test_official_tier_shortage_returns_explicit_error(self, tmp_path: Path) -> None:
         plugin = _TopLevelFakePlugin("g1")
         reg = _make_registry(plugin)
-        loaded = self._build_loaded(plugin, tmp_path, per_tier=8)
-        errors = verify_suite(reg, loaded, require_27=True)
+        loaded = self._build_loaded(plugin, tmp_path, per_tier=4)
+        errors = verify_suite(reg, loaded, require_official_counts=True)
         assert errors
-        assert any("9" in err and ("easy" in err or "27" in err) for err in errors)
+        assert any("5" in err and ("easy" in err or "15" in err) for err in errors)
 
     def test_witness_exceeding_max_steps_returns_error(self, tmp_path: Path) -> None:
         # Build suite with generous limits, then verify with tight max_steps=2.
@@ -519,7 +519,7 @@ class TestVerifySuite:
 
         tight_plugin = _TopLevelFakePlugin("g1", max_steps=2)
         tight_reg = _make_registry(tight_plugin)
-        errors = verify_suite(tight_reg, loaded, require_27=False)
+        errors = verify_suite(tight_reg, loaded, require_official_counts=False)
         assert errors
         assert any("out_of_steps" in err.lower() or "witness" in err.lower() for err in errors)
 
@@ -550,7 +550,7 @@ class TestVerifySuite:
             puzzles_by_game={"g1": [puzzle]},
             suite_type="custom",
         )
-        errors = verify_suite(reg, loaded, require_27=False)
+        errors = verify_suite(reg, loaded, require_official_counts=False)
         assert errors
         assert any("out_of_calls" in err.lower() for err in errors)
 
@@ -582,7 +582,7 @@ class TestVerifySuite:
             puzzles_by_game={"g1": [puzzle]},
             suite_type="custom",
         )
-        assert verify_suite(reg, loaded, require_27=False) == []
+        assert verify_suite(reg, loaded, require_official_counts=False) == []
 
     def test_puzzle_hash_mismatch_and_verify_puzzle_error(self) -> None:
         plugin = _TopLevelFakePlugin("g1", reject_verify=True)
@@ -606,7 +606,7 @@ class TestVerifySuite:
             puzzles_by_game={"g1": [puzzle]},
             suite_type="custom",
         )
-        errors = verify_suite(reg, loaded, require_27=False)
+        errors = verify_suite(reg, loaded, require_official_counts=False)
         assert any("puzzle_hash" in err for err in errors)
         assert any("forced reject_verify failure" in err for err in errors)
 
@@ -641,7 +641,7 @@ class TestVerifySuite:
             },
             suite_type="custom",
         )
-        errors_overlap = verify_suite(reg, overlap_loaded, require_27=False)
+        errors_overlap = verify_suite(reg, overlap_loaded, require_official_counts=False)
         assert any("monotonic" in err.lower() for err in errors_overlap)
 
         bool_loaded = LoadedSuite(
@@ -652,7 +652,7 @@ class TestVerifySuite:
             puzzles_by_game={"g1": [make_p(1, "easy", True)]},
             suite_type="custom",
         )
-        errors_bool = verify_suite(reg, bool_loaded, require_27=False)
+        errors_bool = verify_suite(reg, bool_loaded, require_official_counts=False)
         assert any("primary" in err for err in errors_bool)
 
     def test_witness_exceeding_step_budget_delta_fails_even_if_plugin_claims_solved(
@@ -693,7 +693,7 @@ class TestVerifySuite:
             puzzles_by_game={"g1": [puzzle]},
             suite_type="custom",
         )
-        errors = verify_suite(reg, loaded, require_27=False)
+        errors = verify_suite(reg, loaded, require_official_counts=False)
         assert any("remaining_steps" in err or "budget" in err.lower() for err in errors)
 
     def test_seeded_custom_generation_is_deterministic_and_inline_plugin_works(
@@ -830,7 +830,7 @@ class TestVerifySuite:
                 puzzles_by_game={"g1": [puzzle]},
                 suite_type="custom",
             )
-            errors = verify_suite(reg, loaded, require_27=False)
+            errors = verify_suite(reg, loaded, require_official_counts=False)
             assert errors, f"Expected error for witness={bad_witness!r}"
             assert any("tool_calls" in err for err in errors)
 
@@ -961,7 +961,7 @@ class TestVerifySuite:
             puzzles_by_game={"g1": [puzzle]},
             suite_type="custom",
         )
-        errors = verify_suite(reg, loaded, require_27=False)
+        errors = verify_suite(reg, loaded, require_official_counts=False)
         assert any("out_of_chances" in err.lower() for err in errors)
 
     def test_witness_respects_max_batch_size_propagation(self) -> None:
@@ -1004,7 +1004,7 @@ class TestVerifySuite:
             suite_type="custom",
         )
         errors = verify_suite(
-            _make_registry(tight_plugin), bad_loaded, require_27=False
+            _make_registry(tight_plugin), bad_loaded, require_official_counts=False
         )
         assert observed_batch_sizes == [2]
         assert any("out_of_calls" in err.lower() for err in errors)
@@ -1037,6 +1037,6 @@ class TestVerifySuite:
             puzzles_by_game={"g1": [good_puzzle]},
             suite_type="custom",
         )
-        assert verify_suite(_make_registry(good_plugin), good_loaded, require_27=False) == []
+        assert verify_suite(_make_registry(good_plugin), good_loaded, require_official_counts=False) == []
         assert observed_batch_sizes == [2, 2]
 

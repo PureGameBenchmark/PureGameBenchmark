@@ -9,7 +9,7 @@ PureGameBenchmark（`pgb`）是一个完全基于纯 Python 游戏引擎与标�
 ```mermaid
 flowchart TD
     CLI["CLI 入口 (pgb / run.py 兼容层)"] --> Reg["GameRegistry (19 款内置插件)"]
-    CLI --> SuiteMgr["Suites 模块 (official v1.1 / custom)"]
+    CLI --> SuiteMgr["Suites 模块 (official v1.2 / custom)"]
     CLI --> Orch["Orchestrator (1..N 模型并发调度)"]
 
     Orch --> Runner["run_level 主循环 (Tool Use / 预算与终局裁决)"]
@@ -74,7 +74,7 @@ src/puregamebench/
 
 ### 3.1 双题库生命周期（`official` vs `custom`）
 
-- **`official` 公开冻结题库**：位于 `suites/official/`（打包进 wheel 的 `puregamebench/_bundled/official`），当前版本为 **`v1.1`**，包含 **19 款游戏 × 27 题 = 513 题**（每款 `easy/medium/hard` 各 9 题；12 款核心 + 7 款 `OPT_IN_ONLY_GAMES`）。原有 16 款 `v1.0` JSON 逐字节不变，`cli.py` 通过 `HISTORICAL_OFFICIAL_MANIFEST_GAMES` 保留历史 `v1.0` 16 款完整榜单队列兼容。`manifest.json` 记录每款游戏 JSON 的 SHA-256 哈希；每道题附带 `puzzle_hash`（基于 `game_id`、`payload`、`rules_version` 的规范 JSON 计算）与 `witness` 参考解。默认禁止覆盖 `official` 题库（仅允许显式携带 `--freeze-official --force` 重新冻结）。
+- **`official` 公开冻结题库**：位于 `suites/official/`（打包进 wheel 的 `puregamebench/_bundled/official`），当前版本为 **`v1.2`**，包含 **19 款游戏 × 15 题 = 285 题**（每款 `easy/medium/hard` 各 5 题；12 款核心 = 180 题 + 7 款 `OPT_IN_ONLY_GAMES` = 105 题）。`cli.py` 仍通过 `HISTORICAL_OFFICIAL_MANIFEST_GAMES` 兼容历史上 `v1.0` / `v1.1` 榜单队列语义。`manifest.json` 记录每款游戏 JSON 的 SHA-256 哈希；每道题附带 `puzzle_hash`（基于 `game_id`、`payload`、`rules_version` 的规范 JSON 计算）与 `witness` 参考解。默认禁止覆盖 `official` 题库（仅允许显式携带 `--freeze-official --force` 重新冻结）。
 - **`custom` 按次随机题库**：通过 `pgb generate` 生成到 `suites/custom/`（或 wheel 外部目录 `<data_dir>/custom_suite/`）。生成器使用多进程工作池按确定性规则派生每道题种子（`_derive_task_seed`），先在临时目录完成生成并通过 `verify_puzzle`、`verify_witness_budget` 与 `check_monotonic_tiers` 全量校验，再原子替换目标目录。
 - **Leaderboard 队列隔离**：`BenchmarkDB.query_official_leaderboard()` 仅读取 `suite_type = 'official' AND is_complete = 1` 的运行记录，并严格按 `(suite_version, rules_version, game_file_hash)` 分桶隔离（cohort），绝不将 `custom`、`legacy` 或不同规则版本的数据混合排名。
 
@@ -124,9 +124,17 @@ src/puregamebench/
 
 ---
 
-## 5. 全量 `custom` 题库生成实测性能（`seed=12345`）
+## 5. 全量题库生成实测性能
 
-以下数据来自 `seed=12345` 下全量生成与校验 16 款游戏 × 27 题（共 432 题）的实测记录：
+### `official v1.2`（19 款 × 15 题 = 285 题，`seed=20261213`）
+
+- **全量生成**（`pgb generate --freeze-official --force --games all --per-tier 5 --suite-version v1.2 --seed 20261213`）：**`9.026s`**（19 款游戏，285 题）
+- **全量校验**（`pgb verify-suite --suite official`）：**`10.893s`**（哈希、witness、预算、三档难度单调性全部通过）
+- **生成 + 校验总墙钟耗时**：**`19.919s`**
+
+### 历史参考：早期 16 款 × 27 题（`seed=12345`）单游戏分解
+
+以下数据来自早期 `seed=12345` 下全量生成与校验 16 款游戏 × 27 题（共 432 题）的单游戏分解参考：
 
 - **测试环境**：`Linux lima-ai-vm 7.0.0-44-generic aarch64`（Lima 虚拟化 4 vCPU，CPU implementer `0x61`，ARMv8），Python `3.12.16`
 - **全量生成**（`pgb generate --games all --per-tier 9 --seed 12345`）：**`16.636s`**（16 款游戏，432 题）

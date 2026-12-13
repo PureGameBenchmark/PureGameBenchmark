@@ -176,6 +176,8 @@ export interface AttemptIndexEntry {
 export interface StaticIndexData {
   schema_version: number;
   generated_at: string;
+  active_suite_version?: string;
+  active_rules_version?: string;
   games: GameMetadata[];
   official: OfficialSection;
   official_groups: OfficialCohortGroup[];

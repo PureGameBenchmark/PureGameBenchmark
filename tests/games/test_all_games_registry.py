@@ -10,8 +10,10 @@ import pytest
 from puregamebench.core.paths import resolve_paths
 from puregamebench.core.protocol import (
     GAME_PROMPT_CODES,
+    OFFICIAL_PUZZLES_PER_GAME,
+    OFFICIAL_PUZZLES_PER_TIER,
+    OFFICIAL_SUITE_VERSION,
     OPT_IN_ONLY_GAMES,
-    ORIGINAL_V1_0_GAMES,
     StepBudget,
     TIER_MAX_SCORES,
     TIER_WEIGHTS,
@@ -44,23 +46,26 @@ EXPECTED_19_GAMES: frozenset[str] = frozenset(
     }
 )
 
-ORIGINAL_V1_0_FILE_HASHES: dict[str, str] = {
-    "blackbox": "a80f630faa233dd51f53911fe533e5708c11474d6d49829be8d3f4a4249b5570",
-    "bridge_lab": "3072c16543576a4e8b7fc1d958854211d95c03c12b961d99aa8f3c4c24eaae9c",
-    "bridges": "a92e5b531883d9b387db191ef65fcf5f4ff634592f785590c478545672d2996c",
-    "cube": "5dffda08f2a8abdc152f964ba0269a4214df573e07c17d2726958bc13792ee71",
-    "dominosa": "074ce978a3ebc789d3fd319f224aee83be98c6508d71d06d53d066e40670143c",
-    "flip": "a3f49acffd2c00ca0fd7d56545de0c0849ba55ad3c80ba0b7b75dc13aa80e809",
-    "freecell": "fa09f8b7f3f04de2015935443c48afaeeaa58214b8c7aa1304bc8a20b6a198fe",
-    "guess": "81ea13c54d9a6750b0faa8c6bfb60882694e0bce679c2cd14bfc0a80343db5cf",
-    "klotski": "a7926cec6769fbc10679d28d779ac49b43faacc734b71956c7c52fbbc738bf44",
-    "loopy": "56f115315416832c3133944ad33473d4e941ab9648c07143e3729fb0e4890da0",
-    "minesweeper": "2f924297a253e3fb7c6e1956566576d0c5324986229e5d2f70f9a515f3ab2ba7",
-    "pattern": "edccac956d197551401e62b7eaaa857ac2041222ec896414079a4c4d1cafd1b7",
-    "pegs": "3599890dc147132343e792fad2a34b84363f48146bba8192b1d2e10134b97eff",
-    "sokoban": "607377bcbbd8358f6651fedd0305fd846b6570fa12a0a8da1633fb2c25955166",
-    "sudoku": "444545d7b66f541dce2e2ce82a9b3b9974a75b55a083086f4e0f073523902574",
-    "tangram": "0b0007a0feed62a29a0ec693096d2a3d6b3d280e126e4a6e7953515b7a7f4461",
+OFFICIAL_V1_2_FILE_HASHES: dict[str, str] = {
+    "blackbox": "f6bf6656fb6ab26a8e0774dc64924e7d86fa3c4bdba3821bf09d27f047d5ea32",
+    "bridge_lab": "68978eb9896f26ceca11bc961684e34fee060129bd92af346f31fba145b738b0",
+    "bridges": "047e8aba7021fb8bf0cbc61abbf55c5b6a5b4a1ef4192c73d229faad13f2de78",
+    "cube": "7e2e30389a0f90300b44ede5f5f811d0fcf48a03af089c60d0c45d104c09c038",
+    "dominosa": "60036edd898bf4a8f2c289aa1d3c9a8722f3e0e1985f2c204c3694f83f1ea5f9",
+    "flip": "d4409f5d6429ba67069d7d211a52e98d8435b8fc1c30f149c6432f6cda9a4fa7",
+    "freecell": "6fcf124fb340dff88a0ff80b04cbe1973382f2eebae92f17028e1b6cc7baad83",
+    "guess": "f70c9481a401bab55c6b8ae9f37e82346b0ab392cfa85dd081cdf4897e27e340",
+    "kakuro": "18f890a089dd417c1e44eb95760da4c2cd69ccfbfbaf4dfca3099c0a13b7967b",
+    "klotski": "d9b476bb925c1808a690ac1c083630d72af8142fa51b8ca77b28a5b34bae7fde",
+    "loopy": "7bfc73b175a1bbd7ca42e4e8791101a0a11e9220e8f0c8b86fd7fede284ebfc8",
+    "marble_run": "8e49a3cc7313bf2e7a5b67eed0d429bffd94e18d39c74f73f0621c54e59a7cc4",
+    "minesweeper": "0eb5038e15108b6170f5694260ed6005a74a76cd0acc36333449b40a4a5d8a6a",
+    "pattern": "910ecbe1ffdaa8664087675e88f13c1f2a3858a089d6a9bf7341d33db469b133",
+    "pegs": "391e38e0bf0c1a832e04bb59c4564402c8ccbfd42edb3c5920c131ada5782bff",
+    "sokoban": "c12fd93bb3f13a175415ed1d4620f02bebc270d8a2dd18945b9944d7e7bd2905",
+    "sudoku": "472364b0308c04a7c3bf3e3be7e5916717912177c5f5ca683be3aa4930518612",
+    "tangram": "2a4833c24892da33a9162c92ccecbab98792e08d7700751318ebf53b0b3ac60e",
+    "yinyang": "507d4e73fa88cf7273bf0657c0384bcb46653dcfc564321b7e907b7b99a19449",
 }
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -116,7 +121,7 @@ def test_frontend_registry_matches_python_registry_19_games() -> None:
     assert registered_scene_ids == EXPECTED_19_GAMES
 
 
-def test_official_v1_1_manifest_immutability_and_scoring() -> None:
+def test_official_v1_2_manifest_immutability_and_scoring() -> None:
     import hashlib
 
     paths = resolve_paths()
@@ -126,21 +131,21 @@ def test_official_v1_1_manifest_immutability_and_scoring() -> None:
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["suite_type"] == "official"
-    assert manifest["suite_version"] == "v1.1"
-    assert manifest["suite_id"] == "v1.1"
+    assert manifest["suite_version"] == OFFICIAL_SUITE_VERSION == "v1.2"
+    assert manifest["suite_id"] == "v1.2"
 
     manifest_games = manifest["games"]
     assert set(manifest_games.keys()) == EXPECTED_19_GAMES
-    assert set(ORIGINAL_V1_0_FILE_HASHES.keys()) == ORIGINAL_V1_0_GAMES
+    assert set(OFFICIAL_V1_2_FILE_HASHES.keys()) == EXPECTED_19_GAMES
 
-    # Immutability lock: all 16 original v1.0 official JSON files stay byte-for-byte identical.
-    for gid, expected_hash in ORIGINAL_V1_0_FILE_HASHES.items():
+    # Immutability lock: all 19 official v1.2 JSON files match their frozen SHA-256 hashes.
+    for gid, expected_hash in OFFICIAL_V1_2_FILE_HASHES.items():
         assert manifest_games[gid]["file_hash"] == expected_hash, (
-            f"[{gid}] manifest file_hash drifted from official v1.0"
+            f"[{gid}] manifest file_hash drifted from official v1.2"
         )
         raw = (paths.official_dir / f"{gid}.json").read_bytes()
         assert hashlib.sha256(raw).hexdigest() == expected_hash, (
-            f"[{gid}] on-disk SHA-256 drifted from official v1.0"
+            f"[{gid}] on-disk SHA-256 drifted from official v1.2"
         )
 
     total_puzzles = 0
@@ -149,29 +154,33 @@ def test_official_v1_1_manifest_immutability_and_scoring() -> None:
 
     for gid, entry in manifest_games.items():
         assert entry["rules_version"] == "1.0", f"[{gid}] manifest rules_version != '1.0'"
-        assert entry["puzzle_count"] == 27, f"[{gid}] expected 27 puzzles"
+        assert entry["puzzle_count"] == OFFICIAL_PUZZLES_PER_GAME == 15, f"[{gid}] expected 15 puzzles"
         counts = entry["counts_by_tier"]
-        assert counts == {"easy": 9, "medium": 9, "hard": 9}
+        assert counts == {
+            "easy": OFFICIAL_PUZZLES_PER_TIER,
+            "medium": OFFICIAL_PUZZLES_PER_TIER,
+            "hard": OFFICIAL_PUZZLES_PER_TIER,
+        }
         total_puzzles += int(entry["puzzle_count"])
         for tier, count in counts.items():
             tier_totals[tier] += int(count)
             max_weighted_score += int(count) * TIER_WEIGHTS[tier]
 
-    assert total_puzzles == 513
-    assert tier_totals == {"easy": 171, "medium": 171, "hard": 171}
-    assert max_weighted_score == 19 * 54 == 1026
+    assert total_puzzles == 285
+    assert tier_totals == {"easy": 95, "medium": 95, "hard": 95}
+    assert max_weighted_score == 19 * 30 == 570
 
     loaded = load_suite("official", paths, verify_hash=True)
-    assert loaded.suite_version == "v1.1"
+    assert loaded.suite_version == "v1.2"
     assert set(loaded.puzzles_by_game.keys()) == EXPECTED_19_GAMES
-    assert sum(len(ps) for ps in loaded.puzzles_by_game.values()) == 513
+    assert sum(len(ps) for ps in loaded.puzzles_by_game.values()) == 285
 
     actual_weighted_score = sum(
         TIER_WEIGHTS[p.tier]
         for puzzles in loaded.puzzles_by_game.values()
         for p in puzzles
     )
-    assert actual_weighted_score == 1026
+    assert actual_weighted_score == 570
 
     actual_v2_max_score = round(
         sum(
@@ -181,7 +190,7 @@ def test_official_v1_1_manifest_immutability_and_scoring() -> None:
         ),
         4,
     )
-    assert actual_v2_max_score == 19 * 67.5 == 1282.5
+    assert actual_v2_max_score == 19 * 37.5 == 712.5
     assert (actual_v2_max_score - actual_weighted_score) / actual_v2_max_score == 0.2
 
     assert OPT_IN_ONLY_GAMES == frozenset(
@@ -196,11 +205,11 @@ def test_official_v1_1_manifest_immutability_and_scoring() -> None:
         if gid in default_core_games
         for p in puzzles
     ]
-    assert len(default_puzzles) == 12 * 27 == 324
+    assert len(default_puzzles) == 12 * 15 == 180
     default_v2_base = sum(TIER_WEIGHTS[p.tier] for p in default_puzzles)
     default_v2_max = round(sum(TIER_MAX_SCORES[p.tier] for p in default_puzzles), 4)
-    assert default_v2_base == 12 * 54 == 648
-    assert default_v2_max == 12 * 67.5 == 810.0
+    assert default_v2_base == 12 * 30 == 360
+    assert default_v2_max == 12 * 37.5 == 450.0
     assert (default_v2_max - default_v2_base) / default_v2_max == 0.2
 
 

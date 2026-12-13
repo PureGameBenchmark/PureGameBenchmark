@@ -1,6 +1,6 @@
 # PureGameBenchmark 19 款游戏规格速查（`rules_version = "1.0"`）
 
-本文档汇总 `official v1.1` 基准中全部 **19 款游戏**（每款 `easy/medium/hard` 各 9 题，共 513 题；其中原有 16 款 `v1.0` JSON 逐字节不变）的规则摘要、坐标规范、Tool Schema、终局条件、唯一性/验证方式与默认资源预算（`LevelLimits`）。其中 `bridges`、`dominosa`、`flip`、`kakuro`、`marble_run`、`sudoku`、`yinyang` 共 7 款标记为 **opt-in**，不纳入缺省 / `--games all` 测试与 `v2.0` 官方总榜（12 款核心游戏 = 324 题，满分 `810`），仅在 `--games` 显式指定时运行。所有游戏均配置 `max_empty_retries = 3` 且 `fixed_initial_context() == True`。
+本文档汇总 `official v1.2` 基准中全部 **19 款游戏**（每款 `easy/medium/hard` 各 5 题，共 285 题）的规则摘要、坐标规范、Tool Schema、终局条件、唯一性/验证方式与默认资源预算（`LevelLimits`）。其中 `bridges`、`dominosa`、`flip`、`kakuro`、`marble_run`、`sudoku`、`yinyang` 共 7 款标记为 **opt-in**，不纳入缺省 / `--games all` 测试与 `v2.0` 官方总榜（12 款核心游戏 = 180 题，满分 `450`），仅在 `--games` 显式指定时运行。所有游戏均配置 `max_empty_retries = 3` 且 `fixed_initial_context() == True`。
 
 ---
 
@@ -191,7 +191,7 @@
 ## 6. Phase 5：Opt-In 扩展谜题（3 款）
 
 ### `kakuro` — Kakuro / 数和（`game17`，opt-in）
-- **难度分档**：`easy`（5×5–6×6，`primary 1110..1162`）、`medium`（7×7–8×8，`primary 2199..2506`）、`hard`（9×9–10×10，`primary 3376..3999`）；每条横/纵连续白格长度 `2..9`。
+- **难度分档**：`easy`（5×5–6×6，`primary 1110..1154`）、`medium`（7×7–8×8，`primary 2226..2384`）、`hard`（9×9–10×10，`primary 3362..3565`）；每条横/纵连续白格长度 `2..9`。
 - **坐标与输入规范**：0-indexed `(r, c)`，第 0 行与第 0 列仅含暗墙 `#####` 或线索格 `d\a`（`d` 为向下总和，`a` 为向右总和，`--` 表示该方向无线索）；白格填入 `1..9`（`0` 清空）。
 - **Tool Schema**：
   - `set_cells(edits)`：`edits: [{r, c, value}]`（1..40/60/80 个唯一白格，`value` 取 `0..9`；严格原子校验，仅实际变化的格计入步数）。
@@ -200,7 +200,7 @@
 - **验证方式**：预计算和组合位掩码域传播 + MRV 回溯求解器严格验证唯一解（`unique=True`）。
 
 ### `yinyang` — Yin-Yang / 阴阳（`game18`，opt-in）
-- **难度分档**：`easy`（6×6，`primary 1112..1150`）、`medium`（8×8，`primary 2222..2342`）、`hard`（10×10，`primary 3374..3483`）。
+- **难度分档**：`easy`（6×6，`primary 1118..1150`）、`medium`（8×8，`primary 2216..2272`）、`hard`（10×10，`primary 3410..3519`）。
 - **坐标与输入规范**：0-indexed `(r, c)`；锁定提示格显示为 `[W]` / `[B]` 不可修改，空白格填 `"W"`（白）、`"B"`（黑）或 `"clear"`（清空）。
 - **Tool Schema**：
   - `set_cells(edits)`：`edits: [{r, c, color}]`（1..40/60/80 个唯一非提示格，`color` 取 `"W" | "B" | "clear"`；严格原子校验）。
@@ -209,7 +209,7 @@
 - **验证方式**：2×2 禁用与连通性约束传播 + 回溯求解器严格验证唯一解（`unique=True`）。
 
 ### `marble_run` — Marble Run / 3D 离散体素轨道（`game19`，opt-in）
-- **难度分档**：`easy`（4×4×3，`max_momentum=3`，`primary 1143..1185`）、`medium`（5×5×4，`max_momentum=4`，`primary 2326..2426`）、`hard`（6×6×5，`max_momentum=7`，`primary 3584..3708`，9/9 含真实 `cross` 双轴穿越）。
+- **难度分档**：`easy`（4×4×3，`max_momentum=3`，`primary 1157..1179`）、`medium`（5×5×4，`max_momentum=4`，`primary 2338..2421`）、`hard`（6×6×5，`max_momentum=7`，`primary 3605..3706`，5/5 含真实 `cross` 双轴穿越）。
 - **坐标与输入规范**：0-indexed `(r, c, z)`（`z=0` 地面，重力沿 `z -> z-1`）；6 面 `N/E/S/W/T/B`；顺时针俯视旋转 `rot` 取 `0/90/180/270`；6 种 1×1×1 方块：`straight`、`turn`、`drop`、`ramp`、`cross`、`spacer`；`z > 0` 禁止悬空（须由 `start`/`goal`/`OBS` 或已放方块直接支撑）。
 - **动量与终止**：从 `start` 以 `momentum = max_momentum` 出发；所有水平跨格（含离开 `start`/`ramp` 的首步）需 `momentum >= 1` 并扣减 1；竖直下落 `B -> T` 耗 0 动量（`momentum == 0` 合法）并回满 `max_momentum`。字典序 `(z, momentum)` 严格递减，保证有限步终止无死循环；`simulate()` 帧序列降采样至 `<= 32` 帧。
 - **Tool Schema**：

@@ -3,188 +3,43 @@
   "game_id": "cube",
   "rules_version": "1.0",
   "suite_type": "official",
-  "suite_id": "v0.1",
-  "generated_at": "2026-12-05T08:12:10Z",
+  "suite_id": "v1.2",
+  "generated_at": "2026-12-13T16:05:55Z",
   "puzzles": [
     {
       "id": "cube-easy-01",
       "game_id": "cube",
       "tier": "easy",
-      "seed": 596507661,
+      "seed": 951621728,
       "difficulty_metrics": {
-        "primary": 6,
+        "primary": 3,
         "size": 2,
-        "depth": 6,
-        "exact_distance": 6
+        "depth": 3,
+        "exact_distance": 3
       },
       "payload": {
         "size": 2,
-        "state": "RRLRFDLUDURDUFBLDBLBBFFU"
+        "state": "DUDULRLRFBBFDUDULRLRBFFB"
       },
       "witness": {
         "tool_calls": [
           {
             "name": "apply_moves",
             "arguments": {
-              "moves": "F2 D L2 F' L' B'"
+              "moves": "D2 F2 L2"
             }
           }
         ],
-        "moves": "F2 D L2 F' L' B'",
-        "scramble": "B L F L2 D' F2"
+        "moves": "D2 F2 L2",
+        "scramble": "L2 F2 D2"
       },
-      "puzzle_hash": "5fafb2553fbb9d403241f9ab8bcec44a88e03501eaf7f3a5c41459b658a4cd6e"
+      "puzzle_hash": "a24a12e3e64fb660b86f30381309857ec5aadf97bba37f1db01cc4970133841f"
     },
     {
       "id": "cube-easy-02",
       "game_id": "cube",
       "tier": "easy",
-      "seed": 1704600632,
-      "difficulty_metrics": {
-        "primary": 6,
-        "size": 2,
-        "depth": 6,
-        "exact_distance": 6
-      },
-      "payload": {
-        "size": 2,
-        "state": "DUFULLDBUBRLDBDURRFFFBRL"
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "apply_moves",
-            "arguments": {
-              "moves": "D R' B2 L F2 L'"
-            }
-          }
-        ],
-        "moves": "D R' B2 L F2 L'",
-        "scramble": "L F2 L' B2 R D'"
-      },
-      "puzzle_hash": "4263437240c62b1f3f571999d901c51039e3f78aba46bfe3ea9644f2504fd660"
-    },
-    {
-      "id": "cube-easy-03",
-      "game_id": "cube",
-      "tier": "easy",
-      "seed": 1942652577,
-      "difficulty_metrics": {
-        "primary": 3,
-        "size": 2,
-        "depth": 3,
-        "exact_distance": 3
-      },
-      "payload": {
-        "size": 2,
-        "state": "DDUUBRLFLRFBDDUURBFLFBLR"
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "apply_moves",
-            "arguments": {
-              "moves": "R2 B2 U"
-            }
-          }
-        ],
-        "moves": "R2 B2 U",
-        "scramble": "U' B2 R2"
-      },
-      "puzzle_hash": "7ab8ff535ebf80cf95c2f9a6384678584f8b03cad640a023ebc8218405cb4eeb"
-    },
-    {
-      "id": "cube-easy-04",
-      "game_id": "cube",
-      "tier": "easy",
-      "seed": 1881121032,
-      "difficulty_metrics": {
-        "primary": 3,
-        "size": 2,
-        "depth": 3,
-        "exact_distance": 3
-      },
-      "payload": {
-        "size": 2,
-        "state": "ULULDUDUFBFBDRDRRLRLBFBF"
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "apply_moves",
-            "arguments": {
-              "moves": "B2 R2 B'"
-            }
-          }
-        ],
-        "moves": "B2 R2 B'",
-        "scramble": "B R2 B2"
-      },
-      "puzzle_hash": "2f773a89c6817bad47efd69635caecee51be81414c178e1815cd677d5ea2cd56"
-    },
-    {
-      "id": "cube-easy-05",
-      "game_id": "cube",
-      "tier": "easy",
-      "seed": 1085645542,
-      "difficulty_metrics": {
-        "primary": 5,
-        "size": 2,
-        "depth": 5,
-        "exact_distance": 5
-      },
-      "payload": {
-        "size": 2,
-        "state": "LDLDBRUDBLUFFRUBFURLFDRB"
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "apply_moves",
-            "arguments": {
-              "moves": "R2 B U2 L' B"
-            }
-          }
-        ],
-        "moves": "R2 B U2 L' B",
-        "scramble": "B' L U2 B' R2"
-      },
-      "puzzle_hash": "d40930088b8e77eac0a212f766b2deec8727d41dccb8cac5d9862d0381fa97bf"
-    },
-    {
-      "id": "cube-easy-06",
-      "game_id": "cube",
-      "tier": "easy",
-      "seed": 1478825638,
-      "difficulty_metrics": {
-        "primary": 3,
-        "size": 2,
-        "depth": 3,
-        "exact_distance": 3
-      },
-      "payload": {
-        "size": 2,
-        "state": "UFFDRLLLUBUFBUDBLRRRDBDF"
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "apply_moves",
-            "arguments": {
-              "moves": "F2 R D2"
-            }
-          }
-        ],
-        "moves": "F2 R D2",
-        "scramble": "D2 R' F2"
-      },
-      "puzzle_hash": "3c58006da64abbe7d07de485f6459233c3c90a7a9d16663e6b4cd7aa6412c802"
-    },
-    {
-      "id": "cube-easy-07",
-      "game_id": "cube",
-      "tier": "easy",
-      "seed": 577194050,
+      "seed": 1490253318,
       "difficulty_metrics": {
         "primary": 4,
         "size": 2,
@@ -193,27 +48,27 @@
       },
       "payload": {
         "size": 2,
-        "state": "LBFUFURLDLRUDFBBBLRFRUDD"
+        "state": "FLFDLULULFDBFDBRUURRBRBD"
       },
       "witness": {
         "tool_calls": [
           {
             "name": "apply_moves",
             "arguments": {
-              "moves": "U B R D"
+              "moves": "L' B D2 F2"
             }
           }
         ],
-        "moves": "U B R D",
-        "scramble": "D' R' B' U'"
+        "moves": "L' B D2 F2",
+        "scramble": "F2 D2 B' L"
       },
-      "puzzle_hash": "c391f3bdcdbe0f24a191942076d8f90fd1e434cc55b41cadffebbacddcc8fff2"
+      "puzzle_hash": "4a289d75ff12f90056832f5f5c3fd1ec4801ee2021b8ac0d87d9300cc9df6892"
     },
     {
-      "id": "cube-easy-08",
+      "id": "cube-easy-03",
       "game_id": "cube",
       "tier": "easy",
-      "seed": 350585451,
+      "seed": 42849093,
       "difficulty_metrics": {
         "primary": 6,
         "size": 2,
@@ -222,27 +77,56 @@
       },
       "payload": {
         "size": 2,
-        "state": "FDULBBFDFUDLFDULULRRRRBB"
+        "state": "RDDLUBLBLFUBRDDLUFRFRBUF"
       },
       "witness": {
         "tool_calls": [
           {
             "name": "apply_moves",
             "arguments": {
-              "moves": "B' R2 U F2 R' U'"
+              "moves": "U F2 R' D2 L2 U'"
             }
           }
         ],
-        "moves": "B' R2 U F2 R' U'",
-        "scramble": "U R F2 U' R2 B"
+        "moves": "U F2 R' D2 L2 U'",
+        "scramble": "U L2 D2 R F2 U'"
       },
-      "puzzle_hash": "1a499d4d4a181762a41f78f295dc037b8dcc69947be5ce910519981802fe7cfe"
+      "puzzle_hash": "8fed5d84ed6b6b45b93505b4e77cfbafabe0430e8be253da6409719596c5f9f1"
     },
     {
-      "id": "cube-easy-09",
+      "id": "cube-easy-04",
       "game_id": "cube",
       "tier": "easy",
-      "seed": 922915606,
+      "seed": 1891691720,
+      "difficulty_metrics": {
+        "primary": 4,
+        "size": 2,
+        "depth": 4,
+        "exact_distance": 4
+      },
+      "payload": {
+        "size": 2,
+        "state": "LULLDRULBBBFDRDDUURRBFFF"
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "apply_moves",
+            "arguments": {
+              "moves": "D2 B' U2 B"
+            }
+          }
+        ],
+        "moves": "D2 B' U2 B",
+        "scramble": "B' U2 B D2"
+      },
+      "puzzle_hash": "90f56cbd0bfec2d71bf5d6c9e44fe291f4bf63e7ef7584fd2260564437075482"
+    },
+    {
+      "id": "cube-easy-05",
+      "game_id": "cube",
+      "tier": "easy",
+      "seed": 1254021793,
       "difficulty_metrics": {
         "primary": 5,
         "size": 2,
@@ -251,27 +135,27 @@
       },
       "payload": {
         "size": 2,
-        "state": "BLURBDRBFDRFUDFDULRBFLLU"
+        "state": "BLRUBDDFFRFLLBBDDULUFRRU"
       },
       "witness": {
         "tool_calls": [
           {
             "name": "apply_moves",
             "arguments": {
-              "moves": "B2 D' R' B2 D"
+              "moves": "U' F' L F2 D'"
             }
           }
         ],
-        "moves": "B2 D' R' B2 D",
-        "scramble": "D' B2 R D B2"
+        "moves": "U' F' L F2 D'",
+        "scramble": "D F2 L' F U"
       },
-      "puzzle_hash": "a64f0bd2631047bec0303f927129476b4e4849d444f645d44a6434f5e85c45a2"
+      "puzzle_hash": "66fe3ec2c9a5309010699822de19732906c3438362b2692c41549e04919ddce3"
     },
     {
       "id": "cube-medium-01",
       "game_id": "cube",
       "tier": "medium",
-      "seed": 525624434,
+      "seed": 1119997901,
       "difficulty_metrics": {
         "primary": 105,
         "size": 3,
@@ -279,139 +163,83 @@
       },
       "payload": {
         "size": 3,
-        "state": "BURDUDDLDLLDURRUBBFBFBFLBFLLDFUDUURUURRLLDFFDBRLFBFRBR"
+        "state": "RBBRUUBBLUBDRRDRRBRRFFFUUUULLFFDFFDRDDULLULLBLLFFBDDBD"
       },
       "witness": {
         "tool_calls": [
           {
             "name": "apply_moves",
             "arguments": {
-              "moves": "U2 L2 R2 B U'"
+              "moves": "U' R2 F L' R'"
             }
           }
         ],
-        "moves": "U2 L2 R2 B U'",
-        "scramble": "U B' R2 L2 U2"
+        "moves": "U' R2 F L' R'",
+        "scramble": "R L F' R2 U"
       },
-      "puzzle_hash": "ecf560601196534910f614dc71bba1d8ccbb7e8c0b78cf66050cff8a3b7ab57e"
+      "puzzle_hash": "0db22a995d3cb75e5c94cc28a37e063c4c6d2855375c049a850a29a7b2071b38"
     },
     {
       "id": "cube-medium-02",
       "game_id": "cube",
       "tier": "medium",
-      "seed": 130676686,
+      "seed": 1079159189,
       "difficulty_metrics": {
-        "primary": 104,
+        "primary": 107,
         "size": 3,
-        "depth": 4
+        "depth": 7
       },
       "payload": {
         "size": 3,
-        "state": "UUDUUBBRLBRFBRFDDRRFURFULLRDDFDDFDDUFFULLUBBBLLLLBBFRR"
+        "state": "UUUFUUFLDLRRDRRDBBUUFDFRBFRLLFLDDUURLRRLLFLDDBBBBBBDFF"
       },
       "witness": {
         "tool_calls": [
           {
             "name": "apply_moves",
             "arguments": {
-              "moves": "R D' F U'"
+              "moves": "B' L2 F' L' B F2 D"
             }
           }
         ],
-        "moves": "R D' F U'",
-        "scramble": "U F' D R'"
+        "moves": "B' L2 F' L' B F2 D",
+        "scramble": "D' F2 B' L F L2 B"
       },
-      "puzzle_hash": "0fd3e15766caff1ab45195fb730e2e01022275a2568758aa8603289576c16f40"
+      "puzzle_hash": "0b809fb75a79aba12d1134f8a925810419ec2214dc320adb6a294cda83fc15da"
     },
     {
       "id": "cube-medium-03",
       "game_id": "cube",
       "tier": "medium",
-      "seed": 169581716,
+      "seed": 723196980,
       "difficulty_metrics": {
-        "primary": 107,
+        "primary": 104,
         "size": 3,
-        "depth": 7
+        "depth": 4
       },
       "payload": {
         "size": 3,
-        "state": "BLLRUFRULBLFDRUBBUDFULFFLRRFDDBDDRRFLFFBLDBLDUUDRBURBU"
+        "state": "RRRUUUDDFLRDDRDLFFFFUFFLFFUUUBLDLLDLULRULRBBRBBBBBBDRD"
       },
       "witness": {
         "tool_calls": [
           {
             "name": "apply_moves",
             "arguments": {
-              "moves": "U' L2 B L' D F U"
+              "moves": "F D' B' F"
             }
           }
         ],
-        "moves": "U' L2 B L' D F U",
-        "scramble": "U' F' D' L B' L2 U"
+        "moves": "F D' B' F",
+        "scramble": "F' B D F'"
       },
-      "puzzle_hash": "34c141b8b8f945b34ae16c527782e96e6aa0996cd21305f518a32c73bbd0fff9"
+      "puzzle_hash": "87e042057688c026b8fa50260845c17a14e5cb0dd241d114a2eb8e2156a74ea6"
     },
     {
       "id": "cube-medium-04",
       "game_id": "cube",
       "tier": "medium",
-      "seed": 2032307242,
-      "difficulty_metrics": {
-        "primary": 104,
-        "size": 3,
-        "depth": 4
-      },
-      "payload": {
-        "size": 3,
-        "state": "BRFBUULUUBBRRRDLLDURRUFFBBDDDFDDFLLRULFULFBRRUBLFBLFDD"
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "apply_moves",
-            "arguments": {
-              "moves": "B' D2 L' U'"
-            }
-          }
-        ],
-        "moves": "B' D2 L' U'",
-        "scramble": "U L D2 B"
-      },
-      "puzzle_hash": "a6dbb40e9135cdc158029b5d745707f0ab987c45e5a0a9fedd77ba2f20fc0ec3"
-    },
-    {
-      "id": "cube-medium-05",
-      "game_id": "cube",
-      "tier": "medium",
-      "seed": 1098041453,
-      "difficulty_metrics": {
-        "primary": 105,
-        "size": 3,
-        "depth": 5
-      },
-      "payload": {
-        "size": 3,
-        "state": "DRRDUULDDRLFRRURRUDBBFFUFFULDFBDFBRRLLBLLULLUDDFBBFBBU"
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "apply_moves",
-            "arguments": {
-              "moves": "L2 B' U2 R B2"
-            }
-          }
-        ],
-        "moves": "L2 B' U2 R B2",
-        "scramble": "B2 R' U2 B L2"
-      },
-      "puzzle_hash": "d5f759d08406aae723902b4cb533e5a04efb980e16ef486c8c123d5d2045623b"
-    },
-    {
-      "id": "cube-medium-06",
-      "game_id": "cube",
-      "tier": "medium",
-      "seed": 1527525625,
+      "seed": 982559426,
       "difficulty_metrics": {
         "primary": 107,
         "size": 3,
@@ -419,195 +247,55 @@
       },
       "payload": {
         "size": 3,
-        "state": "FLDBUFDDRULRLRLBDFBBBFFDFFLUUUDDFBRUDULRLRRRRFULBBULBD"
+        "state": "LLDRUFRUFLLRRRUBBRBRUFFBDFLLRUDDUBDUDDDDLUULFFBBLBBFFR"
       },
       "witness": {
         "tool_calls": [
           {
             "name": "apply_moves",
             "arguments": {
-              "moves": "B2 R' F2 L' B' L D2"
+              "moves": "B R2 U' F' R F2 R'"
             }
           }
         ],
-        "moves": "B2 R' F2 L' B' L D2",
-        "scramble": "D2 L' B L F2 R B2"
+        "moves": "B R2 U' F' R F2 R'",
+        "scramble": "R F2 R' F U R2 B'"
       },
-      "puzzle_hash": "2905a42c8bf532c689e716312f9d291f53f3f022068a88706ded5a6ff2549aa2"
+      "puzzle_hash": "d8cea0dc478151c98ff23ba578bd43685ae2b91ca6f7b49acc8f217a3455a457"
     },
     {
-      "id": "cube-medium-07",
+      "id": "cube-medium-05",
       "game_id": "cube",
       "tier": "medium",
-      "seed": 1411459362,
+      "seed": 153548821,
       "difficulty_metrics": {
-        "primary": 104,
+        "primary": 107,
         "size": 3,
-        "depth": 4
+        "depth": 7
       },
       "payload": {
         "size": 3,
-        "state": "UUDUUDUUDLLLRRRRRRFFFFFFBFBDDUDDUDDULLLLLLRRRBBBBBBFBF"
+        "state": "UDDUUDLURURLURLFFFFFBBFBURULULDDLDDDRLDRLRBFBBBFBBFRLR"
       },
       "witness": {
         "tool_calls": [
           {
             "name": "apply_moves",
             "arguments": {
-              "moves": "D2 R2 D2 R2"
+              "moves": "D L2 B' L2 B2 R2 B"
             }
           }
         ],
-        "moves": "D2 R2 D2 R2",
-        "scramble": "R2 D2 R2 D2"
+        "moves": "D L2 B' L2 B2 R2 B",
+        "scramble": "B' R2 B2 L2 B L2 D'"
       },
-      "puzzle_hash": "2f79be6e45cb9b45924d83c10e5ba691c495aeb349913a0f78ae3fb40ca3a35e"
-    },
-    {
-      "id": "cube-medium-08",
-      "game_id": "cube",
-      "tier": "medium",
-      "seed": 903035101,
-      "difficulty_metrics": {
-        "primary": 105,
-        "size": 3,
-        "depth": 5
-      },
-      "payload": {
-        "size": 3,
-        "state": "DUUDUUUULDBBDRRULDRRBFFBRBLULFUDDLRRRRFDLLDFBLLBBBFFFF"
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "apply_moves",
-            "arguments": {
-              "moves": "F L2 D2 F' U'"
-            }
-          }
-        ],
-        "moves": "F L2 D2 F' U'",
-        "scramble": "U F D2 L2 F'"
-      },
-      "puzzle_hash": "05f371d43986be596fc9854dc2fe9d702dc644bf6b73a4e0fa3364c5c9f113a8"
-    },
-    {
-      "id": "cube-medium-09",
-      "game_id": "cube",
-      "tier": "medium",
-      "seed": 989326367,
-      "difficulty_metrics": {
-        "primary": 106,
-        "size": 3,
-        "depth": 6
-      },
-      "payload": {
-        "size": 3,
-        "state": "FDBFUUFFURRURRUBBRDDFRFFBBLLLUBDUBDFLLLLLDRRDRBUFBUDLD"
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "apply_moves",
-            "arguments": {
-              "moves": "R2 F' L R2 D B2"
-            }
-          }
-        ],
-        "moves": "R2 F' L R2 D B2",
-        "scramble": "B2 D' R2 L' F R2"
-      },
-      "puzzle_hash": "9e0e0ad240fe3886273dba49627568d98de584d48c92ca60e88a4690e739e60d"
+      "puzzle_hash": "e5fe94175b8611bcdb400ab93f3d3bca588eebdeb7506bfc7c7546302b9fec62"
     },
     {
       "id": "cube-hard-01",
       "game_id": "cube",
       "tier": "hard",
-      "seed": 1139257849,
-      "difficulty_metrics": {
-        "primary": 114,
-        "size": 3,
-        "depth": 14
-      },
-      "payload": {
-        "size": 3,
-        "state": "ULLDURFUDFFDRRFDLBLBRFFUBBLRLBFDDURRLBUDLDFLUFUBUBRDBR"
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "apply_moves",
-            "arguments": {
-              "moves": "R B U B2 U L2 B D' F2 D' B L B2 R2"
-            }
-          }
-        ],
-        "moves": "R B U B2 U L2 B D' F2 D' B L B2 R2",
-        "scramble": "R2 B2 L' B' D F2 D B' L2 U' B2 U' B' R'"
-      },
-      "puzzle_hash": "95dfb44e48db3d3186a7653186b7778aa6477df4d44bc7b5ec6e25725d6a8e05"
-    },
-    {
-      "id": "cube-hard-02",
-      "game_id": "cube",
-      "tier": "hard",
-      "seed": 1955827737,
-      "difficulty_metrics": {
-        "primary": 113,
-        "size": 3,
-        "depth": 13
-      },
-      "payload": {
-        "size": 3,
-        "state": "FRBDULDLULDRFRDBLLFUBFFRFBDLULDDBBUDURRULLUBUDBRFBRFFR"
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "apply_moves",
-            "arguments": {
-              "moves": "D' B U F2 R2 B2 L F2 D F' D2 L U"
-            }
-          }
-        ],
-        "moves": "D' B U F2 R2 B2 L F2 D F' D2 L U",
-        "scramble": "U' L' D2 F D' F2 L' B2 R2 F2 U' B' D"
-      },
-      "puzzle_hash": "96477b6a927baae780cfa261de400cf68bf4c3795463cc82650a10922a497276"
-    },
-    {
-      "id": "cube-hard-03",
-      "game_id": "cube",
-      "tier": "hard",
-      "seed": 518423870,
-      "difficulty_metrics": {
-        "primary": 108,
-        "size": 3,
-        "depth": 8
-      },
-      "payload": {
-        "size": 3,
-        "state": "BRFBUFBDLDRRDRRDLLRFBDFBFFBDURDDFDLFUUULLLRRLUBLUBUUBF"
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "apply_moves",
-            "arguments": {
-              "moves": "L' R2 B R2 F2 R' B2 L2"
-            }
-          }
-        ],
-        "moves": "L' R2 B R2 F2 R' B2 L2",
-        "scramble": "L2 B2 R F2 R2 B' R2 L"
-      },
-      "puzzle_hash": "e821e3902a4720c0182804110da4fd03dedea56a001bb4258c61094d8d7ee087"
-    },
-    {
-      "id": "cube-hard-04",
-      "game_id": "cube",
-      "tier": "hard",
-      "seed": 1500503182,
+      "seed": 1516065137,
       "difficulty_metrics": {
         "primary": 112,
         "size": 3,
@@ -615,27 +303,27 @@
       },
       "payload": {
         "size": 3,
-        "state": "DDLBURRFBUFDLRDDLDULLUFDLURUBFBDBRUBBDBFLLURFFFLRBURRF"
+        "state": "FURBUDFRULLFRRDRBFDFBLFDBUDLLBFDURUUURLFLBBLDDFRBBDLRU"
       },
       "witness": {
         "tool_calls": [
           {
             "name": "apply_moves",
             "arguments": {
-              "moves": "U2 L' F2 U' R D B L' F2 D' L2 R"
+              "moves": "F' L B U2 B F2 U2 R2 U' L' D2 F2"
             }
           }
         ],
-        "moves": "U2 L' F2 U' R D B L' F2 D' L2 R",
-        "scramble": "R' L2 D F2 L B' D' R' U F2 L U2"
+        "moves": "F' L B U2 B F2 U2 R2 U' L' D2 F2",
+        "scramble": "F2 D2 L U R2 U2 F2 B' U2 B' L' F"
       },
-      "puzzle_hash": "ca6ca92181c470ab9fc8c94f01b5e170dcc7cf929c2a948324a6b0bc3c3bdf0d"
+      "puzzle_hash": "578d524682286ab2bd7a6cd774e011e2da1ba63bce04aaed77c3d2c8ed0b40b7"
     },
     {
-      "id": "cube-hard-05",
+      "id": "cube-hard-02",
       "game_id": "cube",
       "tier": "hard",
-      "seed": 541795698,
+      "seed": 922163372,
       "difficulty_metrics": {
         "primary": 109,
         "size": 3,
@@ -643,27 +331,55 @@
       },
       "payload": {
         "size": 3,
-        "state": "UUFUUFBLRDLLDRRLBBDDFDFFUFFBUULDDFRDLBRLLRRBRDRBFBULBU"
+        "state": "DUUDUFFLBDDBURFFLFUFRBFLBRLRFDBDDUDDBBRRLULLULRLUBBRRF"
       },
       "witness": {
         "tool_calls": [
           {
             "name": "apply_moves",
             "arguments": {
-              "moves": "L' D2 F' D' L R' F2 R' U"
+              "moves": "F' D2 R' F D' F' D U B2"
             }
           }
         ],
-        "moves": "L' D2 F' D' L R' F2 R' U",
-        "scramble": "U' R F2 R L' D F D2 L"
+        "moves": "F' D2 R' F D' F' D U B2",
+        "scramble": "B2 U' D' F D F' R D2 F"
       },
-      "puzzle_hash": "979db48a937ee630019c6924c5d4513b01f268f8c457085f1d8199956e0d1a67"
+      "puzzle_hash": "e6822d2b45e9aaea2d666bd69004ba94e0d2f48e0199220563a28884dfe54054"
     },
     {
-      "id": "cube-hard-06",
+      "id": "cube-hard-03",
       "game_id": "cube",
       "tier": "hard",
-      "seed": 889891569,
+      "seed": 798670042,
+      "difficulty_metrics": {
+        "primary": 110,
+        "size": 3,
+        "depth": 10
+      },
+      "payload": {
+        "size": 3,
+        "state": "BUUDUUBBUFFFRRRDBLDDLFFFLRRFBFLDUUDULFRLLLRBDRRDDBUBLB"
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "apply_moves",
+            "arguments": {
+              "moves": "D' U F L B' L B' L' F' D2"
+            }
+          }
+        ],
+        "moves": "D' U F L B' L B' L' F' D2",
+        "scramble": "D2 F L B L' B L' F' U' D"
+      },
+      "puzzle_hash": "a3db6fc2437e45d2fd17c4cf22d902f3103511320bab7caac90797ff1b631323"
+    },
+    {
+      "id": "cube-hard-04",
+      "game_id": "cube",
+      "tier": "hard",
+      "seed": 1353496530,
       "difficulty_metrics": {
         "primary": 114,
         "size": 3,
@@ -671,105 +387,49 @@
       },
       "payload": {
         "size": 3,
-        "state": "BLRFUDBBFDFFLRDDULLRLRFULFBBURDDRFUFRLDLLFRRUDDUBBBUBU"
+        "state": "BFRUUDULUFRFBRUFLFLBLRFDBFRRRURDFDDLLBBFLUBBUDDDLBUDLR"
       },
       "witness": {
         "tool_calls": [
           {
             "name": "apply_moves",
             "arguments": {
-              "moves": "D2 L2 B' U' B2 L R' D2 L2 F R' B2 F' R2"
+              "moves": "L' F L' D2 B R' U2 L2 B2 D2 L D R' U"
             }
           }
         ],
-        "moves": "D2 L2 B' U' B2 L R' D2 L2 F R' B2 F' R2",
-        "scramble": "R2 F B2 R F' L2 D2 R L' B2 U B L2 D2"
+        "moves": "L' F L' D2 B R' U2 L2 B2 D2 L D R' U",
+        "scramble": "U' R D' L' D2 B2 L2 U2 R B' D2 L F' L"
       },
-      "puzzle_hash": "f7a8a10a6428b8d8b39c3afc47eaa26cce3bef9239eb48225f970d816ecf7351"
+      "puzzle_hash": "e15a44fe9668acf8fc7301cc17a0dfa109f1dad98ee024032ae75c07cb8c66fd"
     },
     {
-      "id": "cube-hard-07",
+      "id": "cube-hard-05",
       "game_id": "cube",
       "tier": "hard",
-      "seed": 237474670,
+      "seed": 2039886527,
       "difficulty_metrics": {
-        "primary": 108,
+        "primary": 114,
         "size": 3,
-        "depth": 8
+        "depth": 14
       },
       "payload": {
         "size": 3,
-        "state": "UDUUUURDDLBFLRFFRRUFFBFFLLDDBRRDDLDDLLBFLRFUBRLBRBUBBU"
+        "state": "BULDUDLBLUBDURRBRFBLFFFFLUUDLRFDFRDDDLUULLUDBFBRBBRRRF"
       },
       "witness": {
         "tool_calls": [
           {
             "name": "apply_moves",
             "arguments": {
-              "moves": "L2 D' B2 L D F U' F"
+              "moves": "B' R2 U L2 R2 F' U2 B' U2 R2 B2 L D F'"
             }
           }
         ],
-        "moves": "L2 D' B2 L D F U' F",
-        "scramble": "F' U F' D' L' B2 D L2"
+        "moves": "B' R2 U L2 R2 F' U2 B' U2 R2 B2 L D F'",
+        "scramble": "F D' L' B2 R2 U2 B U2 F R2 L2 U' R2 B"
       },
-      "puzzle_hash": "2225760416c98350733582520e75eec485e2e06698b770b821058c8f1ff40f37"
-    },
-    {
-      "id": "cube-hard-08",
-      "game_id": "cube",
-      "tier": "hard",
-      "seed": 1814591476,
-      "difficulty_metrics": {
-        "primary": 113,
-        "size": 3,
-        "depth": 13
-      },
-      "payload": {
-        "size": 3,
-        "state": "FUUDUURLLDBBDRRFLRUFBFFBURDFDRUDBDRUDLBFLDBRLLLLFBUFBR"
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "apply_moves",
-            "arguments": {
-              "moves": "L F2 U' F L' B2 D2 B2 F' L2 R2 B L'"
-            }
-          }
-        ],
-        "moves": "L F2 U' F L' B2 D2 B2 F' L2 R2 B L'",
-        "scramble": "L B' R2 L2 F B2 D2 B2 L F' U F2 L'"
-      },
-      "puzzle_hash": "d633a723a19f951b9cff8e3ba36f317ebca3e672d4e2789cada10422fc86376b"
-    },
-    {
-      "id": "cube-hard-09",
-      "game_id": "cube",
-      "tier": "hard",
-      "seed": 1470373804,
-      "difficulty_metrics": {
-        "primary": 112,
-        "size": 3,
-        "depth": 12
-      },
-      "payload": {
-        "size": 3,
-        "state": "DDUDUUUURULLRRLLFRRRBBFFDBURRBRDUDFFLLFLLULDBFBFBBFDDB"
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "apply_moves",
-            "arguments": {
-              "moves": "F2 D L' F' R2 U2 L' B2 R2 U2 B2 R"
-            }
-          }
-        ],
-        "moves": "F2 D L' F' R2 U2 L' B2 R2 U2 B2 R",
-        "scramble": "R' B2 U2 R2 B2 L U2 R2 F L D' F2"
-      },
-      "puzzle_hash": "7930e9f891506ead4a0e6ce79496663eb45b48ed4465adf41d3dd34f67311e5a"
+      "puzzle_hash": "be18c3313eb763129f05b1bbc8d3a0da402cfcca8cdb288109631ad7b8d7c62a"
     }
   ]
 }

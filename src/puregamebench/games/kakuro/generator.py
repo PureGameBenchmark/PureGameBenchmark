@@ -665,9 +665,9 @@ def generate_kakuro_puzzle(
     _check_deadline(deadline_mono, f"start {tier}-{index}")
 
     spec = KAKURO_TIER_SPECS[tier]
-    # Balance both tier grid sizes across indices 1..9 (1..4 smaller, 5..9 larger).
+    # Balance both tier grid sizes across indices 1..5 (1..2 smaller, 3..5 larger).
     if len(spec.dims) == 2:
-        rows, cols = spec.dims[0] if ((index - 1) % 9) < 4 else spec.dims[1]
+        rows, cols = spec.dims[0] if ((index - 1) % 5) < 2 else spec.dims[1]
     else:
         rows, cols = spec.dims[(index - 1) % len(spec.dims)]
 

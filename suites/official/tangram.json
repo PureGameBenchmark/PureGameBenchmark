@@ -3,1048 +3,60 @@
   "game_id": "tangram",
   "rules_version": "1.0",
   "suite_type": "official",
-  "suite_id": "v0.2",
-  "generated_at": "2026-12-05T10:15:39Z",
+  "suite_id": "v1.2",
+  "generated_at": "2026-12-13T16:05:55Z",
   "puzzles": [
     {
       "id": "tangram-easy-01",
       "game_id": "tangram",
       "tier": "easy",
-      "seed": 1364380324,
+      "seed": 3875253273,
       "difficulty_metrics": {
-        "primary": 1245,
-        "piece_count": 4,
-        "vertex_count": 7,
-        "convexity_pct": 65,
-        "shape_family": "subset_4"
-      },
-      "payload": {
-        "pieces": [
-          "LT2",
-          "ST2",
-          "SQ",
-          "PL"
-        ],
-        "target": [
-          [
-            "0",
-            "0"
-          ],
-          [
-            "s2",
-            "0"
-          ],
-          [
-            "3+2*s2",
-            "3+s2"
-          ],
-          [
-            "2+2*s2",
-            "4+s2"
-          ],
-          [
-            "1+2*s2",
-            "3+s2"
-          ],
-          [
-            "2*s2",
-            "4+s2"
-          ],
-          [
-            "2*s2",
-            "2*s2"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT2",
-                  "x": "2*s2",
-                  "y": "4+s2",
-                  "angle": 270
-                },
-                {
-                  "id": "ST2",
-                  "x": "s2",
-                  "y": "s2",
-                  "angle": 225
-                },
-                {
-                  "id": "SQ",
-                  "x": "1+2*s2",
-                  "y": "3+s2",
-                  "angle": 270
-                },
-                {
-                  "id": "PL",
-                  "x": "s2",
-                  "y": "0",
-                  "angle": 45
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "130ab3bc5878a08132892294860eec037f7d49b7dd90f84178a5a131f9532cfb"
-    },
-    {
-      "id": "tangram-easy-02",
-      "game_id": "tangram",
-      "tier": "easy",
-      "seed": 1284472707,
-      "difficulty_metrics": {
-        "primary": 1266,
-        "piece_count": 5,
-        "vertex_count": 13,
-        "convexity_pct": 69,
-        "shape_family": "subset_5"
-      },
-      "payload": {
-        "pieces": [
-          "LT1",
-          "LT2",
-          "ST2",
-          "SQ",
-          "PL"
-        ],
-        "target": [
-          [
-            "0",
-            "2+s2"
-          ],
-          [
-            "2",
-            "s2"
-          ],
-          [
-            "2-s2",
-            "s2"
-          ],
-          [
-            "2",
-            "0"
-          ],
-          [
-            "2+s2",
-            "0"
-          ],
-          [
-            "3",
-            "-1+s2"
-          ],
-          [
-            "3",
-            "1+s2"
-          ],
-          [
-            "4",
-            "2+s2"
-          ],
-          [
-            "4",
-            "2+3*s2"
-          ],
-          [
-            "5-2*s2",
-            "3+s2"
-          ],
-          [
-            "4-2*s2",
-            "4+s2"
-          ],
-          [
-            "3-2*s2",
-            "3+s2"
-          ],
-          [
-            "4-2*s2",
-            "2+s2"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT1",
-                  "x": "4",
-                  "y": "2+s2",
-                  "angle": 180
-                },
-                {
-                  "id": "LT2",
-                  "x": "4",
-                  "y": "2+3*s2",
-                  "angle": 225
-                },
-                {
-                  "id": "ST2",
-                  "x": "3",
-                  "y": "-1+s2",
-                  "angle": 90
-                },
-                {
-                  "id": "SQ",
-                  "x": "4-2*s2",
-                  "y": "2+s2",
-                  "angle": 0
-                },
-                {
-                  "id": "PL",
-                  "x": "2-s2",
-                  "y": "s2",
-                  "angle": 315
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "b4d8ae51ae085b07c871df52a9caa0935d989ac625d71db4fe570a7555047a79"
-    },
-    {
-      "id": "tangram-easy-03",
-      "game_id": "tangram",
-      "tier": "easy",
-      "seed": 3248614436,
-      "difficulty_metrics": {
-        "primary": 1161,
-        "piece_count": 4,
-        "vertex_count": 9,
-        "convexity_pct": 84,
-        "shape_family": "subset_4"
-      },
-      "payload": {
-        "pieces": [
-          "LT1",
-          "LT2",
-          "ST2",
-          "SQ"
-        ],
-        "target": [
-          [
-            "0",
-            "1"
-          ],
-          [
-            "1",
-            "0"
-          ],
-          [
-            "2",
-            "1"
-          ],
-          [
-            "3",
-            "0"
-          ],
-          [
-            "3+2*s2",
-            "2*s2"
-          ],
-          [
-            "5",
-            "2*s2"
-          ],
-          [
-            "4",
-            "1+2*s2"
-          ],
-          [
-            "3",
-            "2*s2"
-          ],
-          [
-            "3",
-            "4"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT1",
-                  "x": "3",
-                  "y": "0",
-                  "angle": 45
-                },
-                {
-                  "id": "LT2",
-                  "x": "3",
-                  "y": "0",
-                  "angle": 90
-                },
-                {
-                  "id": "ST2",
-                  "x": "3",
-                  "y": "2*s2",
-                  "angle": 0
-                },
-                {
-                  "id": "SQ",
-                  "x": "2",
-                  "y": "1",
-                  "angle": 90
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "f3c5a02f348ee6936675c59e4282d61513b83bb5d021b9edd10cdf3ce80d88ac"
-    },
-    {
-      "id": "tangram-easy-04",
-      "game_id": "tangram",
-      "tier": "easy",
-      "seed": 11589279,
-      "difficulty_metrics": {
-        "primary": 1223,
-        "piece_count": 5,
-        "vertex_count": 11,
-        "convexity_pct": 76,
-        "shape_family": "subset_5"
-      },
-      "payload": {
-        "pieces": [
-          "LT2",
-          "MT",
-          "ST1",
-          "ST2",
-          "PL"
-        ],
-        "target": [
-          [
-            "0",
-            "1"
-          ],
-          [
-            "1",
-            "0"
-          ],
-          [
-            "3",
-            "0"
-          ],
-          [
-            "4",
-            "1"
-          ],
-          [
-            "3",
-            "2"
-          ],
-          [
-            "5",
-            "2"
-          ],
-          [
-            "3",
-            "4"
-          ],
-          [
-            "3-s2",
-            "4"
-          ],
-          [
-            "3-s2",
-            "4-s2"
-          ],
-          [
-            "1",
-            "2"
-          ],
-          [
-            "2",
-            "1"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT2",
-                  "x": "1",
-                  "y": "2",
-                  "angle": 0
-                },
-                {
-                  "id": "MT",
-                  "x": "3",
-                  "y": "2",
-                  "angle": 180
-                },
-                {
-                  "id": "ST1",
-                  "x": "3-s2",
-                  "y": "4-s2",
-                  "angle": 45
-                },
-                {
-                  "id": "ST2",
-                  "x": "3",
-                  "y": "2",
-                  "angle": 270
-                },
-                {
-                  "id": "PL",
-                  "x": "3",
-                  "y": "0",
-                  "angle": 180,
-                  "flipped": true
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "baec0d6154c5f308c1a0e834fa4b29ffa74fa5226d74967516e36c880609e42e"
-    },
-    {
-      "id": "tangram-easy-05",
-      "game_id": "tangram",
-      "tier": "easy",
-      "seed": 3848767,
-      "difficulty_metrics": {
-        "primary": 1275,
-        "piece_count": 4,
-        "vertex_count": 10,
-        "convexity_pct": 62,
-        "shape_family": "subset_4"
-      },
-      "payload": {
-        "pieces": [
-          "LT1",
-          "LT2",
-          "ST1",
-          "SQ"
-        ],
-        "target": [
-          [
-            "0",
-            "1"
-          ],
-          [
-            "1",
-            "0"
-          ],
-          [
-            "3",
-            "2"
-          ],
-          [
-            "2+2*s2",
-            "3-2*s2"
-          ],
-          [
-            "2+2*s2",
-            "3"
-          ],
-          [
-            "2",
-            "3"
-          ],
-          [
-            "3",
-            "4"
-          ],
-          [
-            "2",
-            "5"
-          ],
-          [
-            "1",
-            "4"
-          ],
-          [
-            "1",
-            "2"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT1",
-                  "x": "1",
-                  "y": "4",
-                  "angle": 270
-                },
-                {
-                  "id": "LT2",
-                  "x": "2",
-                  "y": "3",
-                  "angle": 315
-                },
-                {
-                  "id": "ST1",
-                  "x": "1",
-                  "y": "0",
-                  "angle": 90
-                },
-                {
-                  "id": "SQ",
-                  "x": "2",
-                  "y": "3",
-                  "angle": 0
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "ea95acb65628817de59a2101463516be3d749e692b638093ee00ecda0d686ed4"
-    },
-    {
-      "id": "tangram-easy-06",
-      "game_id": "tangram",
-      "tier": "easy",
-      "seed": 2638797962,
-      "difficulty_metrics": {
-        "primary": 1316,
-        "piece_count": 5,
-        "vertex_count": 11,
-        "convexity_pct": 57,
-        "shape_family": "subset_5"
-      },
-      "payload": {
-        "pieces": [
-          "LT1",
-          "MT",
-          "ST2",
-          "SQ",
-          "PL"
-        ],
-        "target": [
-          [
-            "0",
-            "2+2*s2"
-          ],
-          [
-            "s2",
-            "2+s2"
-          ],
-          [
-            "s2",
-            "0"
-          ],
-          [
-            "1+s2",
-            "1"
-          ],
-          [
-            "2+s2",
-            "0"
-          ],
-          [
-            "2+s2",
-            "2"
-          ],
-          [
-            "3*s2",
-            "2"
-          ],
-          [
-            "1+3*s2",
-            "3"
-          ],
-          [
-            "3*s2",
-            "4"
-          ],
-          [
-            "-1+3*s2",
-            "3"
-          ],
-          [
-            "0",
-            "2+3*s2"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT1",
-                  "x": "3*s2",
-                  "y": "2",
-                  "angle": 135
-                },
-                {
-                  "id": "MT",
-                  "x": "s2",
-                  "y": "2",
-                  "angle": 270
-                },
-                {
-                  "id": "ST2",
-                  "x": "2+s2",
-                  "y": "0",
-                  "angle": 90
-                },
-                {
-                  "id": "SQ",
-                  "x": "-1+3*s2",
-                  "y": "3",
-                  "angle": 270
-                },
-                {
-                  "id": "PL",
-                  "x": "0",
-                  "y": "2+3*s2",
-                  "angle": 315,
-                  "flipped": true
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "46855b4617d4f0bcf08f1daee4efff43c924809b205f5c2b762d8ab9ec0cfb9f"
-    },
-    {
-      "id": "tangram-easy-07",
-      "game_id": "tangram",
-      "tier": "easy",
-      "seed": 3196109494,
-      "difficulty_metrics": {
-        "primary": 1262,
+        "primary": 1224,
         "piece_count": 4,
         "vertex_count": 8,
-        "convexity_pct": 63,
+        "convexity_pct": 71,
         "shape_family": "subset_4"
       },
       "payload": {
         "pieces": [
           "LT1",
-          "LT2",
           "MT",
+          "ST1",
           "ST2"
         ],
         "target": [
           [
             "0",
-            "2"
-          ],
-          [
-            "2",
             "0"
           ],
           [
-            "3",
-            "1"
+            "-2+2*s2",
+            "-2+2*s2"
           ],
           [
-            "5",
-            "1"
+            "2*s2",
+            "-2+2*s2"
           ],
           [
-            "5+s2",
-            "1+s2"
-          ],
-          [
-            "5+s2",
-            "1+3*s2"
-          ],
-          [
-            "5-s2",
-            "1+s2"
-          ],
-          [
-            "4",
-            "2"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT1",
-                  "x": "4",
-                  "y": "2",
-                  "angle": 180
-                },
-                {
-                  "id": "LT2",
-                  "x": "5+s2",
-                  "y": "1+3*s2",
-                  "angle": 225
-                },
-                {
-                  "id": "MT",
-                  "x": "5",
-                  "y": "1",
-                  "angle": 45
-                },
-                {
-                  "id": "ST2",
-                  "x": "3",
-                  "y": "1",
-                  "angle": 0
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "043ae2fc04e9946ee3b1af341e4a824aa70f7bf57ab927830835258050e08abf"
-    },
-    {
-      "id": "tangram-easy-08",
-      "game_id": "tangram",
-      "tier": "easy",
-      "seed": 3383144016,
-      "difficulty_metrics": {
-        "primary": 1240,
-        "piece_count": 5,
-        "vertex_count": 11,
-        "convexity_pct": 72,
-        "shape_family": "subset_5"
-      },
-      "payload": {
-        "pieces": [
-          "LT1",
-          "LT2",
-          "ST2",
-          "SQ",
-          "PL"
-        ],
-        "target": [
-          [
-            "0",
-            "4"
-          ],
-          [
-            "2",
-            "2"
-          ],
-          [
-            "3",
-            "3"
-          ],
-          [
-            "5-s2",
-            "3"
-          ],
-          [
-            "5-s2",
-            "3-s2"
-          ],
-          [
-            "4",
-            "2"
-          ],
-          [
-            "6",
-            "0"
-          ],
-          [
-            "6+s2",
-            "0"
-          ],
-          [
-            "6+s2",
+            "2*s2",
             "s2"
-          ],
-          [
-            "6",
-            "s2"
-          ],
-          [
-            "6",
-            "4"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT1",
-                  "x": "6",
-                  "y": "0",
-                  "angle": 90
-                },
-                {
-                  "id": "LT2",
-                  "x": "4",
-                  "y": "4",
-                  "angle": 180
-                },
-                {
-                  "id": "ST2",
-                  "x": "5-s2",
-                  "y": "3-s2",
-                  "angle": 45
-                },
-                {
-                  "id": "SQ",
-                  "x": "6",
-                  "y": "0",
-                  "angle": 315
-                },
-                {
-                  "id": "PL",
-                  "x": "3",
-                  "y": "3",
-                  "angle": 0
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "b4cfa78bfca02f3f0f2dd26781729c145687fc71079a42f9c68e85c9c14e52c3"
-    },
-    {
-      "id": "tangram-easy-09",
-      "game_id": "tangram",
-      "tier": "easy",
-      "seed": 3055514815,
-      "difficulty_metrics": {
-        "primary": 1213,
-        "piece_count": 4,
-        "vertex_count": 10,
-        "convexity_pct": 75,
-        "shape_family": "subset_4"
-      },
-      "payload": {
-        "pieces": [
-          "LT2",
-          "MT",
-          "ST1",
-          "SQ"
-        ],
-        "target": [
-          [
-            "0",
-            "4"
-          ],
-          [
-            "2",
-            "2"
-          ],
-          [
-            "2+s2",
-            "2"
-          ],
-          [
-            "1+s2",
-            "1"
-          ],
-          [
-            "2+s2",
-            "0"
-          ],
-          [
-            "2+3*s2",
-            "2*s2"
-          ],
-          [
-            "2+s2",
-            "2*s2"
-          ],
-          [
-            "2+s2",
-            "2+s2"
-          ],
-          [
-            "2",
-            "2+s2"
-          ],
-          [
-            "2",
-            "4"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT2",
-                  "x": "2+s2",
-                  "y": "0",
-                  "angle": 45
-                },
-                {
-                  "id": "MT",
-                  "x": "2",
-                  "y": "4",
-                  "angle": 180
-                },
-                {
-                  "id": "ST1",
-                  "x": "2+s2",
-                  "y": "0",
-                  "angle": 90
-                },
-                {
-                  "id": "SQ",
-                  "x": "2+s2",
-                  "y": "2+s2",
-                  "angle": 135
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "3505391d4af800946a915d95654ac922120a3dfc54a6ee5562832dad48872d23"
-    },
-    {
-      "id": "tangram-medium-01",
-      "game_id": "tangram",
-      "tier": "medium",
-      "seed": 2773220474,
-      "difficulty_metrics": {
-        "primary": 2579,
-        "piece_count": 7,
-        "vertex_count": 15,
-        "convexity_pct": 71,
-        "shape_family": "concave_7"
-      },
-      "payload": {
-        "pieces": [
-          "LT1",
-          "LT2",
-          "MT",
-          "ST1",
-          "ST2",
-          "SQ",
-          "PL"
-        ],
-        "target": [
-          [
-            "0",
-            "4-s2"
-          ],
-          [
-            "s2",
-            "4-2*s2"
-          ],
-          [
-            "s2",
-            "0"
-          ],
-          [
-            "2+s2",
-            "0"
-          ],
-          [
-            "1+s2",
-            "1"
           ],
           [
             "3*s2",
             "2*s2"
           ],
           [
-            "2+s2",
+            "2*s2",
+            "3*s2"
+          ],
+          [
+            "2*s2",
             "2*s2"
           ],
           [
-            "1+s2",
-            "1+2*s2"
-          ],
-          [
-            "2+s2",
-            "2+2*s2"
-          ],
-          [
             "0",
-            "4+3*s2"
-          ],
-          [
-            "0",
-            "4+2*s2"
-          ],
-          [
-            "s2",
-            "4+s2"
-          ],
-          [
-            "0",
-            "4+s2"
-          ],
-          [
-            "0",
-            "4"
-          ],
-          [
-            "s2",
-            "4"
+            "2*s2"
           ]
         ]
       },
@@ -1056,45 +68,145 @@
               "pieces": [
                 {
                   "id": "LT1",
-                  "x": "s2",
+                  "x": "0",
                   "y": "0",
                   "angle": 45
                 },
                 {
+                  "id": "MT",
+                  "x": "2*s2",
+                  "y": "-2+2*s2",
+                  "angle": 90
+                },
+                {
+                  "id": "ST1",
+                  "x": "3*s2",
+                  "y": "2*s2",
+                  "angle": 135
+                },
+                {
+                  "id": "ST2",
+                  "x": "2*s2",
+                  "y": "s2",
+                  "angle": 45
+                }
+              ]
+            }
+          },
+          {
+            "name": "submit",
+            "arguments": {}
+          }
+        ]
+      },
+      "puzzle_hash": "9de1a221b2fbddfa5640287bb51dcf3a9733038e27ae9f25da2c8961657520bf"
+    },
+    {
+      "id": "tangram-easy-02",
+      "game_id": "tangram",
+      "tier": "easy",
+      "seed": 2137626895,
+      "difficulty_metrics": {
+        "primary": 1320,
+        "piece_count": 5,
+        "vertex_count": 12,
+        "convexity_pct": 57,
+        "shape_family": "subset_5"
+      },
+      "payload": {
+        "pieces": [
+          "LT2",
+          "MT",
+          "ST1",
+          "SQ",
+          "PL"
+        ],
+        "target": [
+          [
+            "0",
+            "0"
+          ],
+          [
+            "s2",
+            "0"
+          ],
+          [
+            "2*s2",
+            "s2"
+          ],
+          [
+            "2*s2",
+            "0"
+          ],
+          [
+            "3*s2",
+            "0"
+          ],
+          [
+            "3*s2",
+            "2+s2"
+          ],
+          [
+            "1+3*s2",
+            "3+s2"
+          ],
+          [
+            "-1+3*s2",
+            "5+s2"
+          ],
+          [
+            "-1+3*s2",
+            "1+s2"
+          ],
+          [
+            "-2+3*s2",
+            "2+s2"
+          ],
+          [
+            "-2+3*s2",
+            "s2"
+          ],
+          [
+            "s2",
+            "s2"
+          ]
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "place",
+            "arguments": {
+              "pieces": [
+                {
                   "id": "LT2",
-                  "x": "s2",
-                  "y": "4+2*s2",
+                  "x": "-1+3*s2",
+                  "y": "5+s2",
                   "angle": 270
                 },
                 {
                   "id": "MT",
-                  "x": "0",
-                  "y": "4-s2",
-                  "angle": 315
+                  "x": "-2+3*s2",
+                  "y": "s2",
+                  "angle": 0
                 },
                 {
                   "id": "ST1",
-                  "x": "s2",
-                  "y": "0",
-                  "angle": 0
-                },
-                {
-                  "id": "ST2",
-                  "x": "s2",
-                  "y": "2*s2",
-                  "angle": 0
+                  "x": "3*s2",
+                  "y": "s2",
+                  "angle": 90
                 },
                 {
                   "id": "SQ",
-                  "x": "0",
-                  "y": "4",
-                  "angle": 315
+                  "x": "3*s2",
+                  "y": "0",
+                  "angle": 45
                 },
                 {
                   "id": "PL",
-                  "x": "s2",
-                  "y": "4+s2",
-                  "angle": 135,
+                  "x": "0",
+                  "y": "0",
+                  "angle": 45,
                   "flipped": true
                 }
               ]
@@ -1106,41 +218,34 @@
           }
         ]
       },
-      "puzzle_hash": "5a0eb9d23d1064b504b3df1cc8691b50cc4095f3aabbba37012b32088512527d"
+      "puzzle_hash": "03122a06a68871506298225a884e20398ac0893efff16f938cd5936b2a865969"
     },
     {
-      "id": "tangram-medium-02",
+      "id": "tangram-easy-03",
       "game_id": "tangram",
-      "tier": "medium",
-      "seed": 3465233478,
+      "tier": "easy",
+      "seed": 479055406,
       "difficulty_metrics": {
-        "primary": 2415,
-        "piece_count": 7,
-        "vertex_count": 12,
-        "convexity_pct": 46,
-        "shape_family": "concave_7"
+        "primary": 1242,
+        "piece_count": 4,
+        "vertex_count": 11,
+        "convexity_pct": 70,
+        "shape_family": "subset_4"
       },
       "payload": {
         "pieces": [
           "LT1",
           "LT2",
-          "MT",
-          "ST1",
-          "ST2",
           "SQ",
           "PL"
         ],
         "target": [
           [
             "0",
-            "s2"
+            "2*s2"
           ],
           [
             "2*s2",
-            "s2"
-          ],
-          [
-            "3*s2",
             "0"
           ],
           [
@@ -1148,36 +253,36 @@
             "0"
           ],
           [
-            "2*s2",
-            "2*s2"
-          ],
-          [
-            "3*s2",
+            "4*s2",
             "2*s2"
           ],
           [
             "1+2*s2",
-            "-1+3*s2"
-          ],
-          [
-            "2+4*s2",
-            "5*s2"
-          ],
-          [
-            "2+2*s2",
-            "5*s2"
-          ],
-          [
-            "2+2*s2",
-            "2+3*s2"
-          ],
-          [
-            "2*s2",
-            "2+3*s2"
+            "1"
           ],
           [
             "1+2*s2",
-            "1+3*s2"
+            "3"
+          ],
+          [
+            "2*s2",
+            "2"
+          ],
+          [
+            "2*s2",
+            "2*s2"
+          ],
+          [
+            "s2",
+            "2*s2"
+          ],
+          [
+            "s2",
+            "3*s2"
+          ],
+          [
+            "0",
+            "3*s2"
           ]
         ]
       },
@@ -1189,45 +294,27 @@
               "pieces": [
                 {
                   "id": "LT1",
-                  "x": "2+2*s2",
-                  "y": "3*s2",
-                  "angle": 45
-                },
-                {
-                  "id": "LT2",
-                  "x": "2*s2",
-                  "y": "3*s2",
+                  "x": "4*s2",
+                  "y": "2*s2",
                   "angle": 225
                 },
                 {
-                  "id": "MT",
-                  "x": "2+2*s2",
-                  "y": "2+3*s2",
-                  "angle": 180
-                },
-                {
-                  "id": "ST1",
-                  "x": "4*s2",
-                  "y": "0",
-                  "angle": 135
-                },
-                {
-                  "id": "ST2",
-                  "x": "3*s2",
+                  "id": "LT2",
+                  "x": "0",
                   "y": "2*s2",
-                  "angle": 135
+                  "angle": 315
                 },
                 {
                   "id": "SQ",
-                  "x": "2*s2",
+                  "x": "s2",
                   "y": "3*s2",
-                  "angle": 270
+                  "angle": 135
                 },
                 {
                   "id": "PL",
-                  "x": "3*s2",
+                  "x": "2*s2",
                   "y": "0",
-                  "angle": 135,
+                  "angle": 90,
                   "flipped": true
                 }
               ]
@@ -1239,17 +326,368 @@
           }
         ]
       },
-      "puzzle_hash": "17f7a91274ab2f1daedfafd4fc2e6e9a420ebd6ed65b5975ec23aa18dce7311e"
+      "puzzle_hash": "8bdd8ccc559cb7dd66e09af6a285e9a5ff17071de06b61d2ffa805a594397df6"
     },
     {
-      "id": "tangram-medium-03",
+      "id": "tangram-easy-04",
+      "game_id": "tangram",
+      "tier": "easy",
+      "seed": 3356524642,
+      "difficulty_metrics": {
+        "primary": 1284,
+        "piece_count": 5,
+        "vertex_count": 12,
+        "convexity_pct": 65,
+        "shape_family": "subset_5"
+      },
+      "payload": {
+        "pieces": [
+          "LT2",
+          "MT",
+          "ST1",
+          "SQ",
+          "PL"
+        ],
+        "target": [
+          [
+            "0",
+            "3"
+          ],
+          [
+            "1",
+            "2"
+          ],
+          [
+            "-1+2*s2",
+            "2"
+          ],
+          [
+            "1+2*s2",
+            "0"
+          ],
+          [
+            "1+2*s2",
+            "2"
+          ],
+          [
+            "2+3*s2",
+            "3+s2"
+          ],
+          [
+            "2+2*s2",
+            "3+s2"
+          ],
+          [
+            "2+2*s2",
+            "5"
+          ],
+          [
+            "1+2*s2",
+            "4"
+          ],
+          [
+            "1+2*s2",
+            "2+2*s2"
+          ],
+          [
+            "2",
+            "3"
+          ],
+          [
+            "1",
+            "4"
+          ]
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "place",
+            "arguments": {
+              "pieces": [
+                {
+                  "id": "LT2",
+                  "x": "1+2*s2",
+                  "y": "2+2*s2",
+                  "angle": 225
+                },
+                {
+                  "id": "MT",
+                  "x": "1+2*s2",
+                  "y": "2",
+                  "angle": 180
+                },
+                {
+                  "id": "ST1",
+                  "x": "2+2*s2",
+                  "y": "3",
+                  "angle": 45
+                },
+                {
+                  "id": "SQ",
+                  "x": "2",
+                  "y": "3",
+                  "angle": 90
+                },
+                {
+                  "id": "PL",
+                  "x": "2+2*s2",
+                  "y": "5",
+                  "angle": 270,
+                  "flipped": true
+                }
+              ]
+            }
+          },
+          {
+            "name": "submit",
+            "arguments": {}
+          }
+        ]
+      },
+      "puzzle_hash": "74e8f6d38bc0b15e8aea1996d702327425fbfac0867340cf6645b2261ba36184"
+    },
+    {
+      "id": "tangram-easy-05",
+      "game_id": "tangram",
+      "tier": "easy",
+      "seed": 3095238528,
+      "difficulty_metrics": {
+        "primary": 1098,
+        "piece_count": 4,
+        "vertex_count": 6,
+        "convexity_pct": 94,
+        "shape_family": "subset_4"
+      },
+      "payload": {
+        "pieces": [
+          "LT1",
+          "LT2",
+          "ST2",
+          "PL"
+        ],
+        "target": [
+          [
+            "0",
+            "2"
+          ],
+          [
+            "2",
+            "0"
+          ],
+          [
+            "3+2*s2",
+            "1+2*s2"
+          ],
+          [
+            "3",
+            "1+2*s2"
+          ],
+          [
+            "3",
+            "3"
+          ],
+          [
+            "2",
+            "4"
+          ]
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "place",
+            "arguments": {
+              "pieces": [
+                {
+                  "id": "LT1",
+                  "x": "3",
+                  "y": "1",
+                  "angle": 45
+                },
+                {
+                  "id": "LT2",
+                  "x": "2",
+                  "y": "0",
+                  "angle": 90
+                },
+                {
+                  "id": "ST2",
+                  "x": "2",
+                  "y": "4",
+                  "angle": 270
+                },
+                {
+                  "id": "PL",
+                  "x": "2",
+                  "y": "0",
+                  "angle": 90,
+                  "flipped": true
+                }
+              ]
+            }
+          },
+          {
+            "name": "submit",
+            "arguments": {}
+          }
+        ]
+      },
+      "puzzle_hash": "25446a94ec4e842e474d70a0a357cdb58d2aae2178d0facace2179f97ea26644"
+    },
+    {
+      "id": "tangram-medium-01",
       "game_id": "tangram",
       "tier": "medium",
-      "seed": 2848889968,
+      "seed": 306225380,
       "difficulty_metrics": {
-        "primary": 2549,
+        "primary": 2376,
         "piece_count": 7,
-        "vertex_count": 11,
+        "vertex_count": 15,
+        "convexity_pct": 45,
+        "shape_family": "concave_7"
+      },
+      "payload": {
+        "pieces": [
+          "LT1",
+          "LT2",
+          "MT",
+          "ST1",
+          "ST2",
+          "SQ",
+          "PL"
+        ],
+        "target": [
+          [
+            "0",
+            "5"
+          ],
+          [
+            "2+s2",
+            "5"
+          ],
+          [
+            "2+s2",
+            "1+s2"
+          ],
+          [
+            "3",
+            "2"
+          ],
+          [
+            "3",
+            "0"
+          ],
+          [
+            "4",
+            "1"
+          ],
+          [
+            "3+s2",
+            "2-s2"
+          ],
+          [
+            "3+s2",
+            "2+s2"
+          ],
+          [
+            "4+s2",
+            "1+s2"
+          ],
+          [
+            "4+3*s2",
+            "1+s2"
+          ],
+          [
+            "4+3*s2",
+            "1+3*s2"
+          ],
+          [
+            "5+s2",
+            "2+s2"
+          ],
+          [
+            "2+s2",
+            "5+s2"
+          ],
+          [
+            "3",
+            "6"
+          ],
+          [
+            "1",
+            "6"
+          ]
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "place",
+            "arguments": {
+              "pieces": [
+                {
+                  "id": "LT1",
+                  "x": "4+3*s2",
+                  "y": "1+3*s2",
+                  "angle": 225
+                },
+                {
+                  "id": "LT2",
+                  "x": "2+s2",
+                  "y": "5+s2",
+                  "angle": 270
+                },
+                {
+                  "id": "MT",
+                  "x": "3",
+                  "y": "2",
+                  "angle": 315
+                },
+                {
+                  "id": "ST1",
+                  "x": "3",
+                  "y": "2",
+                  "angle": 270
+                },
+                {
+                  "id": "ST2",
+                  "x": "2+s2",
+                  "y": "5+s2",
+                  "angle": 225
+                },
+                {
+                  "id": "SQ",
+                  "x": "4+s2",
+                  "y": "1+s2",
+                  "angle": 0
+                },
+                {
+                  "id": "PL",
+                  "x": "3",
+                  "y": "6",
+                  "angle": 180
+                }
+              ]
+            }
+          },
+          {
+            "name": "submit",
+            "arguments": {}
+          }
+        ]
+      },
+      "puzzle_hash": "9c30ac0f03433a7d8499eecd63c46a6e06186061683110a4d6c8b9cffb941fc7"
+    },
+    {
+      "id": "tangram-medium-02",
+      "game_id": "tangram",
+      "tier": "medium",
+      "seed": 325014549,
+      "difficulty_metrics": {
+        "primary": 2498,
+        "piece_count": 7,
+        "vertex_count": 16,
         "convexity_pct": 62,
         "shape_family": "concave_7"
       },
@@ -1266,47 +704,67 @@
         "target": [
           [
             "0",
-            "2+2*s2"
+            "2"
           ],
           [
-            "2+2*s2",
+            "2",
             "0"
           ],
           [
-            "2+2*s2",
-            "2*s2"
+            "2",
+            "4-2*s2"
           ],
           [
-            "4",
-            "2*s2"
+            "2+s2",
+            "4-s2"
           ],
           [
-            "5+s2",
-            "1+3*s2"
+            "2",
+            "4"
           ],
           [
-            "5+s2",
-            "1+4*s2"
+            "2*s2",
+            "2+2*s2"
           ],
           [
-            "5",
-            "1+3*s2"
+            "3*s2",
+            "2+2*s2"
           ],
           [
-            "5",
+            "1+3*s2",
+            "1+2*s2"
+          ],
+          [
+            "1+3*s2",
             "3+2*s2"
           ],
           [
-            "4",
-            "2+2*s2"
-          ],
-          [
-            "2",
-            "2+2*s2"
-          ],
-          [
-            "2",
+            "3*s2",
             "4+2*s2"
+          ],
+          [
+            "3*s2",
+            "2+3*s2"
+          ],
+          [
+            "2*s2",
+            "2+3*s2"
+          ],
+          [
+            "1+s2",
+            "3+2*s2"
+          ],
+          [
+            "s2",
+            "4+2*s2"
+          ],
+          [
+            "s2",
+            "2+2*s2"
+          ],
+          [
+            "0",
+            "2+2*s2"
           ]
         ]
       },
@@ -1318,45 +776,45 @@
               "pieces": [
                 {
                   "id": "LT1",
-                  "x": "2",
-                  "y": "2*s2",
-                  "angle": 90
+                  "x": "0",
+                  "y": "2",
+                  "angle": 45
                 },
                 {
                   "id": "LT2",
                   "x": "2",
-                  "y": "2*s2",
-                  "angle": 315
-                },
-                {
-                  "id": "MT",
-                  "x": "2",
-                  "y": "2*s2",
-                  "angle": 0
-                },
-                {
-                  "id": "ST1",
-                  "x": "5",
-                  "y": "1+2*s2",
+                  "y": "0",
                   "angle": 90
                 },
                 {
-                  "id": "ST2",
-                  "x": "4",
-                  "y": "2+2*s2",
-                  "angle": 180
+                  "id": "MT",
+                  "x": "2+s2",
+                  "y": "4-s2",
+                  "angle": 135
                 },
                 {
-                  "id": "SQ",
-                  "x": "3",
-                  "y": "1+2*s2",
+                  "id": "ST1",
+                  "x": "2*s2",
+                  "y": "2+3*s2",
+                  "angle": 225
+                },
+                {
+                  "id": "ST2",
+                  "x": "s2",
+                  "y": "4+2*s2",
                   "angle": 270
                 },
                 {
-                  "id": "PL",
-                  "x": "5",
-                  "y": "1+2*s2",
+                  "id": "SQ",
+                  "x": "3*s2",
+                  "y": "2+2*s2",
                   "angle": 45
+                },
+                {
+                  "id": "PL",
+                  "x": "1+3*s2",
+                  "y": "1+2*s2",
+                  "angle": 90
                 }
               ]
             }
@@ -1367,17 +825,17 @@
           }
         ]
       },
-      "puzzle_hash": "47c1a0c0a9084e7727147722c0c56be7ed37d7cb5f0cc6f10dbd472fcac7321d"
+      "puzzle_hash": "0e440a14d9ead4710d293df5c4adb36192858953b71f11232c2e313a4f9716d4"
     },
     {
-      "id": "tangram-medium-04",
+      "id": "tangram-medium-03",
       "game_id": "tangram",
       "tier": "medium",
-      "seed": 3923889859,
+      "seed": 309135794,
       "difficulty_metrics": {
-        "primary": 2499,
+        "primary": 2487,
         "piece_count": 7,
-        "vertex_count": 13,
+        "vertex_count": 14,
         "convexity_pct": 58,
         "shape_family": "concave_7"
       },
@@ -1394,55 +852,59 @@
         "target": [
           [
             "0",
-            "7"
-          ],
-          [
-            "3-s2",
-            "4+s2"
-          ],
-          [
-            "3-s2",
-            "0"
-          ],
-          [
-            "5-s2",
-            "2"
-          ],
-          [
-            "3",
-            "4-s2"
-          ],
-          [
-            "3",
-            "6-s2"
-          ],
-          [
-            "3+s2",
             "6"
           ],
           [
             "3",
-            "6"
-          ],
-          [
-            "4+s2",
-            "7+s2"
-          ],
-          [
-            "4-s2",
-            "7+s2"
-          ],
-          [
-            "3",
-            "8"
-          ],
-          [
-            "2",
-            "7"
+            "3"
           ],
           [
             "1",
-            "8"
+            "3"
+          ],
+          [
+            "2",
+            "2"
+          ],
+          [
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "0"
+          ],
+          [
+            "5",
+            "3"
+          ],
+          [
+            "3",
+            "5"
+          ],
+          [
+            "3+s2",
+            "5"
+          ],
+          [
+            "3+2*s2",
+            "5+s2"
+          ],
+          [
+            "3+s2",
+            "5+s2"
+          ],
+          [
+            "4",
+            "6"
+          ],
+          [
+            "4-s2",
+            "6+s2"
+          ],
+          [
+            "4-s2",
+            "6"
           ]
         ]
       },
@@ -1454,45 +916,45 @@
               "pieces": [
                 {
                   "id": "LT1",
-                  "x": "3-s2",
-                  "y": "4",
+                  "x": "3",
+                  "y": "5",
                   "angle": 270
                 },
                 {
                   "id": "LT2",
-                  "x": "3",
-                  "y": "4",
-                  "angle": 90
+                  "x": "4",
+                  "y": "6",
+                  "angle": 180
                 },
                 {
                   "id": "MT",
-                  "x": "4",
-                  "y": "7",
-                  "angle": 45
+                  "x": "3",
+                  "y": "3",
+                  "angle": 180
                 },
                 {
                   "id": "ST1",
                   "x": "3",
-                  "y": "6-s2",
-                  "angle": 45
+                  "y": "3",
+                  "angle": 90
                 },
                 {
                   "id": "ST2",
-                  "x": "3",
-                  "y": "8",
-                  "angle": 270
+                  "x": "4",
+                  "y": "6",
+                  "angle": 135
                 },
                 {
                   "id": "SQ",
-                  "x": "0",
-                  "y": "7",
-                  "angle": 270
+                  "x": "2",
+                  "y": "0",
+                  "angle": 0
                 },
                 {
                   "id": "PL",
-                  "x": "3",
-                  "y": "4-s2",
-                  "angle": 135,
+                  "x": "3+2*s2",
+                  "y": "5+s2",
+                  "angle": 225,
                   "flipped": true
                 }
               ]
@@ -1504,17 +966,17 @@
           }
         ]
       },
-      "puzzle_hash": "ab3219a87da31fcefb5106d468adebc4cf702bf021516b64c204db76871ca1e0"
+      "puzzle_hash": "711f1ffa38f905f51fea3ad275c7fbb727c5b03db4da92e7c5eee09246df9bf7"
     },
     {
-      "id": "tangram-medium-05",
+      "id": "tangram-medium-04",
       "game_id": "tangram",
       "tier": "medium",
-      "seed": 2192231479,
+      "seed": 1091912155,
       "difficulty_metrics": {
-        "primary": 2536,
+        "primary": 2554,
         "piece_count": 7,
-        "vertex_count": 15,
+        "vertex_count": 13,
         "convexity_pct": 65,
         "shape_family": "concave_7"
       },
@@ -1531,647 +993,55 @@
         "target": [
           [
             "0",
-            "2-s2"
-          ],
-          [
-            "s2",
-            "2-s2"
-          ],
-          [
-            "2*s2",
-            "2"
-          ],
-          [
-            "2*s2",
-            "0"
-          ],
-          [
-            "1+2*s2",
-            "1"
-          ],
-          [
-            "2+2*s2",
-            "0"
-          ],
-          [
-            "2+2*s2",
-            "2+2*s2"
-          ],
-          [
-            "4",
-            "4"
-          ],
-          [
-            "s2",
-            "4"
-          ],
-          [
-            "s2",
-            "4+s2"
-          ],
-          [
-            "0",
-            "4+s2"
-          ],
-          [
-            "0",
-            "2"
-          ],
-          [
-            "1",
-            "3"
-          ],
-          [
-            "2",
-            "2"
-          ],
-          [
-            "s2",
-            "2"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT1",
-                  "x": "2+2*s2",
-                  "y": "2+2*s2",
-                  "angle": 225
-                },
-                {
-                  "id": "LT2",
-                  "x": "4",
-                  "y": "4",
-                  "angle": 180
-                },
-                {
-                  "id": "MT",
-                  "x": "2+2*s2",
-                  "y": "2",
-                  "angle": 180
-                },
-                {
-                  "id": "ST1",
-                  "x": "2*s2",
-                  "y": "2",
-                  "angle": 270
-                },
-                {
-                  "id": "ST2",
-                  "x": "0",
-                  "y": "4",
-                  "angle": 270
-                },
-                {
-                  "id": "SQ",
-                  "x": "0",
-                  "y": "4",
-                  "angle": 315
-                },
-                {
-                  "id": "PL",
-                  "x": "0",
-                  "y": "2-s2",
-                  "angle": 45,
-                  "flipped": true
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "7c66d1642b9ef81533b8b003552170cf4bbb8b673fa3207db1867b7ac65ae188"
-    },
-    {
-      "id": "tangram-medium-06",
-      "game_id": "tangram",
-      "tier": "medium",
-      "seed": 995203586,
-      "difficulty_metrics": {
-        "primary": 2639,
-        "piece_count": 7,
-        "vertex_count": 14,
-        "convexity_pct": 77,
-        "shape_family": "concave_7"
-      },
-      "payload": {
-        "pieces": [
-          "LT1",
-          "LT2",
-          "MT",
-          "ST1",
-          "ST2",
-          "SQ",
-          "PL"
-        ],
-        "target": [
-          [
-            "0",
-            "4-s2"
-          ],
-          [
-            "s2",
-            "4-s2"
-          ],
-          [
-            "-2+2*s2",
-            "2"
-          ],
-          [
-            "2*s2",
-            "0"
-          ],
-          [
-            "2*s2",
-            "4-2*s2"
-          ],
-          [
-            "1+2*s2",
-            "3-2*s2"
-          ],
-          [
-            "2+2*s2",
-            "4-2*s2"
-          ],
-          [
-            "4*s2",
-            "4-2*s2"
-          ],
-          [
-            "4+2*s2",
-            "0"
-          ],
-          [
-            "4+2*s2",
-            "2"
-          ],
-          [
-            "2+2*s2",
-            "2"
-          ],
-          [
-            "3+2*s2",
-            "3"
-          ],
-          [
-            "2+2*s2",
-            "4"
-          ],
-          [
-            "s2",
-            "4"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT1",
-                  "x": "2*s2",
-                  "y": "0",
-                  "angle": 90
-                },
-                {
-                  "id": "LT2",
-                  "x": "4*s2",
-                  "y": "4-2*s2",
-                  "angle": 135
-                },
-                {
-                  "id": "MT",
-                  "x": "4+2*s2",
-                  "y": "2",
-                  "angle": 180
-                },
-                {
-                  "id": "ST1",
-                  "x": "2+2*s2",
-                  "y": "4-2*s2",
-                  "angle": 180
-                },
-                {
-                  "id": "ST2",
-                  "x": "2+2*s2",
-                  "y": "4",
-                  "angle": 180
-                },
-                {
-                  "id": "SQ",
-                  "x": "1+2*s2",
-                  "y": "3",
-                  "angle": 270
-                },
-                {
-                  "id": "PL",
-                  "x": "2*s2",
-                  "y": "4",
-                  "angle": 225,
-                  "flipped": true
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "e8b8b4b42177ad2a55a6350e328f1160338eb7db65bd9b3a15591cc6c9239794"
-    },
-    {
-      "id": "tangram-medium-07",
-      "game_id": "tangram",
-      "tier": "medium",
-      "seed": 2775028790,
-      "difficulty_metrics": {
-        "primary": 2483,
-        "piece_count": 7,
-        "vertex_count": 17,
-        "convexity_pct": 60,
-        "shape_family": "concave_7"
-      },
-      "payload": {
-        "pieces": [
-          "LT1",
-          "LT2",
-          "MT",
-          "ST1",
-          "ST2",
-          "SQ",
-          "PL"
-        ],
-        "target": [
-          [
-            "0",
-            "2*s2"
-          ],
-          [
-            "2",
-            "2*s2"
-          ],
-          [
-            "2",
-            "s2"
-          ],
-          [
-            "2+s2",
-            "0"
-          ],
-          [
-            "4+s2",
-            "2"
-          ],
-          [
-            "2+s2",
-            "2"
-          ],
-          [
-            "2+s2",
-            "s2"
-          ],
-          [
-            "3",
-            "-1+2*s2"
-          ],
-          [
-            "5",
-            "1+2*s2"
-          ],
-          [
-            "5",
-            "1+3*s2"
-          ],
-          [
-            "7-s2",
-            "1+3*s2"
-          ],
-          [
-            "8-s2",
             "3*s2"
           ],
           [
-            "10-s2",
-            "2+3*s2"
-          ],
-          [
-            "6-s2",
-            "2+3*s2"
-          ],
-          [
-            "5-s2",
-            "1+3*s2"
-          ],
-          [
-            "5-s2",
-            "1+2*s2"
-          ],
-          [
-            "1",
-            "1+2*s2"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT1",
-                  "x": "5",
-                  "y": "1+2*s2",
-                  "angle": 180
-                },
-                {
-                  "id": "LT2",
-                  "x": "10-s2",
-                  "y": "2+3*s2",
-                  "angle": 180
-                },
-                {
-                  "id": "MT",
-                  "x": "2+s2",
-                  "y": "2",
-                  "angle": 270
-                },
-                {
-                  "id": "ST1",
-                  "x": "0",
-                  "y": "2*s2",
-                  "angle": 0
-                },
-                {
-                  "id": "ST2",
-                  "x": "5-s2",
-                  "y": "1+3*s2",
-                  "angle": 0
-                },
-                {
-                  "id": "SQ",
-                  "x": "5",
-                  "y": "1+3*s2",
-                  "angle": 135
-                },
-                {
-                  "id": "PL",
-                  "x": "2+s2",
-                  "y": "0",
-                  "angle": 135,
-                  "flipped": true
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "893ff8a5e6a59abcd9df404954aa9719655f7d81b96503a87d19461e8db39ba9"
-    },
-    {
-      "id": "tangram-medium-08",
-      "game_id": "tangram",
-      "tier": "medium",
-      "seed": 2998566046,
-      "difficulty_metrics": {
-        "primary": 2454,
-        "piece_count": 7,
-        "vertex_count": 16,
-        "convexity_pct": 56,
-        "shape_family": "concave_7"
-      },
-      "payload": {
-        "pieces": [
-          "LT1",
-          "LT2",
-          "MT",
-          "ST1",
-          "ST2",
-          "SQ",
-          "PL"
-        ],
-        "target": [
-          [
-            "0",
+            "s2",
             "2*s2"
-          ],
-          [
-            "2*s2",
-            "0"
-          ],
-          [
-            "1+2*s2",
-            "1"
-          ],
-          [
-            "2+2*s2",
-            "0"
-          ],
-          [
-            "2+2*s2",
-            "2"
-          ],
-          [
-            "4+2*s2",
-            "2"
-          ],
-          [
-            "3+2*s2",
-            "3"
-          ],
-          [
-            "4+2*s2",
-            "4"
-          ],
-          [
-            "3+2*s2",
-            "5"
-          ],
-          [
-            "3+2*s2",
-            "7"
-          ],
-          [
-            "2+2*s2",
-            "6"
-          ],
-          [
-            "2+2*s2",
-            "4"
-          ],
-          [
-            "1+2*s2",
-            "5"
-          ],
-          [
-            "1+2*s2",
-            "3"
-          ],
-          [
-            "2*s2",
-            "2"
-          ],
-          [
-            "2*s2",
-            "2*s2"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT1",
-                  "x": "2*s2",
-                  "y": "2",
-                  "angle": 0
-                },
-                {
-                  "id": "LT2",
-                  "x": "0",
-                  "y": "2*s2",
-                  "angle": 315
-                },
-                {
-                  "id": "MT",
-                  "x": "2+2*s2",
-                  "y": "2",
-                  "angle": 180
-                },
-                {
-                  "id": "ST1",
-                  "x": "1+2*s2",
-                  "y": "5",
-                  "angle": 270
-                },
-                {
-                  "id": "ST2",
-                  "x": "2*s2",
-                  "y": "2",
-                  "angle": 270
-                },
-                {
-                  "id": "SQ",
-                  "x": "4+2*s2",
-                  "y": "4",
-                  "angle": 90
-                },
-                {
-                  "id": "PL",
-                  "x": "3+2*s2",
-                  "y": "7",
-                  "angle": 270,
-                  "flipped": true
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "baf8b444beef6d96da547db12f5a410ebcd1604caef2dbf898acc868b83c5665"
-    },
-    {
-      "id": "tangram-medium-09",
-      "game_id": "tangram",
-      "tier": "medium",
-      "seed": 639427521,
-      "difficulty_metrics": {
-        "primary": 2478,
-        "piece_count": 7,
-        "vertex_count": 14,
-        "convexity_pct": 57,
-        "shape_family": "concave_7"
-      },
-      "payload": {
-        "pieces": [
-          "LT1",
-          "LT2",
-          "MT",
-          "ST1",
-          "ST2",
-          "SQ",
-          "PL"
-        ],
-        "target": [
-          [
-            "0",
-            "2+5*s2"
           ],
           [
             "s2",
-            "2+4*s2"
-          ],
-          [
-            "s2",
-            "2+2*s2"
-          ],
-          [
-            "2*s2",
-            "2+2*s2"
-          ],
-          [
-            "2*s2",
-            "-2+3*s2"
-          ],
-          [
-            "1+2*s2",
-            "-1+3*s2"
-          ],
-          [
-            "2+2*s2",
-            "-2+3*s2"
-          ],
-          [
-            "2+2*s2",
-            "2*s2"
-          ],
-          [
-            "2+3*s2",
             "s2"
-          ],
-          [
-            "2+3*s2",
-            "0"
-          ],
-          [
-            "2+4*s2",
-            "s2"
-          ],
-          [
-            "2*s2",
-            "2+3*s2"
           ],
           [
             "3*s2",
-            "2+3*s2"
+            "s2"
           ],
           [
-            "s2",
-            "2+5*s2"
+            "2*s2",
+            "0"
+          ],
+          [
+            "2+2*s2",
+            "0"
+          ],
+          [
+            "3+2*s2",
+            "1"
+          ],
+          [
+            "2+3*s2",
+            "2-s2"
+          ],
+          [
+            "2+3*s2",
+            "2+s2"
+          ],
+          [
+            "-2+4*s2",
+            "2+s2"
+          ],
+          [
+            "-2+4*s2",
+            "2+2*s2"
+          ],
+          [
+            "-2+3*s2",
+            "2+s2"
+          ],
+          [
+            "0",
+            "4*s2"
           ]
         ]
       },
@@ -2184,44 +1054,44 @@
                 {
                   "id": "LT1",
                   "x": "3*s2",
-                  "y": "2+3*s2",
-                  "angle": 135
-                },
-                {
-                  "id": "LT2",
-                  "x": "2*s2",
-                  "y": "2+3*s2",
-                  "angle": 270
-                },
-                {
-                  "id": "MT",
-                  "x": "2+4*s2",
                   "y": "s2",
                   "angle": 135
                 },
                 {
-                  "id": "ST1",
-                  "x": "0",
-                  "y": "2+5*s2",
+                  "id": "LT2",
+                  "x": "2+3*s2",
+                  "y": "2+s2",
+                  "angle": 180
+                },
+                {
+                  "id": "MT",
+                  "x": "2+2*s2",
+                  "y": "2",
                   "angle": 315
                 },
                 {
+                  "id": "ST1",
+                  "x": "2*s2",
+                  "y": "0",
+                  "angle": 0
+                },
+                {
                   "id": "ST2",
-                  "x": "2+2*s2",
-                  "y": "-2+3*s2",
-                  "angle": 90
+                  "x": "-2+4*s2",
+                  "y": "2+2*s2",
+                  "angle": 225
                 },
                 {
                   "id": "SQ",
-                  "x": "2*s2",
-                  "y": "2+3*s2",
-                  "angle": 135
+                  "x": "3+2*s2",
+                  "y": "1",
+                  "angle": 90
                 },
                 {
                   "id": "PL",
-                  "x": "2+2*s2",
-                  "y": "3*s2",
-                  "angle": 315,
+                  "x": "s2",
+                  "y": "2*s2",
+                  "angle": 135,
                   "flipped": true
                 }
               ]
@@ -2233,13 +1103,142 @@
           }
         ]
       },
-      "puzzle_hash": "a07c355e9db1160c2bd162cd284c25d68cfad51544d6678dd2a6d381170180f0"
+      "puzzle_hash": "42588b73907620cdb3d18a8afda87f985ad7743a36364d62d76ffc81a604a633"
+    },
+    {
+      "id": "tangram-medium-05",
+      "game_id": "tangram",
+      "tier": "medium",
+      "seed": 883584142,
+      "difficulty_metrics": {
+        "primary": 2641,
+        "piece_count": 7,
+        "vertex_count": 11,
+        "convexity_pct": 73,
+        "shape_family": "concave_7"
+      },
+      "payload": {
+        "pieces": [
+          "LT1",
+          "LT2",
+          "MT",
+          "ST1",
+          "ST2",
+          "SQ",
+          "PL"
+        ],
+        "target": [
+          [
+            "0",
+            "0"
+          ],
+          [
+            "2",
+            "2"
+          ],
+          [
+            "3",
+            "1"
+          ],
+          [
+            "5",
+            "3"
+          ],
+          [
+            "1+4*s2",
+            "3"
+          ],
+          [
+            "1+4*s2",
+            "3+2*s2"
+          ],
+          [
+            "1+3*s2",
+            "3+2*s2"
+          ],
+          [
+            "1+2*s2",
+            "3+s2"
+          ],
+          [
+            "1+2*s2",
+            "3"
+          ],
+          [
+            "1+s2",
+            "3+s2"
+          ],
+          [
+            "0",
+            "2"
+          ]
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "place",
+            "arguments": {
+              "pieces": [
+                {
+                  "id": "LT1",
+                  "x": "5",
+                  "y": "3",
+                  "angle": 180
+                },
+                {
+                  "id": "LT2",
+                  "x": "1+4*s2",
+                  "y": "3+2*s2",
+                  "angle": 225
+                },
+                {
+                  "id": "MT",
+                  "x": "1+s2",
+                  "y": "3+s2",
+                  "angle": 225
+                },
+                {
+                  "id": "ST1",
+                  "x": "0",
+                  "y": "2",
+                  "angle": 270
+                },
+                {
+                  "id": "ST2",
+                  "x": "1+2*s2",
+                  "y": "3",
+                  "angle": 45
+                },
+                {
+                  "id": "SQ",
+                  "x": "1",
+                  "y": "1",
+                  "angle": 0
+                },
+                {
+                  "id": "PL",
+                  "x": "1+4*s2",
+                  "y": "3+2*s2",
+                  "angle": 225,
+                  "flipped": true
+                }
+              ]
+            }
+          },
+          {
+            "name": "submit",
+            "arguments": {}
+          }
+        ]
+      },
+      "puzzle_hash": "1b63ef117159090f6248d235b88cbf9401cb83ae8e5d5a609614b802474ec271"
     },
     {
       "id": "tangram-hard-01",
       "game_id": "tangram",
       "tier": "hard",
-      "seed": 3309859322,
+      "seed": 2551943329,
       "difficulty_metrics": {
         "primary": 3960,
         "piece_count": 7,
@@ -2284,45 +1283,45 @@
               "pieces": [
                 {
                   "id": "LT1",
-                  "x": "4*s2",
-                  "y": "2*s2",
-                  "angle": 135
-                },
-                {
-                  "id": "LT2",
-                  "x": "2*s2",
-                  "y": "0",
-                  "angle": 45
-                },
-                {
-                  "id": "MT",
-                  "x": "0",
-                  "y": "2*s2",
-                  "angle": 315
-                },
-                {
-                  "id": "ST1",
                   "x": "2*s2",
                   "y": "4*s2",
                   "angle": 225
                 },
                 {
-                  "id": "ST2",
-                  "x": "s2",
+                  "id": "LT2",
+                  "x": "4*s2",
+                  "y": "2*s2",
+                  "angle": 135
+                },
+                {
+                  "id": "MT",
+                  "x": "2*s2",
+                  "y": "0",
+                  "angle": 45
+                },
+                {
+                  "id": "ST1",
+                  "x": "0",
                   "y": "2*s2",
                   "angle": 315
                 },
                 {
-                  "id": "SQ",
+                  "id": "ST2",
                   "x": "2*s2",
-                  "y": "3*s2",
-                  "angle": 135
+                  "y": "s2",
+                  "angle": 45
+                },
+                {
+                  "id": "SQ",
+                  "x": "s2",
+                  "y": "2*s2",
+                  "angle": 225
                 },
                 {
                   "id": "PL",
-                  "x": "2*s2",
-                  "y": "0",
-                  "angle": 135,
+                  "x": "4*s2",
+                  "y": "2*s2",
+                  "angle": 225,
                   "flipped": true
                 }
               ]
@@ -2340,7 +1339,7 @@
       "id": "tangram-hard-02",
       "game_id": "tangram",
       "tier": "hard",
-      "seed": 981614937,
+      "seed": 3148725984,
       "difficulty_metrics": {
         "primary": 3960,
         "piece_count": 7,
@@ -2385,15 +1384,15 @@
               "pieces": [
                 {
                   "id": "LT1",
-                  "x": "2*s2",
-                  "y": "0",
-                  "angle": 135
-                },
-                {
-                  "id": "LT2",
                   "x": "4*s2",
                   "y": "2*s2",
                   "angle": 225
+                },
+                {
+                  "id": "LT2",
+                  "x": "2*s2",
+                  "y": "0",
+                  "angle": 135
                 },
                 {
                   "id": "MT",
@@ -2403,28 +1402,27 @@
                 },
                 {
                   "id": "ST1",
-                  "x": "0",
-                  "y": "2*s2",
-                  "angle": 315
-                },
-                {
-                  "id": "ST2",
-                  "x": "2*s2",
+                  "x": "3*s2",
                   "y": "s2",
                   "angle": 45
                 },
                 {
-                  "id": "SQ",
+                  "id": "ST2",
                   "x": "s2",
-                  "y": "s2",
+                  "y": "2*s2",
                   "angle": 315
+                },
+                {
+                  "id": "SQ",
+                  "x": "3*s2",
+                  "y": "s2",
+                  "angle": 45
                 },
                 {
                   "id": "PL",
                   "x": "2*s2",
                   "y": "s2",
-                  "angle": 45,
-                  "flipped": true
+                  "angle": 135
                 }
               ]
             }
@@ -2441,7 +1439,7 @@
       "id": "tangram-hard-03",
       "game_id": "tangram",
       "tier": "hard",
-      "seed": 2445932750,
+      "seed": 4076443413,
       "difficulty_metrics": {
         "primary": 3975,
         "piece_count": 7,
@@ -2466,10 +1464,10 @@
           ],
           [
             "4*s2",
-            "4*s2"
+            "0"
           ],
           [
-            "0",
+            "4*s2",
             "4*s2"
           ]
         ]
@@ -2482,46 +1480,45 @@
               "pieces": [
                 {
                   "id": "LT1",
-                  "x": "2*s2",
-                  "y": "2*s2",
+                  "x": "4*s2",
+                  "y": "0",
                   "angle": 135
                 },
                 {
                   "id": "LT2",
-                  "x": "0",
-                  "y": "0",
-                  "angle": 45
+                  "x": "2*s2",
+                  "y": "2*s2",
+                  "angle": 225
                 },
                 {
                   "id": "MT",
                   "x": "2*s2",
                   "y": "2*s2",
-                  "angle": 45
+                  "angle": 315
                 },
                 {
                   "id": "ST1",
-                  "x": "0",
-                  "y": "4*s2",
+                  "x": "3*s2",
+                  "y": "s2",
                   "angle": 315
                 },
                 {
                   "id": "ST2",
-                  "x": "2*s2",
+                  "x": "4*s2",
                   "y": "3*s2",
-                  "angle": 45
+                  "angle": 225
                 },
                 {
                   "id": "SQ",
-                  "x": "s2",
-                  "y": "3*s2",
+                  "x": "3*s2",
+                  "y": "s2",
                   "angle": 315
                 },
                 {
                   "id": "PL",
-                  "x": "2*s2",
-                  "y": "3*s2",
-                  "angle": 45,
-                  "flipped": true
+                  "x": "3*s2",
+                  "y": "2*s2",
+                  "angle": 45
                 }
               ]
             }
@@ -2532,13 +1529,13 @@
           }
         ]
       },
-      "puzzle_hash": "a3e7d242234e45f1e2588dece3016e025bcf66179464b0ac7afd7071349ea29b"
+      "puzzle_hash": "ebd3be2142df3975873ffdd51702772e519f462c4a36566d42c9773eff012b31"
     },
     {
       "id": "tangram-hard-04",
       "game_id": "tangram",
       "tier": "hard",
-      "seed": 4150914911,
+      "seed": 1387758042,
       "difficulty_metrics": {
         "primary": 3930,
         "piece_count": 7,
@@ -2591,46 +1588,45 @@
               "pieces": [
                 {
                   "id": "LT1",
+                  "x": "4",
+                  "y": "2",
+                  "angle": 180
+                },
+                {
+                  "id": "LT2",
                   "x": "0",
                   "y": "2",
                   "angle": 0
                 },
                 {
-                  "id": "LT2",
-                  "x": "4",
-                  "y": "2",
-                  "angle": 180
-                },
-                {
                   "id": "MT",
                   "x": "4",
-                  "y": "0",
-                  "angle": 90
+                  "y": "4",
+                  "angle": 180
                 },
                 {
                   "id": "ST1",
                   "x": "4",
-                  "y": "2",
+                  "y": "4",
                   "angle": 270
                 },
                 {
                   "id": "ST2",
+                  "x": "3",
+                  "y": "1",
+                  "angle": 0
+                },
+                {
+                  "id": "SQ",
                   "x": "5",
                   "y": "3",
                   "angle": 180
                 },
                 {
-                  "id": "SQ",
-                  "x": "5",
-                  "y": "1",
-                  "angle": 0
-                },
-                {
                   "id": "PL",
                   "x": "5",
-                  "y": "3",
-                  "angle": 180,
-                  "flipped": true
+                  "y": "1",
+                  "angle": 180
                 }
               ]
             }
@@ -2647,7 +1643,7 @@
       "id": "tangram-hard-05",
       "game_id": "tangram",
       "tier": "hard",
-      "seed": 3283401680,
+      "seed": 3377116967,
       "difficulty_metrics": {
         "primary": 3945,
         "piece_count": 7,
@@ -2668,312 +1664,7 @@
         "target": [
           [
             "0",
-            "2*s2"
-          ],
-          [
-            "2*s2",
             "0"
-          ],
-          [
-            "4*s2",
-            "2*s2"
-          ],
-          [
-            "4*s2",
-            "3*s2"
-          ],
-          [
-            "0",
-            "3*s2"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT1",
-                  "x": "0",
-                  "y": "2*s2",
-                  "angle": 315
-                },
-                {
-                  "id": "LT2",
-                  "x": "2*s2",
-                  "y": "0",
-                  "angle": 45
-                },
-                {
-                  "id": "MT",
-                  "x": "3*s2",
-                  "y": "2*s2",
-                  "angle": 45
-                },
-                {
-                  "id": "ST1",
-                  "x": "4*s2",
-                  "y": "3*s2",
-                  "angle": 225
-                },
-                {
-                  "id": "ST2",
-                  "x": "2*s2",
-                  "y": "2*s2",
-                  "angle": 135
-                },
-                {
-                  "id": "SQ",
-                  "x": "0",
-                  "y": "2*s2",
-                  "angle": 315
-                },
-                {
-                  "id": "PL",
-                  "x": "3*s2",
-                  "y": "2*s2",
-                  "angle": 135
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "324e51adc9860e977680193e644de89871ac75e3db626db6292903b336b9f8d3"
-    },
-    {
-      "id": "tangram-hard-06",
-      "game_id": "tangram",
-      "tier": "hard",
-      "seed": 2713464839,
-      "difficulty_metrics": {
-        "primary": 3960,
-        "piece_count": 7,
-        "vertex_count": 4,
-        "convexity_pct": 100,
-        "shape_family": "parallelogram_a"
-      },
-      "payload": {
-        "pieces": [
-          "LT1",
-          "LT2",
-          "MT",
-          "ST1",
-          "ST2",
-          "SQ",
-          "PL"
-        ],
-        "target": [
-          [
-            "0",
-            "0"
-          ],
-          [
-            "4",
-            "0"
-          ],
-          [
-            "8",
-            "4"
-          ],
-          [
-            "4",
-            "4"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT1",
-                  "x": "4",
-                  "y": "0",
-                  "angle": 90
-                },
-                {
-                  "id": "LT2",
-                  "x": "0",
-                  "y": "0",
-                  "angle": 0
-                },
-                {
-                  "id": "MT",
-                  "x": "4",
-                  "y": "4",
-                  "angle": 270
-                },
-                {
-                  "id": "ST1",
-                  "x": "4",
-                  "y": "2",
-                  "angle": 270
-                },
-                {
-                  "id": "ST2",
-                  "x": "7",
-                  "y": "3",
-                  "angle": 180
-                },
-                {
-                  "id": "SQ",
-                  "x": "4",
-                  "y": "2",
-                  "angle": 270
-                },
-                {
-                  "id": "PL",
-                  "x": "5",
-                  "y": "3",
-                  "angle": 0
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "c3bd99ecdf0a2ae4c6bc75579dec45602403d0f1e1d8b1ecec2709e65b74e685"
-    },
-    {
-      "id": "tangram-hard-07",
-      "game_id": "tangram",
-      "tier": "hard",
-      "seed": 1263668632,
-      "difficulty_metrics": {
-        "primary": 3960,
-        "piece_count": 7,
-        "vertex_count": 4,
-        "convexity_pct": 100,
-        "shape_family": "iso_trapezoid"
-      },
-      "payload": {
-        "pieces": [
-          "LT1",
-          "LT2",
-          "MT",
-          "ST1",
-          "ST2",
-          "SQ",
-          "PL"
-        ],
-        "target": [
-          [
-            "0",
-            "0"
-          ],
-          [
-            "6",
-            "6"
-          ],
-          [
-            "2",
-            "6"
-          ],
-          [
-            "0",
-            "4"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT1",
-                  "x": "0",
-                  "y": "4",
-                  "angle": 0
-                },
-                {
-                  "id": "LT2",
-                  "x": "6",
-                  "y": "6",
-                  "angle": 180
-                },
-                {
-                  "id": "MT",
-                  "x": "0",
-                  "y": "4",
-                  "angle": 270
-                },
-                {
-                  "id": "ST1",
-                  "x": "4",
-                  "y": "4",
-                  "angle": 180
-                },
-                {
-                  "id": "ST2",
-                  "x": "1",
-                  "y": "3",
-                  "angle": 270
-                },
-                {
-                  "id": "SQ",
-                  "x": "2",
-                  "y": "4",
-                  "angle": 180
-                },
-                {
-                  "id": "PL",
-                  "x": "1",
-                  "y": "3",
-                  "angle": 270,
-                  "flipped": true
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "3bd20204cf4dad78af7ae68b4ba9bb0b5fba6a25d5acb760b38044400cc1d4d5"
-    },
-    {
-      "id": "tangram-hard-08",
-      "game_id": "tangram",
-      "tier": "hard",
-      "seed": 2758965917,
-      "difficulty_metrics": {
-        "primary": 3960,
-        "piece_count": 7,
-        "vertex_count": 4,
-        "convexity_pct": 100,
-        "shape_family": "right_trapezoid_a"
-      },
-      "payload": {
-        "pieces": [
-          "LT1",
-          "LT2",
-          "MT",
-          "ST1",
-          "ST2",
-          "SQ",
-          "PL"
-        ],
-        "target": [
-          [
-            "0",
-            "s2"
           ],
           [
             "s2",
@@ -2984,8 +1675,12 @@
             "2*s2"
           ],
           [
+            "s2",
+            "4*s2"
+          ],
+          [
             "0",
-            "5*s2"
+            "4*s2"
           ]
         ]
       },
@@ -3009,154 +1704,33 @@
                 },
                 {
                   "id": "MT",
+                  "x": "s2",
+                  "y": "3*s2",
+                  "angle": 135
+                },
+                {
+                  "id": "ST1",
                   "x": "0",
-                  "y": "s2",
+                  "y": "4*s2",
                   "angle": 315
                 },
                 {
-                  "id": "ST1",
-                  "x": "s2",
-                  "y": "3*s2",
-                  "angle": 135
-                },
-                {
                   "id": "ST2",
-                  "x": "0",
-                  "y": "s2",
-                  "angle": 45
-                },
-                {
-                  "id": "SQ",
                   "x": "s2",
-                  "y": "3*s2",
-                  "angle": 135
-                },
-                {
-                  "id": "PL",
-                  "x": "s2",
-                  "y": "3*s2",
-                  "angle": 135,
-                  "flipped": true
-                }
-              ]
-            }
-          },
-          {
-            "name": "submit",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "4f0aa82fc2e588018f4c2b4566ee3a7690b13bcd73d50c4e3ce08aa104e63e3d"
-    },
-    {
-      "id": "tangram-hard-09",
-      "game_id": "tangram",
-      "tier": "hard",
-      "seed": 1712741647,
-      "difficulty_metrics": {
-        "primary": 3843,
-        "piece_count": 7,
-        "vertex_count": 9,
-        "convexity_pct": 93,
-        "shape_family": "compact_7"
-      },
-      "payload": {
-        "pieces": [
-          "LT1",
-          "LT2",
-          "MT",
-          "ST1",
-          "ST2",
-          "SQ",
-          "PL"
-        ],
-        "target": [
-          [
-            "0",
-            "-2+2*s2"
-          ],
-          [
-            "2-s2",
-            "s2"
-          ],
-          [
-            "2-s2",
-            "0"
-          ],
-          [
-            "2",
-            "0"
-          ],
-          [
-            "2",
-            "4+2*s2"
-          ],
-          [
-            "s2",
-            "2+3*s2"
-          ],
-          [
-            "s2",
-            "2+4*s2"
-          ],
-          [
-            "2",
-            "2+4*s2"
-          ],
-          [
-            "0",
-            "4+4*s2"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "place",
-            "arguments": {
-              "pieces": [
-                {
-                  "id": "LT1",
-                  "x": "2",
-                  "y": "2*s2",
-                  "angle": 90
-                },
-                {
-                  "id": "LT2",
-                  "x": "0",
-                  "y": "2+2*s2",
-                  "angle": 270
-                },
-                {
-                  "id": "MT",
-                  "x": "0",
-                  "y": "2+4*s2",
-                  "angle": 0
-                },
-                {
-                  "id": "ST1",
-                  "x": "0",
-                  "y": "2+3*s2",
-                  "angle": 45
-                },
-                {
-                  "id": "ST2",
-                  "x": "2",
                   "y": "2*s2",
                   "angle": 225
                 },
                 {
                   "id": "SQ",
-                  "x": "2",
+                  "x": "s2",
                   "y": "0",
                   "angle": 45
                 },
                 {
                   "id": "PL",
-                  "x": "0",
-                  "y": "2+2*s2",
-                  "angle": 45
+                  "x": "s2",
+                  "y": "3*s2",
+                  "angle": 225
                 }
               ]
             }
@@ -3167,7 +1741,7 @@
           }
         ]
       },
-      "puzzle_hash": "130db3f1ca65ed6e139020fac05b28bc5d4ed38c4e8b5f3bb27804c502355fc0"
+      "puzzle_hash": "0c1b6b584077c0a95b04ebfa9ae9ad3be243013ac386a964ac806a9f335dd776"
     }
   ]
 }

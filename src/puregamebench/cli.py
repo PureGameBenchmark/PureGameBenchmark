@@ -30,6 +30,8 @@ from puregamebench.core.orchestrator import BatchSummary, Orchestrator
 from puregamebench.core.paths import RuntimePaths, resolve_paths
 from puregamebench.core.protocol import (
     HISTORICAL_OFFICIAL_MANIFEST_GAMES,
+    OFFICIAL_PUZZLES_PER_TIER,
+    OFFICIAL_SUITE_VERSION,
     OPT_IN_ONLY_GAMES,
     SCORING_RULES_VERSION,
     GamePlugin,
@@ -238,6 +240,20 @@ def _resolve_resume_models(
             cfg.thinking = str(entry["thinking"])
         resolved.append(cfg)
     return resolved
+
+
+def _load_active_official_suite_version(paths: RuntimePaths) -> str:
+    """Return the active official manifest's suite_version, falling back to OFFICIAL_SUITE_VERSION."""
+    try:
+        manifest_node = paths.official_dir.joinpath("manifest.json")
+        if manifest_node.is_file():
+            manifest = json.loads(manifest_node.read_bytes().decode("utf-8"))
+            sv = manifest.get("suite_version") if isinstance(manifest, dict) else None
+            if isinstance(sv, str) and sv:
+                return sv
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        pass
+    return OFFICIAL_SUITE_VERSION
 
 
 def _load_official_manifest_games(paths: RuntimePaths) -> dict[str, set[str]]:
@@ -756,7 +772,9 @@ def _cmd_generate(args: argparse.Namespace) -> int:
     else:
         target_dir = paths.custom_dir
 
-    suite_version = args.suite_version or ("v1.1" if suite_type == "official" else "custom")
+    suite_version = args.suite_version or (
+        OFFICIAL_SUITE_VERSION if suite_type == "official" else "custom"
+    )
 
     try:
         out_dir = generate_suite(
@@ -800,7 +818,9 @@ def _cmd_verify_suite(args: argparse.Namespace) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    errors = verify_suite(registry, loaded, require_27=(args.suite == "official"))
+    errors = verify_suite(
+        registry, loaded, require_official_counts=(args.suite == "official")
+    )
     if errors:
         for err in errors:
             print(f"FAIL: {err}", file=sys.stderr)
@@ -929,11 +949,14 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
     with BenchmarkDB(paths.db_path) as db:
         if args.suite == "official" and not args.include_incomplete:
             manifest_games = _load_official_manifest_games(paths)
+            active_sv = _load_active_official_suite_version(paths)
             result = db.query_official_leaderboard(
                 suite_version=args.suite_version,
                 rules_version=args.rules_version,
                 manifest_games_by_version=manifest_games or None,
             )
+            result["active_suite_version"] = active_sv
+            result["active_rules_version"] = SCORING_RULES_VERSION
             _attach_cost_fields(result.get("leaderboard", []), price_map)
             _attach_cost_fields(result.get("partial_leaderboard", []), price_map)
             for grp in result.get("groups", []):
@@ -943,8 +966,12 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
                 print(json.dumps(result, ensure_ascii=False, indent=2))
                 return 0
             entries = result.get("leaderboard", [])
-            print(render_podium_ascii(entries))
             partial = result.get("partial_leaderboard", [])
+            if not entries and not partial:
+                print(
+                    f"Official Leaderboard (active suite {active_sv} · rules {SCORING_RULES_VERSION})"
+                )
+            print(render_podium_ascii(entries))
             if partial:
                 required_n = len(
                     result.get("required_game_ids")
@@ -1110,6 +1137,7 @@ def _cmd_leaderboard_build(args: argparse.Namespace) -> int:
         else paths.web_dist_dir
     )
     manifest_games = _load_official_manifest_games(paths)
+    active_sv = _load_active_official_suite_version(paths)
     with BenchmarkDB(paths.db_path) as db:
         try:
             exported = export_static_site(
@@ -1118,6 +1146,7 @@ def _cmd_leaderboard_build(args: argparse.Namespace) -> int:
                 web_dist,
                 out_dir,
                 official_manifest_games=manifest_games or None,
+                active_suite_version=active_sv,
             )
         except ValueError as exc:
             print(f"Error: {exc}", file=sys.stderr)
@@ -1229,11 +1258,20 @@ def build_parser() -> argparse.ArgumentParser:
     # generate
     p_gen = sub.add_parser("generate", help="Generate a random custom (or frozen official) puzzle suite")
     p_gen.add_argument("--games", nargs="+", default=["all"], help="Games to generate or 'all'")
-    p_gen.add_argument("--per-tier", type=int, default=9, help="Puzzles per difficulty tier (default: 9)")
+    p_gen.add_argument(
+        "--per-tier",
+        type=int,
+        default=OFFICIAL_PUZZLES_PER_TIER,
+        help=f"Puzzles per difficulty tier (default: {OFFICIAL_PUZZLES_PER_TIER})",
+    )
     p_gen.add_argument("--seed", type=int, default=None, help="Deterministic base RNG seed")
     p_gen.add_argument("--freeze-official", action="store_true", help="Generate into suites/official instead of custom")
     p_gen.add_argument("--force", action="store_true", help="Allow overwriting suites/official with --freeze-official")
-    p_gen.add_argument("--suite-version", default=None, help="Suite version label (e.g. v1.0)")
+    p_gen.add_argument(
+        "--suite-version",
+        default=None,
+        help=f"Suite version label (e.g. {OFFICIAL_SUITE_VERSION})",
+    )
     p_gen.add_argument("--timeout", type=float, default=30.0, help="Per-puzzle generation timeout in seconds")
     p_gen.add_argument("--workers", type=int, default=None, help="Worker process/thread count")
     p_gen.add_argument("--data-dir", default=None, help="Path to data output directory")

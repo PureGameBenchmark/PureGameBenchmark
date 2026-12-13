@@ -812,12 +812,12 @@ def test_generate_27_freecell_suite_under_budget(tmp_path: Path) -> None:
         custom_dir,
         suite_type="custom",
         games=["freecell"],
-        per_tier=9,
+        per_tier=5,
         seed=20261205,
         max_workers=1,
     )
     elapsed = time.monotonic() - t0
-    assert elapsed < 5.0, f"27-puzzle single-process generation took {elapsed:.2f}s (target < 5s)"
+    assert elapsed < 5.0, f"15-puzzle single-process generation took {elapsed:.2f}s (target < 5s)"
 
     paths = RuntimePaths(
         config_path=tmp_path / "config.yaml",
@@ -828,5 +828,5 @@ def test_generate_27_freecell_suite_under_budget(tmp_path: Path) -> None:
         repo_root=tmp_path,
     )
     loaded = load_suite("custom", paths, games=["freecell"], verify_hash=True)
-    assert len(loaded.puzzles_by_game["freecell"]) == 27
-    assert verify_suite(registry, loaded, require_27=True) == []
+    assert len(loaded.puzzles_by_game["freecell"]) == 15
+    assert verify_suite(registry, loaded, require_official_counts=True) == []

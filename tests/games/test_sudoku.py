@@ -692,7 +692,7 @@ def test_generate_puzzle_respects_deadline_mono() -> None:
     raise AssertionError("Expected TimeoutError when deadline_mono is already expired.")
 
 
-def test_generate_27_sudoku_suite_under_budget(tmp_path: Path) -> None:
+def test_generate_15_sudoku_suite_under_budget(tmp_path: Path) -> None:
     registry = GameRegistry().discover_builtins()
     assert "sudoku" in registry
 
@@ -703,12 +703,12 @@ def test_generate_27_sudoku_suite_under_budget(tmp_path: Path) -> None:
         custom_dir,
         suite_type="custom",
         games=["sudoku"],
-        per_tier=9,
+        per_tier=5,
         seed=20261205,
         max_workers=1,
     )
     elapsed = time.monotonic() - t0
-    assert elapsed < 10.0, f"27-puzzle single-process generation took {elapsed:.2f}s (target < 5s)"
+    assert elapsed < 10.0, f"15-puzzle single-process generation took {elapsed:.2f}s (target < 5s)"
 
     paths = RuntimePaths(
         config_path=tmp_path / "config.yaml",
@@ -719,5 +719,5 @@ def test_generate_27_sudoku_suite_under_budget(tmp_path: Path) -> None:
         repo_root=tmp_path,
     )
     loaded = load_suite("custom", paths, games=["sudoku"], verify_hash=True)
-    assert len(loaded.puzzles_by_game["sudoku"]) == 27
-    assert verify_suite(registry, loaded, require_27=True) == []
+    assert len(loaded.puzzles_by_game["sudoku"]) == 15
+    assert verify_suite(registry, loaded, require_official_counts=True) == []

@@ -755,7 +755,7 @@ def test_render_ascii_rich_snapshot_and_deadline_mono() -> None:
         raise AssertionError("Expected TimeoutError on expired deadline_mono.")
 
 
-def test_generate_27_tangram_suite_under_budget(tmp_path: Path) -> None:
+def test_generate_15_tangram_suite_under_budget(tmp_path: Path) -> None:
     reg = GameRegistry().discover_builtins()
     assert "tangram" in reg
 
@@ -766,13 +766,13 @@ def test_generate_27_tangram_suite_under_budget(tmp_path: Path) -> None:
         target,
         suite_type="custom",
         games=["tangram"],
-        per_tier=9,
+        per_tier=5,
         seed=20261205,
         per_puzzle_timeout_sec=15.0,
         max_workers=1,
     )
     elapsed = time.monotonic() - t0
-    assert elapsed < 5.0, f"27-puzzle Tangram suite generation took {elapsed:.2f}s >= 5.0s"
+    assert elapsed < 5.0, f"15-puzzle Tangram suite generation took {elapsed:.2f}s >= 5.0s"
 
     paths = RuntimePaths(
         config_path=tmp_path / "config.yaml",
@@ -783,13 +783,13 @@ def test_generate_27_tangram_suite_under_budget(tmp_path: Path) -> None:
         repo_root=tmp_path,
     )
     loaded = load_suite("custom", paths, games=["tangram"], verify_hash=True)
-    errors = verify_suite(reg, loaded, require_27=True)
+    errors = verify_suite(reg, loaded, require_official_counts=True)
     assert errors == []
 
     puzzles = loaded.puzzles_by_game["tangram"]
-    assert len(puzzles) == 27
+    assert len(puzzles) == 15
     hashes = {pz.puzzle_hash for pz in puzzles}
-    assert len(hashes) == 27, "Expected 27 distinct Tangram puzzles!"
+    assert len(hashes) == 15, "Expected 15 distinct Tangram puzzles!"
 
     easy_counts = {len(pz.payload["pieces"]) for pz in puzzles if pz.tier == "easy"}
     assert easy_counts == {4, 5}, f"Expected both 4- and 5-piece easy puzzles, got {easy_counts}"

@@ -15,7 +15,12 @@ import tempfile
 import time
 from typing import Any, Literal
 
-from puregamebench.core.protocol import GamePlugin, PuzzleSpec, Tier
+from puregamebench.core.protocol import (
+    OFFICIAL_PUZZLES_PER_TIER,
+    GamePlugin,
+    PuzzleSpec,
+    Tier,
+)
 from puregamebench.core.registry import GameRegistry
 from puregamebench.suites.loader import (
     SUITE_SCHEMA_VERSION,
@@ -201,7 +206,7 @@ def generate_suite(
     target_dir: Path,
     suite_type: Literal["custom", "official"],
     games: list[str],
-    per_tier: int = 9,
+    per_tier: int = OFFICIAL_PUZZLES_PER_TIER,
     seed: int | None = None,
     suite_version: str = "custom",
     per_puzzle_timeout_sec: float = 30.0,

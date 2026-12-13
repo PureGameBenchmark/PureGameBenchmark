@@ -1029,7 +1029,7 @@ def test_cli_list_games_and_generate_and_verify_suite(
     )
     assert rc_custom_verify == 0
 
-    # Official suite verification still strictly requires 27 puzzles per game
+    # Official suite verification strictly requires 15 puzzles per game (5 per tier)
     partial_official = tmp_path / "partial_official"
     generate_suite(
         reg,
@@ -1053,14 +1053,14 @@ def test_cli_list_games_and_generate_and_verify_suite(
     assert rc_bad_official == 1
     monkeypatch.setattr(cli, "resolve_paths", orig_resolve)
 
-    # Generate full 9 per tier and verify cleanly
-    rc_gen9 = cli.main(
+    # Generate full 5 per tier (official default) and verify cleanly
+    rc_gen5 = cli.main(
         [
             "generate",
             "--games",
             "fake",
             "--per-tier",
-            "9",
+            "5",
             "--seed",
             "42",
             "--workers",
@@ -1069,7 +1069,7 @@ def test_cli_list_games_and_generate_and_verify_suite(
             str(custom_dir),
         ]
     )
-    assert rc_gen9 == 0
+    assert rc_gen5 == 0
     rc_ok_verify = cli.main(
         ["verify-suite", "--suite", "custom", "--custom-dir", str(custom_dir)]
     )
@@ -1974,7 +1974,7 @@ def test_subset_level_run_is_incomplete_and_does_not_replace_full_official_resul
         official_dir,
         "official",
         ["fake"],
-        per_tier=9,
+        per_tier=5,
         seed=11,
         suite_version="v-test",
         max_workers=1,
@@ -2009,7 +2009,7 @@ def test_subset_level_run_is_incomplete_and_does_not_replace_full_official_resul
     with BenchmarkDB(data_dir / "benchmark.db") as db:
         runs = db.query_all_runs(suite_type="official", game_id="fake")
         assert len(runs) == 2
-        full_run = next(r for r in runs if r["total_count"] == 27)
+        full_run = next(r for r in runs if r["total_count"] == 15)
         subset_run = next(r for r in runs if r["total_count"] == 1)
         assert full_run["is_complete"] is True
         assert subset_run["is_complete"] is False
@@ -2017,7 +2017,7 @@ def test_subset_level_run_is_incomplete_and_does_not_replace_full_official_resul
         board = db.query_official_leaderboard()
         assert len(board["leaderboard"]) == 1
         entry = board["leaderboard"][0]
-        assert entry["total_count"] == 27
+        assert entry["total_count"] == 15
         assert entry["games"]["fake"]["run_id"] == full_run["run_id"]
 
 
@@ -2319,7 +2319,7 @@ def test_official_leaderboard_requires_all_manifest_games_via_cli(
     assert len(index["official"]["required_game_ids"]) == 16
 
 
-def test_official_v1_0_complete_16_and_v1_1_v2_core_12_leaderboard_compat(
+def test_official_v1_0_complete_16_and_v1_2_v2_core_12_leaderboard_compat(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     from puregamebench import cli
@@ -2327,7 +2327,7 @@ def test_official_v1_0_complete_16_and_v1_1_v2_core_12_leaderboard_compat(
 
     manifest_path = Path(resolve_paths().official_dir) / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert manifest["suite_version"] == "v1.1"
+    assert manifest["suite_version"] == "v1.2"
     assert len(manifest["games"]) == 19
 
     core_12 = sorted(set(manifest["games"].keys()) - set(OPT_IN_ONLY_GAMES))
@@ -2368,42 +2368,43 @@ def test_official_v1_0_complete_16_and_v1_1_v2_core_12_leaderboard_compat(
                 status="complete",
             )
 
-        # 2. Active official v1.1 (rules_version="2.0") 12 core games run completes cohort (12/12).
+        # 2. Active official v1.2 (rules_version="2.0", 5/5/5 = 15 puzzles/game) 12 core games run completes cohort (12/12).
         db.upsert_batch(
-            "b-v11",
+            "b-v12",
             suite_type="official",
-            suite_id="v1.1",
+            suite_id="v1.2",
             games=core_12,
             models=[{"model": "core-model", "thinking": "max"}],
             status="complete",
         )
         for gid in core_12:
             db.upsert_run(
-                f"run-v11-{gid}",
-                batch_id="b-v11",
+                f"run-v12-{gid}",
+                batch_id="b-v12",
                 game_id=gid,
                 model="core-model",
                 llm_type="openai_completion",
                 thinking="max",
                 suite_type="official",
-                suite_id="v1.1",
-                suite_version="v1.1",
+                suite_id="v1.2",
+                suite_version="v1.2",
                 rules_version="2.0",
                 game_file_hash=manifest["games"][gid]["file_hash"],
-                suite_manifest_hash="mhash-v11",
-                expected_count=27,
-                total_count=27,
-                passed_count=27,
-                weighted_score=67.5,
-                max_weighted_score=67.5,
-                started_at="2026-12-06T01:00:00Z",
-                finished_at="2026-12-06T01:10:00Z",
+                suite_manifest_hash="mhash-v12",
+                expected_count=15,
+                total_count=15,
+                passed_count=15,
+                weighted_score=37.5,
+                max_weighted_score=37.5,
+                started_at="2026-12-13T01:00:00Z",
+                finished_at="2026-12-13T01:10:00Z",
                 status="complete",
             )
         db.flush()
 
     assert cli.main(["leaderboard", "show", "--suite", "official", "--json", "--data-dir", str(data_dir)]) == 0
     shown = json.loads(capsys.readouterr().out)
+    assert shown["active_suite_version"] == "v1.2"
     groups = {(g["suite_version"], g["rules_version"]): g for g in shown["groups"]}
     g_v10 = groups[("v1.0", "1.0")]
     assert len(g_v10["required_game_ids"]) == 16
@@ -2412,13 +2413,15 @@ def test_official_v1_0_complete_16_and_v1_1_v2_core_12_leaderboard_compat(
     assert g_v10["leaderboard"][0]["games_completed"] == 16
     assert g_v10["partial_leaderboard"] == []
 
-    g_v11 = groups[("v1.1", "2.0")]
-    assert set(g_v11["required_game_ids"]) == set(core_12)
-    assert len(g_v11["required_game_ids"]) == 12
-    assert len(g_v11["leaderboard"]) == 1
-    assert g_v11["leaderboard"][0]["model"] == "core-model"
-    assert g_v11["leaderboard"][0]["games_completed"] == 12
-    assert g_v11["partial_leaderboard"] == []
+    g_v12 = groups[("v1.2", "2.0")]
+    assert set(g_v12["required_game_ids"]) == set(core_12)
+    assert len(g_v12["required_game_ids"]) == 12
+    assert len(g_v12["leaderboard"]) == 1
+    assert g_v12["leaderboard"][0]["model"] == "core-model"
+    assert g_v12["leaderboard"][0]["games_completed"] == 12
+    assert g_v12["leaderboard"][0]["weighted_score"] == 450.0
+    assert g_v12["leaderboard"][0]["max_weighted_score"] == 450.0
+    assert g_v12["partial_leaderboard"] == []
 
 
 def test_resolve_resume_models_preserves_distinct_base_urls_for_same_model() -> None:

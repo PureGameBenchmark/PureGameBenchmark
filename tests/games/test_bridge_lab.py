@@ -395,7 +395,7 @@ def test_generate_suite_process_pool_builtin_bridge_lab(tmp_path: Path) -> None:
     )
     loaded = load_suite("custom", paths, games=["bridge_lab"], verify_hash=True)
     assert len(loaded.puzzles_by_game["bridge_lab"]) == 3
-    assert verify_suite(registry, loaded, require_27=False) == []
+    assert verify_suite(registry, loaded, require_official_counts=False) == []
 
 
 def test_generate_puzzle_respects_deadline_mono() -> None:

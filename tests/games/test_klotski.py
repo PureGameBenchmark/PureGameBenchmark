@@ -744,7 +744,7 @@ def test_render_ascii_rich_snapshot_and_deadline_mono() -> None:
         raise AssertionError("Expected TimeoutError on expired deadline_mono.")
 
 
-def test_generate_27_klotski_suite_under_budget(tmp_path: Path) -> None:
+def test_generate_15_klotski_suite_under_budget(tmp_path: Path) -> None:
     reg = GameRegistry().discover_builtins()
     assert "klotski" in reg
 
@@ -755,13 +755,13 @@ def test_generate_27_klotski_suite_under_budget(tmp_path: Path) -> None:
         target,
         suite_type="custom",
         games=["klotski"],
-        per_tier=9,
+        per_tier=5,
         seed=20261205,
         per_puzzle_timeout_sec=15.0,
         max_workers=1,
     )
     elapsed = time.monotonic() - t0
-    assert elapsed < 5.0, f"27-puzzle Klotski suite generation took {elapsed:.2f}s >= 5.0s"
+    assert elapsed < 5.0, f"15-puzzle Klotski suite generation took {elapsed:.2f}s >= 5.0s"
 
     paths = RuntimePaths(
         config_path=tmp_path / "config.yaml",
@@ -772,10 +772,10 @@ def test_generate_27_klotski_suite_under_budget(tmp_path: Path) -> None:
         repo_root=tmp_path,
     )
     loaded = load_suite("custom", paths, games=["klotski"], verify_hash=True)
-    errors = verify_suite(reg, loaded, require_27=True)
+    errors = verify_suite(reg, loaded, require_official_counts=True)
     assert errors == []
 
     puzzles = loaded.puzzles_by_game["klotski"]
-    assert len(puzzles) == 27
+    assert len(puzzles) == 15
     hashes = {pz.puzzle_hash for pz in puzzles}
-    assert len(hashes) == 27, "Expected 27 distinct Klotski puzzles!"
+    assert len(hashes) == 15, "Expected 15 distinct Klotski puzzles!"

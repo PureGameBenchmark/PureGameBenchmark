@@ -585,7 +585,7 @@ def test_generate_puzzle_respects_deadline_mono() -> None:
         pass
 
 
-def test_generate_27_pattern_suite_under_budget_and_tier_properties(
+def test_generate_15_pattern_suite_under_budget_and_tier_properties(
     tmp_path: Path,
 ) -> None:
     reg = GameRegistry().discover_builtins()
@@ -598,12 +598,12 @@ def test_generate_27_pattern_suite_under_budget_and_tier_properties(
         custom_dir,
         suite_type="custom",
         games=["pattern"],
-        per_tier=9,
+        per_tier=5,
         seed=20261205,
         max_workers=1,
     )
     elapsed = time.monotonic() - t0
-    assert elapsed < 5.0, f"27 pattern puzzles took {elapsed:.2f}s (expected < 5.0s)"
+    assert elapsed < 5.0, f"15 pattern puzzles took {elapsed:.2f}s (expected < 5.0s)"
 
     paths = RuntimePaths(
         config_path=tmp_path / "config.yaml",
@@ -615,9 +615,9 @@ def test_generate_27_pattern_suite_under_budget_and_tier_properties(
     )
     loaded = load_suite("custom", paths, games=["pattern"], verify_hash=True)
     puzzles = loaded.puzzles_by_game["pattern"]
-    assert len(puzzles) == 27
+    assert len(puzzles) == 15
 
-    errors = verify_suite(reg, loaded, require_27=True)
+    errors = verify_suite(reg, loaded, require_official_counts=True)
     assert not errors, f"verify_suite failed: {errors}"
 
     seen_hashes: set[str] = set()

@@ -373,7 +373,7 @@ def test_llm_price_parsing_binding_and_final_report_costs(tmp_path: Path) -> Non
             status="complete",
             interrupted=False,
             suite_type="official",
-            suite_id="v1.1",
+            suite_id="v1.2",
             games=["kakuro"],
             models=stats,
             ranking=ranking,

@@ -15,6 +15,10 @@ import tempfile
 import threading
 from typing import Any
 
+from puregamebench.core.protocol import (
+    OFFICIAL_SUITE_VERSION,
+    SCORING_RULES_VERSION,
+)
 from puregamebench.core.registry import GameRegistry
 from puregamebench.storage.db import BenchmarkDB, _rank_leaderboard_entries
 from puregamebench.storage.replay import _validate_attempt_id
@@ -247,6 +251,7 @@ def export_static_site(
     web_dist_dir: Path | Traversable | str,
     out_dir: Path | str,
     official_manifest_games: Mapping[str, Iterable[str]] | None = None,
+    active_suite_version: str = OFFICIAL_SUITE_VERSION,
 ) -> Path:
     """Export DB results, lightweight index.json, and sanitized replays into a static site."""
     out_path = Path(out_dir)
@@ -384,6 +389,8 @@ def export_static_site(
     index_payload = {
         "schema_version": 1,
         "generated_at": _utc_now_iso(),
+        "active_suite_version": active_suite_version,
+        "active_rules_version": SCORING_RULES_VERSION,
         "games": _build_games_metadata(runs_out, attempts_raw),
         "official": official_lb,
         "official_groups": official_lb.get("groups", []),

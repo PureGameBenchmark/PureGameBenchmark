@@ -21,6 +21,10 @@ TIER_WEIGHTS: dict[Tier, int] = {
 
 SCORING_RULES_VERSION: str = "2.0"
 
+OFFICIAL_SUITE_VERSION: str = "v1.2"
+OFFICIAL_PUZZLES_PER_TIER: int = 5
+OFFICIAL_PUZZLES_PER_GAME: int = OFFICIAL_PUZZLES_PER_TIER * 3
+
 SPEED_BONUS_RATIO: float = 0.25
 
 # Non-uniform step schedule for speed bonus factor f(t) within the 10-minute (600s) cap:
@@ -61,8 +65,8 @@ OPT_IN_ONLY_GAMES: frozenset[str] = frozenset(
 )
 
 # Historical frozen official suite game rosters so earlier cohort runs (e.g. v1.0 16-game
-# records in local SQLite DBs) retain exact full-board / partial-board semantics after newer
-# opt-in games advance suites/official/manifest.json to v1.1+.
+# or v1.1 19-game records in local SQLite DBs) retain exact full-board / partial-board semantics
+# after suites/official/manifest.json advances to v1.2+.
 ORIGINAL_V1_0_GAMES: frozenset[str] = frozenset(
     {
         "blackbox",
@@ -84,8 +88,13 @@ ORIGINAL_V1_0_GAMES: frozenset[str] = frozenset(
     }
 )
 
+ORIGINAL_V1_1_GAMES: frozenset[str] = ORIGINAL_V1_0_GAMES | frozenset(
+    {"kakuro", "yinyang", "marble_run"}
+)
+
 HISTORICAL_OFFICIAL_MANIFEST_GAMES: dict[str, frozenset[str]] = {
     "v1.0": ORIGINAL_V1_0_GAMES,
+    "v1.1": ORIGINAL_V1_1_GAMES,
 }
 
 # Fixed pre-generated neutral codes presented to LLMs in prompts/tool descriptions/feedback

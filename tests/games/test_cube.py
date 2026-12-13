@@ -416,16 +416,16 @@ def test_filter_puzzles_size_2_and_3_subset_only() -> None:
     plugin = CubePlugin()
     puzzles: list[PuzzleSpec] = []
     for tier in ("easy", "medium", "hard"):
-        for idx in range(1, 10):
+        for idx in range(1, 6):
             puzzles.append(plugin.generate_puzzle(tier, random.Random(900 + idx), idx))  # type: ignore[arg-type]
 
-    assert len(puzzles) == 27
+    assert len(puzzles) == 15
     only_2 = plugin.filter_puzzles(puzzles, {"size": "2"})
-    assert len(only_2) == 9
+    assert len(only_2) == 5
     assert all(p.tier == "easy" and p.payload["size"] == 2 for p in only_2)
 
     only_3 = plugin.filter_puzzles(puzzles, {"size": "3"})
-    assert len(only_3) == 18
+    assert len(only_3) == 10
     assert all(p.tier in ("medium", "hard") and p.payload["size"] == 3 for p in only_3)
 
     # Also verify legacy mode=2/3 compatibility and CLI integration
@@ -550,7 +550,7 @@ def test_generate_suite_process_pool_builtin_cube(tmp_path: Path) -> None:
     )
     loaded = load_suite("custom", paths, games=["cube"], verify_hash=True)
     assert len(loaded.puzzles_by_game["cube"]) == 3
-    assert verify_suite(registry, loaded, require_27=False) == []
+    assert verify_suite(registry, loaded, require_official_counts=False) == []
 
 
 def test_generate_puzzle_respects_deadline_mono() -> None:

@@ -454,7 +454,7 @@ def test_generate_suite_process_pool_builtin_sokoban(tmp_path: Path) -> None:
     )
     loaded = load_suite("custom", paths, games=["sokoban"], verify_hash=True)
     assert len(loaded.puzzles_by_game["sokoban"]) == 3
-    assert verify_suite(registry, loaded, require_27=False) == []
+    assert verify_suite(registry, loaded, require_official_counts=False) == []
 
 
 def test_generate_puzzle_respects_deadline_mono() -> None:
