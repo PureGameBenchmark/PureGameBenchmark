@@ -22,6 +22,7 @@ import copy
 from dataclasses import dataclass
 import json
 import logging
+import re
 import threading
 import time
 from types import SimpleNamespace
@@ -103,7 +104,12 @@ _UNSUPPORTED_THINKING_TERMS = (
 )
 _UNSUPPORTED_EFFORT_ONLY_TERMS = ("output_config", "effort")
 _UNSUPPORTED_CORE_THINKING_TERMS = ("thinking", "betas", "beta", "interleaved-thinking")
-_UNSUPPORTED_OPENAI_REASONING_TERMS = ("reasoning_effort", "reasoning")
+_UNSUPPORTED_OPENAI_REASONING_TERMS = (
+    "reasoning_effort",
+    "reasoning",
+    "thinking level",
+    "thinking_level",
+)
 _UNSUPPORTED_REASON_TERMS = (
     "not supported",
     "unsupported",
@@ -118,11 +124,35 @@ _UNSUPPORTED_REASON_TERMS = (
     "invalid beta",
     "invalid value for",
     "invalid field",
+    "invalid reasoning_effort",
+    "valid values are",
     "not available",
     "does not support",
     "cannot be used",
     "forbidden",
 )
+_OPENAI_PARAM_REJECTED_TERMS = (
+    "unrecognized",
+    "unknown",
+    "unexpected",
+    "extra inputs are not permitted",
+    "extra_forbidden",
+    "invalid field",
+    "reasoning_effort is not supported",
+    "reasoning is not supported",
+    "does not support reasoning_effort",
+    "does not support reasoning",
+)
+_OPENAI_EFFORT_FALLBACKS: dict[str, tuple[str, ...]] = {
+    "max": ("xhigh", "high"),
+    "xhigh": ("high",),
+    "minimal": ("low",),
+}
+_VALID_EFFORT_LIST_RE = re.compile(
+    r"(?:valid|allowed|supported)\s+values(?:\s+are)?\s*:\s*([^\n.;]+)"
+)
+_EFFORT_TOKEN_RE = re.compile(r"\b(?:none|minimal|low|medium|high|xhigh|max)\b")
+_MAX_FORMATTED_ERROR_LEN = 800
 
 
 class ContextLengthError(RuntimeError):
@@ -155,7 +185,7 @@ def _default_max_tokens(model: str) -> int:
         return 131072
     if m.startswith("gpt-6"):
         return 131072
-    if m.startswith("gemini-4"):
+    if m.startswith(("gemini-2.5", "gemini-3", "gemini-4")):
         return 65536
     return 32768
 
@@ -165,6 +195,7 @@ class ToolCall:
     id: str
     name: str
     input: dict[str, Any]  # always a parsed dict, never a raw JSON string
+    extra_content: dict[str, Any] | None = None
 
 
 @dataclass
@@ -305,6 +336,10 @@ def _collect_error_strings(
     if isinstance(obj, str):
         texts.append(obj.lower())
         return
+    if isinstance(obj, (list, tuple)):
+        for item in obj:
+            _collect_error_strings(item, texts, codes, include_type=include_type, depth=depth + 1)
+        return
     keys = ("code", "type", "message", "param", "error") if include_type else ("code", "message", "param", "error")
     if isinstance(obj, dict):
         code_val = obj.get("code")
@@ -320,8 +355,44 @@ def _collect_error_strings(
             if attr == "code":
                 codes.add(val.lower())
             texts.append(val.lower())
-        elif isinstance(val, (dict, SimpleNamespace)):
+        elif isinstance(val, (dict, list, tuple, SimpleNamespace)):
             _collect_error_strings(val, texts, codes, include_type=include_type, depth=depth + 1)
+
+
+def _collect_error_messages_raw(obj: object, messages: list[str], depth: int = 0) -> None:
+    if obj is None or depth > 4:
+        return
+    if isinstance(obj, (list, tuple)):
+        for item in obj:
+            _collect_error_messages_raw(item, messages, depth + 1)
+        return
+    if isinstance(obj, dict):
+        msg = obj.get("message")
+        if isinstance(msg, str) and msg.strip():
+            cleaned = msg.strip()
+            status = obj.get("status")
+            if isinstance(status, str) and status.strip() and status.strip() not in cleaned:
+                cleaned = f"{status.strip()}: {cleaned}"
+            if cleaned not in messages:
+                messages.append(cleaned)
+        err = obj.get("error")
+        if err is not None:
+            _collect_error_messages_raw(err, messages, depth + 1)
+        return
+
+
+def format_api_error(exc: BaseException) -> str:
+    """Return a concise error description including message details from list/dict SDK bodies."""
+    base = str(exc).strip() or type(exc).__name__
+    details: list[str] = []
+    _collect_error_messages_raw(getattr(exc, "body", None), details)
+    missing = [d for d in details if d not in base]
+    if not missing:
+        return base
+    combined = f"{base} - {'; '.join(missing)}"
+    if len(combined) > _MAX_FORMATTED_ERROR_LEN:
+        return combined[: _MAX_FORMATTED_ERROR_LEN - 3] + "..."
+    return combined
 
 
 def _classify_context_error(exc: BaseException) -> bool:
@@ -406,12 +477,89 @@ def _active_effort(thinking: str | None) -> str | None:
 
 
 def _is_unsupported_openai_reasoning_error(exc: BaseException) -> bool:
-    """Return True when an OpenAI-compatible 400 explicitly rejects reasoning/reasoning_effort."""
+    """Return True when an OpenAI-compatible 400 explicitly rejects reasoning/thinking effort."""
     combined = _collect_anthropic_error_text(exc)
     return (
         any(term in combined for term in _UNSUPPORTED_OPENAI_REASONING_TERMS)
         and any(reason in combined for reason in _UNSUPPORTED_REASON_TERMS)
     )
+
+
+def _next_openai_reasoning_effort(
+    current: str,
+    exc: BaseException,
+    tried: set[str],
+) -> str | None:
+    """Choose the next lower/compatible OpenAI reasoning effort, or None to omit the field."""
+    combined = _collect_anthropic_error_text(exc)
+    if any(term in combined for term in _OPENAI_PARAM_REJECTED_TERMS):
+        return None
+    candidates = [c for c in _OPENAI_EFFORT_FALLBACKS.get(current, ()) if c not in tried]
+    if not candidates:
+        return None
+    match = _VALID_EFFORT_LIST_RE.search(combined)
+    if match is not None:
+        valid = set(_EFFORT_TOKEN_RE.findall(match.group(1)))
+        if valid:
+            candidates = [c for c in candidates if c in valid]
+            if not candidates:
+                return None
+    return candidates[0]
+
+
+def _extract_extra_content(obj: object) -> dict[str, Any] | None:
+    """Extract provider-specific ``extra_content`` (e.g. Gemini thought_signature) from SDK items."""
+    ec = getattr(obj, "extra_content", None)
+    if ec is None:
+        model_extra = getattr(obj, "model_extra", None)
+        if isinstance(model_extra, dict):
+            ec = model_extra.get("extra_content")
+    if isinstance(ec, dict) and ec:
+        return copy.deepcopy(ec)
+    return None
+
+
+def _merge_extra_content(
+    existing: dict[str, Any] | None,
+    incoming: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Recursively merge streaming ``extra_content`` dicts without dropping sibling keys."""
+    if incoming is None:
+        return existing
+    if existing is None:
+        return copy.deepcopy(incoming)
+    merged = copy.deepcopy(existing)
+    for key, val in incoming.items():
+        cur = merged.get(key)
+        if isinstance(cur, dict) and isinstance(val, dict):
+            merged[key] = _merge_extra_content(cur, val)
+        else:
+            merged[key] = copy.deepcopy(val)
+    return merged
+
+
+def _extract_openai_chat_usage(usage: object) -> tuple[int, int, int | None]:
+    """Return ``(input_tokens, output_tokens, cache_read_or_none)`` from OpenAI Chat usage.
+
+    Gemini's OpenAI-compatible endpoint reports hidden thinking tokens inside ``total_tokens``
+    while omitting them from ``completion_tokens``; reconcile via ``total_tokens - prompt_tokens``
+    whenever ``total_tokens`` exceeds ``prompt_tokens + completion_tokens``.
+    """
+    if usage is None:
+        return 0, 0, None
+    raw_in = _safe_int(getattr(usage, "prompt_tokens", None))
+    input_tokens = raw_in or 0
+    output_tokens = _safe_int(getattr(usage, "completion_tokens", None)) or 0
+    total_tokens = _safe_int(getattr(usage, "total_tokens", None))
+    if raw_in is not None and total_tokens is not None and total_tokens > input_tokens + output_tokens:
+        output_tokens = total_tokens - input_tokens
+    prompt_details = getattr(usage, "prompt_tokens_details", None)
+    cache_read = (
+        (_safe_int(getattr(prompt_details, "cached_tokens", None)) or 0)
+        if prompt_details is not None
+        else None
+    )
+    return input_tokens, output_tokens, cache_read
 
 
 def _is_unsupported_effort_only_error(exc: BaseException) -> bool:
@@ -606,14 +754,14 @@ def _convert_messages_to_anthropic(messages: list[dict[str, Any]]) -> list[dict[
         content = m.get("content")
         if isinstance(content, list):
             if role == "assistant":
-                filtered = [
-                    copy.deepcopy(b)
-                    for b in content
-                    if not (
-                        isinstance(b, dict)
-                        and b.get("type") in ("thinking", "redacted_thinking")
-                    )
-                ]
+                filtered = []
+                for b in content:
+                    if isinstance(b, dict) and b.get("type") in ("thinking", "redacted_thinking"):
+                        continue
+                    copied = copy.deepcopy(b)
+                    if isinstance(copied, dict) and copied.get("type") == "tool_use":
+                        copied.pop("extra_content", None)
+                    filtered.append(copied)
                 if not filtered:
                     filtered = [{"type": "text", "text": "(no tool call)"}]
                 converted.append({"role": role, "content": filtered})
@@ -746,8 +894,9 @@ def _convert_messages_to_openai_chat(messages: list[dict[str, Any]]) -> list[dic
                 "content": "".join(text_parts) or None,
             }
             if tool_uses:
-                msg["tool_calls"] = [
-                    {
+                tcs_out: list[dict[str, Any]] = []
+                for tu in tool_uses:
+                    tc_item: dict[str, Any] = {
                         "id": tu["id"],
                         "type": "function",
                         "function": {
@@ -755,8 +904,11 @@ def _convert_messages_to_openai_chat(messages: list[dict[str, Any]]) -> list[dic
                             "arguments": json.dumps(tu["input"], ensure_ascii=False),
                         },
                     }
-                    for tu in tool_uses
-                ]
+                    extra = tu.get("extra_content")
+                    if isinstance(extra, dict) and extra:
+                        tc_item["extra_content"] = copy.deepcopy(extra)
+                    tcs_out.append(tc_item)
+                msg["tool_calls"] = tcs_out
             converted.append(msg)
         else:
             converted.append({"role": role, "content": str(content) if content else ""})
@@ -954,8 +1106,9 @@ def _build_openai_chat_raw_message(
     if reasoning:
         msg["reasoning_content"] = reasoning
     if tool_calls:
-        msg["tool_calls"] = [
-            {
+        tcs_out: list[dict[str, Any]] = []
+        for tc in tool_calls:
+            tc_item: dict[str, Any] = {
                 "id": tc.id,
                 "type": "function",
                 "function": {
@@ -963,16 +1116,21 @@ def _build_openai_chat_raw_message(
                     "arguments": json.dumps(tc.input, ensure_ascii=False),
                 },
             }
-            for tc in tool_calls
-        ]
+            if isinstance(tc.extra_content, dict) and tc.extra_content:
+                tc_item["extra_content"] = copy.deepcopy(tc.extra_content)
+            tcs_out.append(tc_item)
+        msg["tool_calls"] = tcs_out
     return msg
 
 
 class LLMClient:
     """Multi-protocol LLM client supporting Anthropic, OpenAI Chat, and OpenAI Responses."""
 
+    _resolved_openai_effort: tuple[str, str | None] | None = None
+
     def __init__(self, config: ModelConfig) -> None:
         self.config = config
+        self._resolved_openai_effort = None
         if config.llm_type == "anthropic_message":
             if anthropic is None:
                 raise ImportError("anthropic package is required for llm_type='anthropic_message'")
@@ -1348,6 +1506,15 @@ class LLMClient:
     # OpenAI chat completions branch
     # ------------------------------------------------------------------
 
+    def _initial_openai_effort(self) -> tuple[str, str | None]:
+        """Return ``(configured_effort, effort_to_send_or_none)`` reusing cached fallback."""
+        effort = _active_effort(self.config.thinking)
+        configured = effort if effort is not None else "none"
+        cached = getattr(self, "_resolved_openai_effort", None)
+        if cached is not None and cached[0] == configured:
+            return configured, cached[1]
+        return configured, configured
+
     def _chat_openai_completion(
         self,
         messages: list[dict[str, Any]],
@@ -1365,8 +1532,9 @@ class LLMClient:
         )
         if max_tokens is not None:
             kwargs["max_tokens"] = max_tokens
-        effort = _active_effort(self.config.thinking)
-        kwargs["reasoning_effort"] = effort if effort is not None else "none"
+        configured_effort, initial_effort = self._initial_openai_effort()
+        if initial_effort is not None:
+            kwargs["reasoning_effort"] = initial_effort
 
         if on_token is not None:
             return self._stream_openai_completion(
@@ -1375,28 +1543,45 @@ class LLMClient:
                 on_token_counts=on_token_counts,
                 deadline_mono=deadline_mono,
                 stop_event=stop_event,
+                configured_effort=configured_effort,
             )
 
         bad_req_err = getattr(openai, "BadRequestError", None) if openai is not None else None
-        _apply_deadline_timeout(kwargs, deadline_mono, stop_event)
-        try:
-            response = self._client.chat.completions.create(**kwargs)
-        except Exception as exc:
-            is_bad_req = bad_req_err is not None and isinstance(exc, bad_req_err)
-            if "reasoning_effort" in kwargs and is_bad_req and _is_unsupported_openai_reasoning_error(exc):
-                logger.warning(
-                    "reasoning_effort=%r not supported for %s, retrying without: %s",
-                    kwargs.get("reasoning_effort"),
-                    self.config.llm_model,
-                    exc,
-                )
-                kwargs.pop("reasoning_effort", None)
-                _apply_deadline_timeout(kwargs, deadline_mono, stop_event)
-                try:
-                    response = self._client.chat.completions.create(**kwargs)
-                except Exception as retry_exc:
-                    _handle_api_exception(retry_exc, deadline_mono, stop_event)
-            else:
+        tried_efforts: set[str] = set()
+        while True:
+            _apply_deadline_timeout(kwargs, deadline_mono, stop_event)
+            try:
+                response = self._client.chat.completions.create(**kwargs)
+                break
+            except Exception as exc:
+                is_bad_req = bad_req_err is not None and isinstance(exc, bad_req_err)
+                current_effort = kwargs.get("reasoning_effort")
+                if (
+                    isinstance(current_effort, str)
+                    and is_bad_req
+                    and _is_unsupported_openai_reasoning_error(exc)
+                ):
+                    tried_efforts.add(current_effort)
+                    next_effort = _next_openai_reasoning_effort(current_effort, exc, tried_efforts)
+                    if next_effort is not None:
+                        logger.warning(
+                            "reasoning_effort=%r not supported for %s, retrying with %r: %s",
+                            current_effort,
+                            self.config.llm_model,
+                            next_effort,
+                            format_api_error(exc),
+                        )
+                        kwargs["reasoning_effort"] = next_effort
+                    else:
+                        logger.warning(
+                            "reasoning_effort=%r not supported for %s, retrying without: %s",
+                            current_effort,
+                            self.config.llm_model,
+                            format_api_error(exc),
+                        )
+                        kwargs.pop("reasoning_effort", None)
+                    self._resolved_openai_effort = (configured_effort, next_effort)
+                    continue
                 _handle_api_exception(exc, deadline_mono, stop_event)
 
         choice = response.choices[0]
@@ -1414,18 +1599,18 @@ class LLMClient:
                         id=_safe_str(getattr(tc, "id", None)),
                         name=_safe_str(getattr(tc.function, "name", None)),
                         input=_parse_tool_arguments(getattr(tc.function, "arguments", None)),
+                        extra_content=_extract_extra_content(tc),
                     )
                 )
+        if tool_calls and stop_reason == "end_turn":
+            stop_reason = "tool_use"
 
         text = _safe_str(getattr(msg_obj, "content", None))
         reasoning = _safe_str(getattr(msg_obj, "reasoning_content", None)) or _safe_str(
             getattr(msg_obj, "reasoning", None)
         )
-        usage = getattr(response, "usage", None)
-        input_tokens = (_safe_int(getattr(usage, "prompt_tokens", None)) or 0) if usage is not None else 0
-        output_tokens = (_safe_int(getattr(usage, "completion_tokens", None)) or 0) if usage is not None else 0
-        prompt_details = getattr(usage, "prompt_tokens_details", None) if usage is not None else None
-        cache_read = (_safe_int(getattr(prompt_details, "cached_tokens", None)) or 0) if prompt_details is not None else 0
+        input_tokens, output_tokens, maybe_cache = _extract_openai_chat_usage(getattr(response, "usage", None))
+        cache_read = maybe_cache or 0
 
         return ChatResponse(
             tool_calls=tool_calls,
@@ -1444,39 +1629,62 @@ class LLMClient:
         kwargs: dict[str, Any],
         deadline_mono: float | None,
         stop_event: threading.Event | None,
+        *,
+        configured_effort: str | None = None,
     ) -> Any:
         bad_req_err = getattr(openai, "BadRequestError", None) if openai is not None else None
-        _apply_deadline_timeout(kwargs, deadline_mono, stop_event)
-        try:
-            return self._client.chat.completions.create(
-                **kwargs,
-                stream=True,
-                stream_options={"include_usage": True},
-            )
-        except Exception as exc:
-            if isinstance(exc, (DeadlineExceededError, RunCancelledError, ContextLengthError)):
-                raise
-            _check_abort(deadline_mono, stop_event)
-            if _classify_context_error(exc):
-                raise ContextLengthError(str(exc)) from exc
-            is_bad_req = bad_req_err is not None and isinstance(exc, bad_req_err)
-            if is_bad_req:
-                if "reasoning_effort" in kwargs and _is_unsupported_openai_reasoning_error(exc):
-                    logger.warning(
-                        "reasoning_effort=%r not supported for %s, retrying without: %s",
-                        kwargs.get("reasoning_effort"),
-                        self.config.llm_model,
-                        exc,
+        tried_efforts: set[str] = set()
+        use_stream_options = True
+        while True:
+            _apply_deadline_timeout(kwargs, deadline_mono, stop_event)
+            try:
+                if use_stream_options:
+                    return self._client.chat.completions.create(
+                        **kwargs,
+                        stream=True,
+                        stream_options={"include_usage": True},
                     )
-                    kwargs.pop("reasoning_effort", None)
-                    return self._open_openai_completion_stream(kwargs, deadline_mono, stop_event)
-                logger.debug("stream_options unsupported by endpoint, retrying without: %s", exc)
-                _apply_deadline_timeout(kwargs, deadline_mono, stop_event)
-                try:
-                    return self._client.chat.completions.create(**kwargs, stream=True)
-                except Exception as retry_exc:
-                    _handle_api_exception(retry_exc, deadline_mono, stop_event)
-            raise
+                return self._client.chat.completions.create(**kwargs, stream=True)
+            except Exception as exc:
+                if isinstance(exc, (DeadlineExceededError, RunCancelledError, ContextLengthError)):
+                    raise
+                _check_abort(deadline_mono, stop_event)
+                if _classify_context_error(exc):
+                    raise ContextLengthError(str(exc)) from exc
+                is_bad_req = bad_req_err is not None and isinstance(exc, bad_req_err)
+                if is_bad_req:
+                    current_effort = kwargs.get("reasoning_effort")
+                    if isinstance(current_effort, str) and _is_unsupported_openai_reasoning_error(exc):
+                        tried_efforts.add(current_effort)
+                        next_effort = _next_openai_reasoning_effort(current_effort, exc, tried_efforts)
+                        if next_effort is not None:
+                            logger.warning(
+                                "reasoning_effort=%r not supported for %s, retrying with %r: %s",
+                                current_effort,
+                                self.config.llm_model,
+                                next_effort,
+                                format_api_error(exc),
+                            )
+                            kwargs["reasoning_effort"] = next_effort
+                        else:
+                            logger.warning(
+                                "reasoning_effort=%r not supported for %s, retrying without: %s",
+                                current_effort,
+                                self.config.llm_model,
+                                format_api_error(exc),
+                            )
+                            kwargs.pop("reasoning_effort", None)
+                        if configured_effort is not None:
+                            self._resolved_openai_effort = (configured_effort, next_effort)
+                        continue
+                    if use_stream_options:
+                        logger.debug(
+                            "stream_options unsupported by endpoint, retrying without: %s",
+                            format_api_error(exc),
+                        )
+                        use_stream_options = False
+                        continue
+                _handle_api_exception(exc, deadline_mono, stop_event)
 
     def _stream_openai_completion(
         self,
@@ -1485,16 +1693,25 @@ class LLMClient:
         on_token_counts: Callable[[int, int], None] | None = None,
         deadline_mono: float | None = None,
         stop_event: threading.Event | None = None,
+        *,
+        configured_effort: str | None = None,
     ) -> ChatResponse:
         text_parts: list[str] = []
         reasoning_parts: list[str] = []
-        raw_tcs: dict[int, dict[str, str]] = {}
+        raw_tcs: dict[int, dict[str, Any]] = {}
+        id_to_idx: dict[str, int] = {}
+        last_null_idx: int | None = None
         finish_reason = "end_turn"
         input_tokens = 0
         output_tokens = 0
         cache_read = 0
 
-        response = self._open_openai_completion_stream(kwargs, deadline_mono, stop_event)
+        response = self._open_openai_completion_stream(
+            kwargs,
+            deadline_mono,
+            stop_event,
+            configured_effort=configured_effort,
+        )
         finish_map = {"tool_calls": "tool_use", "stop": "end_turn", "length": "max_tokens"}
 
         try:
@@ -1503,11 +1720,9 @@ class LLMClient:
                 usage = getattr(chunk, "usage", None)
                 if not getattr(chunk, "choices", None):
                     if usage is not None:
-                        input_tokens = _safe_int(getattr(usage, "prompt_tokens", None)) or 0
-                        output_tokens = _safe_int(getattr(usage, "completion_tokens", None)) or 0
-                        prompt_details = getattr(usage, "prompt_tokens_details", None)
-                        if prompt_details is not None:
-                            cache_read = _safe_int(getattr(prompt_details, "cached_tokens", None)) or 0
+                        input_tokens, output_tokens, maybe_cache = _extract_openai_chat_usage(usage)
+                        if maybe_cache is not None:
+                            cache_read = maybe_cache
                         if on_token_counts:
                             on_token_counts(input_tokens, output_tokens)
                     continue
@@ -1528,31 +1743,76 @@ class LLMClient:
                     delta_tcs = getattr(delta, "tool_calls", None)
                     if isinstance(delta_tcs, list):
                         for tc_d in delta_tcs:
-                            idx = _safe_int(getattr(tc_d, "index", None))
-                            if idx is None:
-                                continue
-                            entry = raw_tcs.setdefault(idx, {"id": "", "name": "", "arguments": ""})
+                            raw_idx = _safe_int(getattr(tc_d, "index", None))
                             tc_id = _safe_str(getattr(tc_d, "id", None))
-                            if tc_id:
-                                entry["id"] += tc_id
                             fn = getattr(tc_d, "function", None)
-                            if fn is not None:
-                                fn_name = _safe_str(getattr(fn, "name", None))
-                                fn_args = _safe_str(getattr(fn, "arguments", None))
+                            fn_name = _safe_str(getattr(fn, "name", None)) if fn is not None else ""
+                            fn_args = _safe_str(getattr(fn, "arguments", None)) if fn is not None else ""
+                            tc_extra = _extract_extra_content(tc_d)
+                            if (
+                                raw_idx is None
+                                and not tc_id
+                                and not fn_name
+                                and not fn_args
+                                and tc_extra is None
+                            ):
+                                continue
+                            if raw_idx is not None:
+                                idx = raw_idx
+                                entry = raw_tcs.setdefault(
+                                    idx,
+                                    {"id": "", "name": "", "arguments": "", "extra_content": None},
+                                )
+                                if tc_id:
+                                    if entry["id"] != tc_id:
+                                        entry["id"] += tc_id
+                                    id_to_idx[entry["id"]] = idx
                                 if fn_name:
                                     entry["name"] += fn_name
-                                if fn_args:
-                                    entry["arguments"] += fn_args
+                            else:
+                                # Gemini's OpenAI-compat stream emits delta.tool_calls with index=None
+                                # (including separate chunks with distinct ids for parallel calls).
+                                if tc_id and tc_id in id_to_idx:
+                                    idx = id_to_idx[tc_id]
+                                    entry = raw_tcs[idx]
+                                    if fn_name and fn_name != entry["name"]:
+                                        entry["name"] += fn_name
+                                elif tc_id:
+                                    idx = (max(raw_tcs) + 1) if raw_tcs else 0
+                                    entry = raw_tcs.setdefault(
+                                        idx,
+                                        {"id": tc_id, "name": "", "arguments": "", "extra_content": None},
+                                    )
+                                    id_to_idx[tc_id] = idx
+                                    if fn_name:
+                                        entry["name"] += fn_name
+                                else:
+                                    if last_null_idx is not None and (
+                                        not fn_name or not raw_tcs[last_null_idx]["name"]
+                                    ):
+                                        idx = last_null_idx
+                                        entry = raw_tcs[idx]
+                                    else:
+                                        idx = (max(raw_tcs) + 1) if raw_tcs else 0
+                                        entry = raw_tcs.setdefault(
+                                            idx,
+                                            {"id": "", "name": "", "arguments": "", "extra_content": None},
+                                        )
+                                    if fn_name:
+                                        entry["name"] += fn_name
+                                last_null_idx = idx
+                            if fn_args:
+                                entry["arguments"] += fn_args
+                            if tc_extra is not None:
+                                entry["extra_content"] = _merge_extra_content(entry["extra_content"], tc_extra)
 
                 raw_fr = _safe_str(getattr(choice, "finish_reason", None))
                 if raw_fr:
                     finish_reason = finish_map.get(raw_fr, raw_fr)
                 if usage is not None:
-                    input_tokens = _safe_int(getattr(usage, "prompt_tokens", None)) or 0
-                    output_tokens = _safe_int(getattr(usage, "completion_tokens", None)) or 0
-                    prompt_details = getattr(usage, "prompt_tokens_details", None)
-                    if prompt_details is not None:
-                        cache_read = _safe_int(getattr(prompt_details, "cached_tokens", None)) or 0
+                    input_tokens, output_tokens, maybe_cache = _extract_openai_chat_usage(usage)
+                    if maybe_cache is not None:
+                        cache_read = maybe_cache
                     if on_token_counts:
                         on_token_counts(input_tokens, output_tokens)
         except Exception as exc:
@@ -1568,8 +1828,11 @@ class LLMClient:
                     id=tc["id"],
                     name=tc["name"],
                     input=_parse_tool_arguments(tc["arguments"]),
+                    extra_content=tc["extra_content"],
                 )
             )
+        if tool_calls and finish_reason == "end_turn":
+            finish_reason = "tool_use"
 
         full_text = "".join(text_parts)
         full_reasoning = "".join(reasoning_parts)

@@ -11,7 +11,7 @@ import threading
 from typing import Any
 import uuid
 
-from puregamebench.core.config import ModelConfig
+from puregamebench.core.config import ModelConfig, compute_token_cost_usd
 from puregamebench.core.events import EventBus
 from puregamebench.core.llm_client import LLMClient
 from puregamebench.core.protocol import (
@@ -70,6 +70,11 @@ class ModelBatchStats:
     total_duration_ms: int = 0
     total_steps: int = 0
     truncated_levels: int = 0
+    input_price_per_1m: float | None = None
+    output_price_per_1m: float | None = None
+    input_cost_usd: float | None = None
+    output_cost_usd: float | None = None
+    total_cost_usd: float | None = None
 
     @property
     def total_tokens(self) -> int:
@@ -99,6 +104,11 @@ class RankedModel:
     total_steps: int
     truncated_levels: int
     llm_type: str = ""
+    input_price_per_1m: float | None = None
+    output_price_per_1m: float | None = None
+    input_cost_usd: float | None = None
+    output_cost_usd: float | None = None
+    total_cost_usd: float | None = None
 
 
 @dataclass
@@ -306,6 +316,11 @@ def compute_ranking(
         total_tokens = total_input_tokens + total_output_tokens
         denom = evaluated_count if evaluated_count > 0 else total_count
         pass_rate = (passed_count / denom) if denom > 0 else 0.0
+        in_price = next((g.input_price_per_1m for g in group if g.input_price_per_1m is not None), None)
+        out_price = next((g.output_price_per_1m for g in group if g.output_price_per_1m is not None), None)
+        in_cost, out_cost, tot_cost = compute_token_cost_usd(
+            total_input_tokens, total_output_tokens, in_price, out_price
+        )
 
         ranked_items.append(
             RankedModel(
@@ -328,6 +343,11 @@ def compute_ranking(
                 total_steps=total_steps,
                 truncated_levels=truncated_levels,
                 llm_type=llm_type,
+                input_price_per_1m=in_price,
+                output_price_per_1m=out_price,
+                input_cost_usd=in_cost,
+                output_cost_usd=out_cost,
+                total_cost_usd=tot_cost,
             )
         )
 
@@ -680,6 +700,12 @@ class Orchestrator:
             all_attempts.extend(latest_by_level_id.values())
 
         model_agg = _summarize_attempts(all_attempts, total_max_score)
+        m_in_cost, m_out_cost, m_tot_cost = compute_token_cost_usd(
+            model_agg["total_input_tokens"],
+            model_agg["total_output_tokens"],
+            model_cfg.input_price_per_1m,
+            model_cfg.output_price_per_1m,
+        )
         stats = ModelBatchStats(
             model=model_cfg.llm_model,
             thinking=model_cfg.thinking,
@@ -697,6 +723,11 @@ class Orchestrator:
             total_duration_ms=model_agg["total_duration_ms"],
             total_steps=model_agg["total_steps"],
             truncated_levels=model_agg["truncated_levels"],
+            input_price_per_1m=model_cfg.input_price_per_1m,
+            output_price_per_1m=model_cfg.output_price_per_1m,
+            input_cost_usd=m_in_cost,
+            output_cost_usd=m_out_cost,
+            total_cost_usd=m_tot_cost,
         )
 
         self._event_bus.publish(
@@ -718,6 +749,9 @@ class Orchestrator:
                 "total_tokens": stats.total_tokens,
                 "total_duration_ms": stats.total_duration_ms,
                 "total_steps": stats.total_steps,
+                "input_cost_usd": stats.input_cost_usd,
+                "output_cost_usd": stats.output_cost_usd,
+                "total_cost_usd": stats.total_cost_usd,
             },
         )
         return stats

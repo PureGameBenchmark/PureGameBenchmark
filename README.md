@@ -74,10 +74,10 @@ cp config.yaml.example config.yaml
 `llm_type` 按接口协议区分（支持官方端点及兼容中转地址）：
 
 - `anthropic_message`：Anthropic Messages API（默认 `thinking: max` 注入 `thinking: {type: "adaptive"}` 与 `output_config: {effort: "max"}`，端点不支持 `effort` 时自动降级重试；`thinking: none` 注入 `thinking: {type: "disabled"}`）
-- `openai_completion`：OpenAI Chat Completions 协议（OpenAI / DeepSeek / Kimi / GLM / 兼容中转，`thinking: max` 注入 `reasoning_effort="max"`）
+- `openai_completion`：OpenAI Chat Completions 协议（OpenAI / DeepSeek / Gemini / Kimi / GLM / 兼容中转，`thinking: max` 注入 `reasoning_effort="max"`；端点不支持该档位时按 `max → xhigh → high` 或 `minimal → low` 自动降级并缓存，同时兼容流式 `tool_calls` 缺失 `index`、数组型错误体、隐藏思考 token 归算与多轮 `extra_content` / `thought_signature` 透传）
 - `openai_response`：OpenAI Responses API（`thinking: max` 注入 `reasoning: {effort: "max"}`）
 
-> **默认输出上限与多模型别名**：未在 `config.yaml` 显式指定 `max_output_tokens` 时，按模型家族自动匹配厂商上限（Claude `128000` / Haiku `64000`、DeepSeek `393216`、Kimi / GLM-5 / GPT-6 `131072`、Gemini-4 `65536`，其余默认 `32768`）。`llm_model` 为逗号分隔的共享配置条目在 `--models all` 时会被跳过，需通过 `--models <model>` 显式指定。
+> **默认输出上限、提供商路由与模型别名**：未在 `config.yaml` 显式指定 `max_output_tokens` 时，按模型家族自动匹配厂商上限（Claude `128000` / Haiku `64000`、DeepSeek `393216`、Kimi / GLM-5 / GPT-6 `131072`、Gemini 2.5/3/4 `65536`，其余默认 `32768`）。条目可配置可选 `llm_prov`，命令行通过内联写法 `--models model@prov` 逐模型限定来源（支持同批混跑不同 `prov`，如 `deepseek-flash@deepseek,claude-sonnet-5-5@sudo,gemini-4-hydrogen@google`；不带 `@prov` 时按配置顺序取首个匹配项）；`llm_model` 支持末尾括号简称 `real-model(alias)`（单个条目及逗号分隔多模型均支持逐个标注，如 `org/m1(a1),org/m2(a2),m3`，命令行可传真实名或简称，调用时统一使用真实模型名）；可选 `llm_price` 配置每百万 token 美元单价 `<输入>/<输出>`（如 `0.15/0.60`，多模型按位置逗号对应如 `4/20,8/20,2/10`），`FINAL RANKING`、`--export-json` 与 `pgb leaderboard show` 会自动按输入/输出 token 计算并汇总总价。逗号分隔的多模型共享条目在 `--models all` 时会被跳过，需通过 `--models <model>` 显式指定。
 
 ### 3. 运行评测与查看排行榜
 
@@ -112,10 +112,10 @@ pgb leaderboard serve --port 8080
 | 命令 | 核心作用与常用选项 |
 | :--- | :--- |
 | `pgb list-games [--json]` | 列出全部 19 款注册游戏、阶段、是否默认运行（`Default: yes/opt-in`，JSON 字段 `default_run`）、隐藏状态与 E/M/H 默认预算 |
-| `pgb run` | 运行评测：`--games`（省略或 `all` 运行 12 款核心游戏；`bridges`/`dominosa`/`flip`/`kakuro`/`marble_run`/`sudoku`/`yinyang` 仅支持显式指定） / `--models`（`all` 跳过逗号分隔别名条目） / `--suite {official,custom}` / `--tier {all,easy,medium,hard}` / `--levels` / `--game-opt KEY=VALUE` / `--display {none,tui,web,tui,web}` / `--concurrency` / `--thinking [none\|minimal\|low\|medium\|high\|xhigh\|max]` / `--no-thinking` / `--effort {minimal,low,medium,high,xhigh,max}` / `--resume BATCH_ID`（恢复原批次游戏与关卡子集） / `--config` / `--data-dir` / `--custom-dir` / `--quiet` / `--export-json PATH` |
+| `pgb run` | 运行评测：`--games`（省略或 `all` 运行 12 款核心游戏；`bridges`/`dominosa`/`flip`/`kakuro`/`marble_run`/`sudoku`/`yinyang` 仅支持显式指定） / `--models`（支持 `real(alias)` 简称与内联 `model@prov` 逐模型指定 `llm_prov`，省略 `@prov` 取首个匹配项，`all` 跳过逗号分隔多模型条目） / `--suite {official,custom}` / `--tier {all,easy,medium,hard}` / `--levels` / `--game-opt KEY=VALUE` / `--display {none,tui,web,tui,web}` / `--concurrency` / `--thinking [none\|minimal\|low\|medium\|high\|xhigh\|max]` / `--no-thinking` / `--effort {minimal,low,medium,high,xhigh,max}` / `--resume BATCH_ID`（恢复原批次游戏与关卡子集） / `--config` / `--data-dir` / `--custom-dir` / `--quiet` / `--export-json PATH` |
 | `pgb generate` | 生成随机题库：`--games all` / `--per-tier 9` / `--seed INT` / `--workers N` / `--timeout SEC`（默认写入 `custom`，加 `--freeze-official --force` 可重建 `official`） |
 | `pgb verify-suite` | 校验题库哈希、参考解 `witness`、预算充足性与难度单调性：`--suite {official,custom}` / `--games ...` |
-| `pgb leaderboard show` | 终端展示榜单：`--suite {official,custom}` / `--suite-version` / `--rules-version` / `--include-incomplete` / `--json` |
+| `pgb leaderboard show` | 终端展示榜单：`--suite {official,custom}` / `--suite-version` / `--rules-version` / `--include-incomplete` / `--json` / `--config`（读取 `llm_price` 估算费用） |
 | `pgb leaderboard build` | 导出静态站点到 `data/site`（支持 `--data-dir`、`--out`、`--web-dist`） |
 | `pgb leaderboard serve` | 启动内置 HTTP 静态站点预览服务（`--host 127.0.0.1 --port 8080`） |
 | `pgb db import-legacy` | 将旧版 `results/*.json` 幂等导入 SQLite 数据库并标记 `has_replay=0`（`--dir <path> [--data-dir <path>]`） |

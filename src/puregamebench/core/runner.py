@@ -19,6 +19,7 @@ from puregamebench.core.llm_client import (
     DeadlineExceededError,
     LLMClient,
     RunCancelledError,
+    format_api_error,
 )
 from puregamebench.core.protocol import (
     GamePlugin,
@@ -162,14 +163,15 @@ def _build_assistant_msg(resp: ChatResponse, *, for_tool_calls: bool) -> dict[st
         if resp.text:
             blocks.append({"type": "text", "text": resp.text})
         for tc in resp.tool_calls:
-            blocks.append(
-                {
-                    "type": "tool_use",
-                    "id": tc.id,
-                    "name": tc.name,
-                    "input": tc.input,
-                }
-            )
+            block: dict[str, Any] = {
+                "type": "tool_use",
+                "id": tc.id,
+                "name": tc.name,
+                "input": tc.input,
+            }
+            if isinstance(tc.extra_content, dict) and tc.extra_content:
+                block["extra_content"] = copy.deepcopy(tc.extra_content)
+            blocks.append(block)
         return {"role": "assistant", "content": blocks}
     return {"role": "assistant", "content": resp.text or "(no tool call)"}
 
@@ -247,6 +249,10 @@ _TRANSIENT_ERROR_CODES = frozenset(
         "api_error",
         "service_unavailable",
         "timeout",
+        "unavailable",
+        "resource_exhausted",
+        "deadline_exceeded",
+        "internal",
     }
 )
 
@@ -256,9 +262,12 @@ def _has_transient_error_code(exc: BaseException) -> bool:
     if isinstance(code, str) and code.strip().lower() in _TRANSIENT_ERROR_CODES:
         return True
     body = getattr(exc, "body", None)
-    if isinstance(body, dict):
-        err_obj = body.get("error") if isinstance(body.get("error"), dict) else body
-        for key in ("type", "code"):
+    items = body if isinstance(body, list) else ([body] if isinstance(body, dict) else [])
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        err_obj = item.get("error") if isinstance(item.get("error"), dict) else item
+        for key in ("type", "code", "status"):
             val = err_obj.get(key)
             if isinstance(val, str) and val.strip().lower() in _TRANSIENT_ERROR_CODES:
                 return True
@@ -508,6 +517,7 @@ def _call_llm_with_context_retry(
             return None, messages, TerminalReason.INTERRUPTED, truncated_this_turn, stream_in, stream_out, retry_overhead_ms
         except Exception as exc:
             err_type = type(exc).__name__
+            err_text = format_api_error(exc)
             err_cause = _format_error_cause(exc)
             cause_suffix = f" ({err_cause})" if err_cause else ""
             if _is_transient_stream_error(exc) and transient_retries < _MAX_TRANSIENT_RETRIES:
@@ -525,7 +535,7 @@ def _call_llm_with_context_retry(
                         _MAX_TRANSIENT_RETRIES,
                         wait_s,
                         err_type,
-                        exc,
+                        err_text,
                         cause_suffix,
                     )
                     traj.log_event(
@@ -536,7 +546,7 @@ def _call_llm_with_context_retry(
                             "max_retries": _MAX_TRANSIENT_RETRIES,
                             "backoff_sec": wait_s,
                             "error_type": err_type,
-                            "error": str(exc),
+                            "error": err_text,
                             "error_cause": err_cause,
                             "partial_input_tokens": stream_in,
                             "partial_output_tokens": stream_out,
@@ -568,7 +578,7 @@ def _call_llm_with_context_retry(
                 level_id,
                 game_id,
                 err_type,
-                exc,
+                err_text,
                 cause_suffix,
             )
             traj.log_event(
@@ -576,7 +586,7 @@ def _call_llm_with_context_retry(
                 {
                     "turn": turn_idx,
                     "error_type": err_type,
-                    "error": str(exc),
+                    "error": err_text,
                     "error_cause": err_cause,
                     "retries_attempted": transient_retries,
                     "partial_input_tokens": stream_in,

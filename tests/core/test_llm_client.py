@@ -1452,3 +1452,260 @@ def test_codex_sol_audit_fixes_haiku_json_sanitization_transient_200_and_bridge_
     assert _safe_added_nodes([{"id": "N1", "x_m": 10**400, "y_m": 0}, {"id": "N2", "x_m": 1, "y_m": 2}]) == [
         {"id": "N2", "x_m": 1.0, "y_m": 2.0}
     ]
+
+
+class TestGeminiOpenAICompat:
+    def test_default_max_tokens_for_gemini_families(self) -> None:
+        from puregamebench.core.llm_client import _default_max_tokens
+
+        assert _default_max_tokens("gemini-2.5-pro") == 65536
+        assert _default_max_tokens("gemini-3-pro") == 65536
+        assert _default_max_tokens("gemini-4-hydrogen") == 65536
+
+    def test_list_error_body_formatting_context_and_transient_codes(self) -> None:
+        from puregamebench.core.llm_client import _classify_context_error, format_api_error
+        from puregamebench.core.runner import _is_transient_stream_error
+
+        err = _oai_bad_request(
+            "Error code: 400",
+            body=[
+                {
+                    "error": {
+                        "code": 400,
+                        "message": "Invalid reasoning_effort: max. Valid values are: high, low, medium, minimal, none, xhigh",
+                        "status": "INVALID_ARGUMENT",
+                    }
+                }
+            ],
+        )
+        formatted = format_api_error(err)
+        assert "INVALID_ARGUMENT" in formatted
+        assert "Invalid reasoning_effort: max" in formatted
+
+        ctx_err = _oai_bad_request(
+            "Error code: 400",
+            body=[{"error": {"code": 400, "message": "maximum context length exceeded", "status": "INVALID_ARGUMENT"}}],
+        )
+        assert _classify_context_error(ctx_err) is True
+
+        rpc_err = RuntimeError("backend busy")
+        rpc_err.status_code = 200  # type: ignore[attr-defined]
+        rpc_err.body = [{"error": {"code": 503, "message": "try again", "status": "UNAVAILABLE"}}]  # type: ignore[attr-defined]
+        assert _is_transient_stream_error(rpc_err) is True
+
+    def test_reasoning_effort_step_down_and_per_client_cache(self) -> None:
+        # Streaming: max -> xhigh (from Gemini list error), turn 2 reuses cached xhigh
+        client, mock_sdk = _make_client("openai_completion", model="gemini-4-hydrogen", thinking="max")
+        err_max = _oai_bad_request(
+            "Error code: 400",
+            body=[
+                {
+                    "error": {
+                        "code": 400,
+                        "message": "Invalid reasoning_effort: max. Valid values are: high, low, medium, minimal, none, xhigh",
+                        "status": "INVALID_ARGUMENT",
+                    }
+                }
+            ],
+        )
+        ok_chunk = SimpleNamespace(
+            choices=[SimpleNamespace(delta=SimpleNamespace(content="ok", tool_calls=None), finish_reason="stop")],
+            usage=SimpleNamespace(prompt_tokens=10, completion_tokens=2, total_tokens=12),
+        )
+        mock_sdk.chat.completions.create.side_effect = [
+            err_max,
+            _ClosingStream([ok_chunk]),
+            _ClosingStream([ok_chunk]),
+        ]
+        client.chat([{"role": "user", "content": "t1"}], [], on_token=lambda _: None)
+        client.chat([{"role": "user", "content": "t2"}], [], on_token=lambda _: None)
+        efforts = [c.kwargs.get("reasoning_effort") for c in mock_sdk.chat.completions.create.call_args_list]
+        assert efforts == ["max", "xhigh", "xhigh"]
+
+        # Chained fallback: max -> xhigh -> high when model rejects XHIGH thinking level
+        c2, sdk2 = _make_client("openai_completion", model="gemini-4-lite", thinking="max")
+        err_xhigh = _oai_bad_request(
+            "Error code: 400",
+            body=[{"error": {"code": 400, "message": "Thinking level XHIGH is not supported for this model."}}],
+        )
+        sdk2.chat.completions.create.side_effect = [err_max, err_xhigh, _ClosingStream([ok_chunk])]
+        c2.chat([{"role": "user", "content": "hi"}], [], on_token=lambda _: None)
+        assert [c.kwargs.get("reasoning_effort") for c in sdk2.chat.completions.create.call_args_list] == [
+            "max",
+            "xhigh",
+            "high",
+        ]
+
+        # Valid-values list skips unsupported xhigh directly to high
+        c3, sdk3 = _make_client("openai_completion", model="gemini-2.5-pro", thinking="max")
+        err_no_xhigh = _oai_bad_request(
+            "Error code: 400",
+            body=[{"error": {"code": 400, "message": "Invalid reasoning_effort: max. Valid values are: high, low, medium, none"}}],
+        )
+        sdk3.chat.completions.create.side_effect = [err_no_xhigh, _ClosingStream([ok_chunk])]
+        c3.chat([{"role": "user", "content": "hi"}], [], on_token=lambda _: None)
+        assert [c.kwargs.get("reasoning_effort") for c in sdk3.chat.completions.create.call_args_list] == [
+            "max",
+            "high",
+        ]
+
+        # Non-streaming: minimal -> low on thinking-level rejection
+        c4, sdk4 = _make_client("openai_completion", model="gemini-4-hydrogen", thinking="minimal")
+        err_min = _oai_bad_request(
+            "Error code: 400",
+            body=[{"error": {"code": 400, "message": "Thinking level MINIMAL is not supported for this model."}}],
+        )
+        non_stream_resp = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    finish_reason="stop",
+                    message=SimpleNamespace(content="ok", tool_calls=None),
+                )
+            ],
+            usage=SimpleNamespace(prompt_tokens=10, completion_tokens=2, total_tokens=40),
+        )
+        sdk4.chat.completions.create.side_effect = [err_min, non_stream_resp]
+        resp4 = c4.chat([{"role": "user", "content": "hi"}], [])
+        assert [c.kwargs.get("reasoning_effort") for c in sdk4.chat.completions.create.call_args_list] == [
+            "minimal",
+            "low",
+        ]
+        assert resp4.output_tokens == 30  # total_tokens (40) - prompt_tokens (10)
+
+    def test_streaming_null_index_parallel_and_fragmented_tool_calls_with_thought_signature(self) -> None:
+        from puregamebench.core.llm_client import (
+            _convert_messages_to_anthropic,
+            _convert_messages_to_openai_chat,
+            _convert_messages_to_openai_response,
+        )
+        from puregamebench.core.runner import _build_assistant_msg
+
+        client, mock_sdk = _make_client("openai_completion", model="gemini-4-hydrogen", thinking="low")
+        sig = {"google": {"thought_signature": "EqNH_TEST_SIG"}}
+        chunks = [
+            # Empty placeholder delta with index=None should be ignored
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(
+                            content=None,
+                            tool_calls=[SimpleNamespace(index=None, id=None, function=None)],
+                        ),
+                        finish_reason=None,
+                    )
+                ],
+                usage=None,
+            ),
+            # First parallel call (index=None, carries thought_signature, fragmented args)
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(
+                            content=None,
+                            tool_calls=[
+                                SimpleNamespace(
+                                    index=None,
+                                    id="call_1",
+                                    function=SimpleNamespace(name="ping", arguments='{"x":'),
+                                    extra_content=sig,
+                                )
+                            ],
+                        ),
+                        finish_reason=None,
+                    )
+                ],
+                usage=SimpleNamespace(prompt_tokens=94, completion_tokens=12, total_tokens=142),
+            ),
+            # Continuation fragment with index=None and id=None
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(
+                            content=None,
+                            tool_calls=[
+                                SimpleNamespace(
+                                    index=None,
+                                    id=None,
+                                    function=SimpleNamespace(name=None, arguments="1}"),
+                                )
+                            ],
+                        ),
+                        finish_reason=None,
+                    )
+                ],
+                usage=None,
+            ),
+            # Second parallel call in a later chunk with distinct id, index=None, no signature
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(
+                            content=None,
+                            tool_calls=[
+                                SimpleNamespace(
+                                    index=None,
+                                    id="call_2",
+                                    function=SimpleNamespace(name="ping", arguments='{"x":2}'),
+                                )
+                            ],
+                        ),
+                        finish_reason=None,
+                    )
+                ],
+                usage=SimpleNamespace(prompt_tokens=94, completion_tokens=24, total_tokens=154),
+            ),
+            # Gemini streaming sends finish_reason="stop" after emitting tool_calls
+            SimpleNamespace(
+                choices=[SimpleNamespace(delta=SimpleNamespace(content=None, tool_calls=None), finish_reason="stop")],
+                usage=SimpleNamespace(prompt_tokens=1071, completion_tokens=184, total_tokens=4764),
+            ),
+        ]
+        mock_sdk.chat.completions.create.return_value = _ClosingStream(chunks)
+
+        resp = client.chat([{"role": "user", "content": "ping twice"}], [], on_token=lambda _: None)
+        assert resp.stop_reason == "tool_use"
+        assert resp.input_tokens == 1071
+        assert resp.output_tokens == 3693  # 4764 - 1071 (includes hidden thinking tokens)
+        assert len(resp.tool_calls) == 2
+        assert resp.tool_calls[0].id == "call_1"
+        assert resp.tool_calls[0].name == "ping"
+        assert resp.tool_calls[0].input == {"x": 1}
+        assert resp.tool_calls[0].extra_content == sig
+        assert resp.tool_calls[1].id == "call_2"
+        assert resp.tool_calls[1].input == {"x": 2}
+        assert resp.tool_calls[1].extra_content is None
+
+        # Runner history helper preserves extra_content for OpenAI Chat only
+        assistant_msg = _build_assistant_msg(resp, for_tool_calls=True)
+        oai_msgs = _convert_messages_to_openai_chat([assistant_msg])
+        assert oai_msgs[0]["tool_calls"][0]["extra_content"] == sig
+        assert "extra_content" not in oai_msgs[0]["tool_calls"][1]
+
+        ant_msgs = _convert_messages_to_anthropic([assistant_msg])
+        assert "extra_content" not in ant_msgs[0]["content"][0]
+
+        resp_msgs = _convert_messages_to_openai_response([assistant_msg])
+        assert "extra_content" not in resp_msgs[0]
+
+        # Raw assistant message also preserves extra_content only where present
+        assert resp.raw_assistant_message is not None
+        assert resp.raw_assistant_message["tool_calls"][0]["extra_content"] == sig
+        assert "extra_content" not in resp.raw_assistant_message["tool_calls"][1]
+
+    def test_non_streaming_extracts_extra_content_from_model_extra_and_usage_guard(self) -> None:
+        client, mock_sdk = _make_client("openai_completion", model="gemini-4-hydrogen", thinking="low")
+        sig = {"google": {"thought_signature": "SIG_NONSTREAM"}}
+        tc_obj = SimpleNamespace(
+            id="call_ns_1",
+            function=SimpleNamespace(name="ping", arguments='{"x":7}'),
+            model_extra={"extra_content": sig},
+        )
+        mock_sdk.chat.completions.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(finish_reason="stop", message=SimpleNamespace(content=None, tool_calls=[tc_obj]))],
+            # Missing prompt_tokens must NOT attribute total_tokens to output_tokens
+            usage=SimpleNamespace(prompt_tokens=None, completion_tokens=15, total_tokens=200),
+        )
+        resp = client.chat([{"role": "user", "content": "ping"}], [])
+        assert resp.stop_reason == "tool_use"
+        assert resp.tool_calls[0].extra_content == sig
+        assert resp.output_tokens == 15

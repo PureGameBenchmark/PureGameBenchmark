@@ -36,6 +36,18 @@ def fmt_duration_ms(duration_ms: int) -> str:
     return f"{total_sec:.1f}s"
 
 
+def fmt_cost_usd(cost: float | None) -> str:
+    """Format an optional USD cost concisely (e.g. '$0.0342', '$2.45', or '-')."""
+    if cost is None:
+        return "-"
+    val = max(0.0, float(cost))
+    if val == 0.0:
+        return "$0.00"
+    if val < 1.0:
+        return f"${val:.4f}"
+    return f"${val:.2f}"
+
+
 def _field(item: Any, name: str, default: Any = None) -> Any:
     if isinstance(item, dict):
         return item.get(name, default)
@@ -90,8 +102,9 @@ def render_podium_ascii(
 ) -> str:
     """Render #1/#2/#3 (and any remaining models) ranking summary as plain ASCII."""
     items = list(ranking)
+    show_cost = any(_field(entry, "total_cost_usd") is not None for entry in items)
     lines: list[str] = []
-    width = 96
+    width = 107 if show_cost else 96
     lines.append("=" * width)
     if interrupted:
         if common_level_count is not None:
@@ -115,9 +128,12 @@ def render_podium_ascii(
         f"  {'Rank':<5} {'Model (Thinking)':<28} {'Score':>15} {'Pass':>14} "
         f"{'Tokens':>9} {'Cache':>8} {'Time':>8} {'Steps':>7}"
     )
+    if show_cost:
+        header += f" {'Cost':>10}"
     lines.append(header)
     lines.append("-" * width)
 
+    priced_costs: list[float] = []
     for entry in items:
         rank = int(_field(entry, "rank", 0) or 0)
         model = str(_field(entry, "model", "?"))
@@ -151,11 +167,27 @@ def render_podium_ascii(
 
         rank_tag = f"#{rank}"
         suffix = f"  [done {completed}/{total}]" if interrupted and total > 0 else ""
+        cost_col = ""
+        if show_cost:
+            raw_cost = _field(entry, "total_cost_usd")
+            if raw_cost is not None:
+                priced_costs.append(float(raw_cost))
+            cost_col = f" {fmt_cost_usd(raw_cost):>10}"
         lines.append(
             f"  {rank_tag:<5} {label:<28} {score_str:>15} {pass_str:>14} "
             f"{fmt_tokens(int(total_tokens)):>9} {fmt_tokens(cache_tok):>8} "
-            f"{fmt_duration_ms(dur_ms):>8} {steps:>7}{suffix}"
+            f"{fmt_duration_ms(dur_ms):>8} {steps:>7}{cost_col}{suffix}"
         )
+
+    if show_cost and priced_costs:
+        total_usd = sum(priced_costs)
+        partial_note = (
+            f" (priced {len(priced_costs)}/{len(items)} models)"
+            if len(priced_costs) < len(items)
+            else ""
+        )
+        lines.append("-" * width)
+        lines.append(f"  Total Estimated Cost: {fmt_cost_usd(total_usd)} USD{partial_note}")
 
     lines.append("=" * width)
     return "\n".join(lines)

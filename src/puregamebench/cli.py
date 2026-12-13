@@ -18,8 +18,12 @@ from puregamebench.core.config import (
     EFFORT_LEVELS,
     THINKING_PROFILES,
     ModelConfig,
+    build_model_price_map,
+    compute_token_cost_usd,
     filter_models,
     load_models,
+    parse_model_entries,
+    resolve_model_price,
 )
 from puregamebench.core.events import EventBus
 from puregamebench.core.orchestrator import BatchSummary, Orchestrator
@@ -27,6 +31,7 @@ from puregamebench.core.paths import RuntimePaths, resolve_paths
 from puregamebench.core.protocol import (
     HISTORICAL_OFFICIAL_MANIFEST_GAMES,
     OPT_IN_ONLY_GAMES,
+    SCORING_RULES_VERSION,
     GamePlugin,
     PuzzleSpec,
 )
@@ -189,11 +194,18 @@ def _resolve_resume_models(
             continue
         matched: list[ModelConfig] = []
         for candidate in all_models:
-            names = [n.strip() for n in candidate.llm_model.split(",")]
-            if name in names:
-                new_cfg = copy.copy(candidate)
-                new_cfg.llm_model = name
-                matched.append(new_cfg)
+            entries = parse_model_entries(candidate.llm_model)
+            for idx, (real_name, aliases) in enumerate(entries):
+                if name == real_name or name in aliases:
+                    new_cfg = copy.copy(candidate)
+                    new_cfg.llm_model = real_name
+                    in_p, out_p = resolve_model_price(candidate, idx, len(entries))
+                    new_cfg.input_price_per_1m = in_p
+                    new_cfg.output_price_per_1m = out_p
+                    if in_p is not None and out_p is not None:
+                        new_cfg.llm_price = f"{in_p:g}/{out_p:g}"
+                    matched.append(new_cfg)
+                    break
         if not matched:
             raise SystemExit(
                 f"Error: model not found: {name!r}. "
@@ -251,6 +263,8 @@ def _load_official_manifest_games(paths: RuntimePaths) -> dict[str, set[str]]:
 
 def _write_summary_json(path: Path, summary: BatchSummary) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    priced_totals = [m.total_cost_usd for m in summary.models if m.total_cost_usd is not None]
+    batch_total_cost = round(sum(priced_totals), 6) if priced_totals else None
     payload = {
         "batch_id": summary.batch_id,
         "status": summary.status,
@@ -260,6 +274,7 @@ def _write_summary_json(path: Path, summary: BatchSummary) -> None:
         "games": list(summary.games),
         "started_at": summary.started_at,
         "finished_at": summary.finished_at,
+        "total_cost_usd": batch_total_cost,
         "common_level_keys": (
             [list(k) for k in sorted(summary.common_level_keys)]
             if summary.common_level_keys is not None
@@ -284,6 +299,11 @@ def _write_summary_json(path: Path, summary: BatchSummary) -> None:
                 "total_duration_ms": m.total_duration_ms,
                 "total_steps": m.total_steps,
                 "truncated_levels": m.truncated_levels,
+                "input_price_per_1m": m.input_price_per_1m,
+                "output_price_per_1m": m.output_price_per_1m,
+                "input_cost_usd": m.input_cost_usd,
+                "output_cost_usd": m.output_cost_usd,
+                "total_cost_usd": m.total_cost_usd,
             }
             for m in summary.models
         ],
@@ -870,8 +890,42 @@ def _aggregate_runs_leaderboard(runs: list[dict[str, Any]]) -> list[dict[str, An
     return items
 
 
+def _load_optional_price_map(config_path: Path) -> dict[str, tuple[float, float]]:
+    if not config_path.is_file():
+        return {}
+    try:
+        return build_model_price_map(load_models(config_path))
+    except (OSError, ValueError):
+        return {}
+
+
+def _attach_cost_fields(
+    entries: list[dict[str, Any]],
+    price_map: dict[str, tuple[float, float]],
+) -> None:
+    if not price_map:
+        return
+    for entry in entries:
+        pair = price_map.get(str(entry.get("model") or ""))
+        if pair is None:
+            continue
+        in_p, out_p = pair
+        in_cost, out_cost, tot_cost = compute_token_cost_usd(
+            int(entry.get("total_input_tokens") or 0),
+            int(entry.get("total_output_tokens") or 0),
+            in_p,
+            out_p,
+        )
+        entry["input_price_per_1m"] = in_p
+        entry["output_price_per_1m"] = out_p
+        entry["input_cost_usd"] = in_cost
+        entry["output_cost_usd"] = out_cost
+        entry["total_cost_usd"] = tot_cost
+
+
 def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
-    paths = resolve_paths(data_dir=args.data_dir)
+    paths = resolve_paths(config=getattr(args, "config", None), data_dir=args.data_dir)
+    price_map = _load_optional_price_map(paths.config_path)
     with BenchmarkDB(paths.db_path) as db:
         if args.suite == "official" and not args.include_incomplete:
             manifest_games = _load_official_manifest_games(paths)
@@ -880,6 +934,11 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
                 rules_version=args.rules_version,
                 manifest_games_by_version=manifest_games or None,
             )
+            _attach_cost_fields(result.get("leaderboard", []), price_map)
+            _attach_cost_fields(result.get("partial_leaderboard", []), price_map)
+            for grp in result.get("groups", []):
+                _attach_cost_fields(grp.get("leaderboard", []), price_map)
+                _attach_cost_fields(grp.get("partial_leaderboard", []), price_map)
             if args.json:
                 print(json.dumps(result, ensure_ascii=False, indent=2))
                 return 0
@@ -924,6 +983,7 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
 
         if args.suite == "legacy":
             legacy_lb = _aggregate_runs_leaderboard(filtered_runs)
+            _attach_cost_fields(legacy_lb, price_map)
             if args.json:
                 print(
                     json.dumps(
@@ -967,6 +1027,8 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
                 }
                 for sid, g_runs in by_suite_id.items()
             ]
+            for grp in groups_out:
+                _attach_cost_fields(grp["leaderboard"], price_map)
             primary = groups_out[0] if groups_out else None
             primary_sid = primary["suite_id"] if primary else None
             primary_lb = primary["leaderboard"] if primary else []
@@ -1010,6 +1072,8 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
             }
             for (sv, rv), g_runs in by_ver.items()
         ]
+        for grp in ver_groups:
+            _attach_cost_fields(grp["leaderboard"], price_map)
         primary_ver = ver_groups[0] if ver_groups else None
         primary_lb = primary_ver["leaderboard"] if primary_ver else []
 
@@ -1120,7 +1184,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=f"Game IDs (comma/space separated) or 'all' (default omits opt-in games: {opt_in_list})",
     )
-    p_run.add_argument("--models", nargs="+", default=None, help="Model names (comma/space separated) or 'all'")
+    p_run.add_argument(
+        "--models",
+        nargs="+",
+        default=None,
+        help="Model names or aliases, optionally scoped as 'model@prov' (comma/space separated), or 'all'",
+    )
     p_run.add_argument("--suite", choices=["official", "custom"], default=None, help="Suite type (default: official)")
     p_run.add_argument("--tier", default=None, help="Difficulty tier filter: all|easy|medium|hard (default: all)")
     p_run.add_argument("--levels", nargs="+", default=None, help="Level IDs to run (comma/space separated)")
@@ -1191,6 +1260,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_lb_show.add_argument("--rules-version", default=None)
     p_lb_show.add_argument("--include-incomplete", action="store_true")
     p_lb_show.add_argument("--json", action="store_true")
+    p_lb_show.add_argument("--config", default=None, help="Path to config.yaml for llm_price cost estimation")
     p_lb_show.add_argument("--data-dir", default=None)
     p_lb_show.set_defaults(handler=_cmd_leaderboard_show)
 

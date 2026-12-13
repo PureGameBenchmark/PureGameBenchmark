@@ -6,7 +6,7 @@ import threading
 from typing import Any, TextIO
 
 from puregamebench.core.events import Event, EventBus, Subscription
-from puregamebench.display.tui import fmt_duration_ms, fmt_tokens, render_podium_ascii
+from puregamebench.display.tui import fmt_cost_usd, fmt_duration_ms, fmt_tokens, render_podium_ascii
 
 
 class HeadlessDisplay:
@@ -73,10 +73,12 @@ class HeadlessDisplay:
             return
 
         if et == "model_finished":
+            cost_val = p.get("total_cost_usd")
+            cost_suffix = f" cost={fmt_cost_usd(cost_val)}" if cost_val is not None else ""
             self._emit(
                 f"[slot {p.get('slot')}] model_done {p.get('model')} ({p.get('thinking', 'none')}) "
                 f"status={p.get('status')} passed={p.get('passed_count')}/{p.get('total_count')} "
-                f"score={p.get('weighted_score')}"
+                f"score={p.get('weighted_score')}{cost_suffix}"
             )
             return
 

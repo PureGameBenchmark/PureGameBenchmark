@@ -7,6 +7,9 @@
 #
 # llm_auth_token 支持直接填密钥，或使用 ${ENV_VAR} / 环境变量名从环境变量读取
 # llm_base_url 必填：官方端点或第三方中转代理地址
+# llm_prov 可选：提供商标识（如 deepseek / scflow / google）；命令行用 --models model@prov 按模型内联限定来源，支持混跑不同 prov，不带 @prov 时按配置顺序取第一个匹配项
+# llm_price 可选：百万 token 美元计价，格式 <输入>/<输出>（如 0.15/0.60）；逗号分隔多模型可按位置 1:1 写多组（如 4/20,8/20,2/10）或写 1 组共用单价，用于最终报告估算总价
+# llm_model 支持逗号分隔多模型，单个或多个模型均可分别用末尾括号声明简称别名：real-model(alias) 或 org/m1(a1),org/m2(a2),m3（命令行可传真实名或 alias，实际调用一律发送真实模型名）
 # thinking: max（默认）| xhigh | high | medium | low | minimal | none（也可用 effort 字段或 CLI --no-thinking / --effort 覆盖；多轮不回传思考内容，仅写入本地日志）
 # 按 llm_type 自动切换格式：
 #   anthropic_message  → thinking: {type: "adaptive"}, output_config: {effort: "<level>"}（none → {type: "disabled"}）
@@ -37,8 +40,25 @@
   llm_base_url: https://api.deepseek.com/
   llm_auth_token: YOUR_DEEPSEEK_API_KEY
   llm_type: openai_completion
+  llm_prov: deepseek
+  llm_price: 0.15/0.60             # 可选：输入/输出美元单价（每 1M tokens）
   thinking: max                    # reasoning_effort="max" 自动注入
   max_output_tokens: 393216  # 覆盖默认；DeepSeek 推理模型上限 [1, 393216]
+
+# 同名模型跨提供商 + 括号简称示例（--models deepseek-flash@scflow 实际调用 deepseek-ai/DeepSeek-V4.1-Flash）
+# - llm_model: deepseek-ai/DeepSeek-V4.1-Flash(deepseek-flash)
+#   llm_base_url: https://api.siliconflow.cn/v1/
+#   llm_auth_token: ${SILICONFLOW_TOKEN}
+#   llm_type: openai_completion
+#   llm_prov: scflow
+#
+# 单个条目内多个逗号分隔模型也可分别加注括号别名：
+# - llm_model: org/model-a(alias-a),org/model-b(alias-b),plain-model
+#   llm_base_url: https://proxy.example/v1
+#   llm_auth_token: ${PROXY_TOKEN}
+#   llm_type: openai_completion
+#   llm_prov: proxy
+#   llm_price: 4/20,8/20,2/10      # 与逗号分隔模型按位置 1:1 对应
 
 # ── openai_response ───────────────────────────────────────────────
 - llm_model: o3

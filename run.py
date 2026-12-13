@@ -50,7 +50,7 @@ def translate_legacy_args(argv: Sequence[str] | None = None) -> tuple[list[str],
         nargs="+",
         default=["all"],
         metavar="MODEL",
-        help="Model names to test, or 'all' (default)",
+        help="Model names/aliases, optionally scoped as 'model@prov', or 'all' (default)",
     )
     parser.add_argument(
         "--module_mode",
