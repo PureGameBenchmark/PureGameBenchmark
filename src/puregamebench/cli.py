@@ -51,7 +51,13 @@ from puregamebench.display import (
     parse_display_modes,
     render_podium_ascii,
 )
-from puregamebench.storage.db import BenchmarkDB, backup_database, rename_model
+from puregamebench.storage.db import (
+    BenchmarkDB,
+    _representative_llm_type,
+    agent_label_for_llm_type,
+    backup_database,
+    rename_model,
+)
 from puregamebench.storage.exporter import export_static_site, serve_static_site
 from puregamebench.suites.generator import generate_suite
 from puregamebench.suites.loader import load_suite, verify_suite
@@ -886,19 +892,22 @@ def _cmd_verify_suite(args: argparse.Namespace) -> int:
 
 
 def _aggregate_runs_leaderboard(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Aggregate runs into ranked leaderboard entries, keeping only the latest run per (model, thinking, game_id)."""
-    latest_per_game: dict[tuple[str, str, str], dict[str, Any]] = {}
+    """Aggregate runs into ranked leaderboard entries, keeping only the latest run per (model, thinking, agent, game_id)."""
+    latest_per_game: dict[tuple[str, str, str, str], dict[str, Any]] = {}
     for r in runs:
-        key = (str(r["model"]), str(r["thinking"]), str(r["game_id"]))
+        agent = agent_label_for_llm_type(r.get("llm_type"))
+        key = (str(r["model"]), str(r["thinking"]), agent, str(r["game_id"]))
         if key not in latest_per_game:
             latest_per_game[key] = r
 
-    grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
     for r in latest_per_game.values():
-        grouped.setdefault((str(r["model"]), str(r["thinking"])), []).append(r)
+        agent = agent_label_for_llm_type(r.get("llm_type"))
+        grouped.setdefault((str(r["model"]), str(r["thinking"]), agent), []).append(r)
 
     items: list[dict[str, Any]] = []
-    for (model, thinking), g_runs in grouped.items():
+    for (model, thinking, agent), g_runs in grouped.items():
+        representative_llm_type = _representative_llm_type(g_runs)
         passed = sum(int(r["passed_count"]) for r in g_runs)
         total = sum(int(r["total_count"]) for r in g_runs)
         w_score = round(float(sum(float(r["weighted_score"]) for r in g_runs)), 4)
@@ -913,6 +922,8 @@ def _aggregate_runs_leaderboard(runs: list[dict[str, Any]]) -> list[dict[str, An
             {
                 "model": model,
                 "thinking": thinking,
+                "agent": agent,
+                "llm_type": representative_llm_type,
                 "games_completed": len(g_runs),
                 "game_ids": sorted(str(r["game_id"]) for r in g_runs),
                 "passed_count": passed,
@@ -937,6 +948,7 @@ def _aggregate_runs_leaderboard(runs: list[dict[str, Any]]) -> list[dict[str, An
             e["total_steps"],
             e["model"],
             e["thinking"],
+            e.get("agent", "PGB"),
         )
     )
     prev_key: tuple[float, int, int, int] | None = None
@@ -1058,8 +1070,9 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
                     f"must complete all {required_n} game(s)):"
                 )
                 for e in partial:
+                    agent = e.get("agent") or agent_label_for_llm_type(e.get("llm_type"))
                     print(
-                        f"  {e['rank']:>2}. {e['model']} [{e['thinking']}]  "
+                        f"  {e['rank']:>2}. [{agent}] {e['model']} [{e['thinking']}]  "
                         f"games {e['games_completed']}/{required_n}  "
                         f"score {float(e['weighted_score']):.2f}/{float(e['max_weighted_score']):.2f}"
                     )
@@ -1106,8 +1119,9 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
             if filtered_runs:
                 print(f"Runs ({len(filtered_runs)}):")
                 for r in filtered_runs:
+                    agent = r.get("agent") or agent_label_for_llm_type(r.get("llm_type"))
                     print(
-                        f"  - {r['model']} [{r.get('thinking') or 'none'}]  "
+                        f"  - [{agent}] {r['model']} [{r.get('thinking') or 'none'}]  "
                         f"{r['game_id']}  passed {r['passed_count']}/{r['total_count']}  "
                         f"score {float(r['weighted_score']):.2f}/{float(r['max_weighted_score']):.2f}  "
                         f"({r.get('started_at') or ''})"

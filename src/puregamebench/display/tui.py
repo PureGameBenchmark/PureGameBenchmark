@@ -15,6 +15,7 @@ from rich.text import Text
 
 from puregamebench.core.events import Event, EventBus, Subscription
 from puregamebench.display._state import LiveStateTracker, SlotState
+from puregamebench.storage.db import agent_label_for_llm_type
 
 
 def fmt_tokens(count: int) -> str:
@@ -104,7 +105,7 @@ def render_podium_ascii(
     items = list(ranking)
     show_cost = any(_field(entry, "total_cost_usd") is not None for entry in items)
     lines: list[str] = []
-    width = 107 if show_cost else 96
+    width = 121 if show_cost else 110
     lines.append("=" * width)
     if interrupted:
         if common_level_count is not None:
@@ -125,7 +126,7 @@ def render_podium_ascii(
         return "\n".join(lines)
 
     header = (
-        f"  {'Rank':<5} {'Model (Thinking)':<28} {'Score':>15} {'Pass':>14} "
+        f"  {'Rank':<5} {'Agent':<6} {'Model (Thinking)':<28} {'Score':>15} {'Pass':>14} "
         f"{'Tokens':>9} {'Cache':>8} {'Time':>8} {'Steps':>7}"
     )
     if show_cost:
@@ -136,6 +137,14 @@ def render_podium_ascii(
     priced_costs: list[float] = []
     for entry in items:
         rank = int(_field(entry, "rank", 0) or 0)
+        raw_agent = _field(entry, "agent")
+        agent = (
+            str(raw_agent).strip()
+            if raw_agent is not None and str(raw_agent).strip()
+            else agent_label_for_llm_type(_field(entry, "llm_type"))
+        )
+        if len(agent) > 6:
+            agent = agent[:5] + "~"
         model = str(_field(entry, "model", "?"))
         thinking = str(_field(entry, "thinking", "none") or "none")
         label = f"{model} ({thinking})"
@@ -174,7 +183,7 @@ def render_podium_ascii(
                 priced_costs.append(float(raw_cost))
             cost_col = f" {fmt_cost_usd(raw_cost):>10}"
         lines.append(
-            f"  {rank_tag:<5} {label:<28} {score_str:>15} {pass_str:>14} "
+            f"  {rank_tag:<5} {agent:<6} {label:<28} {score_str:>15} {pass_str:>14} "
             f"{fmt_tokens(int(total_tokens)):>9} {fmt_tokens(cache_tok):>8} "
             f"{fmt_duration_ms(dur_ms):>8} {steps:>7}{cost_col}{suffix}"
         )

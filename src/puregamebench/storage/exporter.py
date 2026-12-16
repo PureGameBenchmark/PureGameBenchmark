@@ -20,7 +20,12 @@ from puregamebench.core.protocol import (
     SCORING_RULES_VERSION,
 )
 from puregamebench.core.registry import GameRegistry
-from puregamebench.storage.db import BenchmarkDB, _rank_leaderboard_entries
+from puregamebench.storage.db import (
+    BenchmarkDB,
+    _rank_leaderboard_entries,
+    _representative_llm_type,
+    agent_label_for_llm_type,
+)
 from puregamebench.storage.replay import _validate_attempt_id
 
 _FORBIDDEN_REPLAY_KEYS = frozenset(
@@ -148,18 +153,21 @@ def _aggregate_custom_suites(custom_runs: list[dict[str, Any]]) -> list[dict[str
     suites_out: list[dict[str, Any]] = []
     for suite_id, s_runs in by_suite.items():
         complete_runs = [r for r in s_runs if r.get("is_complete")]
-        latest_per_game: dict[tuple[str, str, str], dict[str, Any]] = {}
+        latest_per_game: dict[tuple[str, str, str, str], dict[str, Any]] = {}
         for r in complete_runs:
-            key = (str(r["model"]), str(r["thinking"]), str(r["game_id"]))
+            agent = agent_label_for_llm_type(r.get("llm_type"))
+            key = (str(r["model"]), str(r["thinking"]), agent, str(r["game_id"]))
             if key not in latest_per_game:
                 latest_per_game[key] = r
 
-        grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
         for r in latest_per_game.values():
-            grouped.setdefault((str(r["model"]), str(r["thinking"])), []).append(r)
+            agent = agent_label_for_llm_type(r.get("llm_type"))
+            grouped.setdefault((str(r["model"]), str(r["thinking"]), agent), []).append(r)
 
         leaderboard: list[dict[str, Any]] = []
-        for (model, thinking), group_runs in grouped.items():
+        for (model, thinking, agent), group_runs in grouped.items():
+            representative_llm_type = _representative_llm_type(group_runs)
             passed_count = sum(int(r["passed_count"]) for r in group_runs)
             total_count = sum(int(r["total_count"]) for r in group_runs)
             weighted_score = round(
@@ -180,6 +188,8 @@ def _aggregate_custom_suites(custom_runs: list[dict[str, Any]]) -> list[dict[str
                 {
                     "model": model,
                     "thinking": thinking,
+                    "agent": agent,
+                    "llm_type": representative_llm_type,
                     "games_completed": len(group_runs),
                     "game_ids": sorted(str(r["game_id"]) for r in group_runs),
                     "passed_count": passed_count,
@@ -318,6 +328,7 @@ def export_static_site(
     for r in runs_raw:
         run_entry = dict(r)
         run_entry["is_complete"] = bool(r["is_complete"])
+        run_entry["agent"] = agent_label_for_llm_type(r.get("llm_type"))
         run_entry["total_tokens"] = int(r["total_input_tokens"]) + int(
             r["total_output_tokens"]
         )
@@ -362,6 +373,8 @@ def export_static_site(
                 "tier": att["tier"],
                 "model": parent_run.get("model", ""),
                 "thinking": parent_run.get("thinking", "none"),
+                "llm_type": parent_run.get("llm_type", ""),
+                "agent": agent_label_for_llm_type(parent_run.get("llm_type")),
                 "suite_type": parent_run.get("suite_type", ""),
                 "suite_id": parent_run.get("suite_id", ""),
                 "suite_version": parent_run.get("suite_version", ""),

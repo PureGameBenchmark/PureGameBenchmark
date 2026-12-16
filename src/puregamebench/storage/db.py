@@ -13,11 +13,39 @@ import queue
 import sqlite3
 from tempfile import NamedTemporaryFile
 import threading
-from typing import Any
+from typing import Any, Literal, overload
 
 from puregamebench.core.protocol import OPT_IN_ONLY_GAMES, is_v2_scoring_rules
 
 SCHEMA_VERSION = 2
+
+LLM_TYPE_CLAUDE_CODE = "claude_code_cli"
+LLM_TYPE_CODEX = "codex_cli"
+
+
+def agent_label_for_llm_type(llm_type: str | None) -> str:
+    """Map a run's ``llm_type`` to its leaderboard Agent label (PGB / Claude / Codex)."""
+    val = (llm_type or "").strip().lower()
+    if val == LLM_TYPE_CLAUDE_CODE:
+        return "Claude"
+    if val == LLM_TYPE_CODEX:
+        return "Codex"
+    return "PGB"
+
+
+def _representative_llm_type(group_runs: Sequence[Mapping[str, Any]]) -> str:
+    """Return the representative ``llm_type`` for a grouped agent cohort (newest non-empty)."""
+    if not group_runs:
+        return ""
+    newest = max(
+        group_runs,
+        key=lambda r: (str(r.get("finished_at") or ""), str(r.get("started_at") or "")),
+    )
+    return str(
+        newest.get("llm_type")
+        or next((r.get("llm_type") for r in group_runs if r.get("llm_type")), "")
+        or ""
+    )
 
 _NON_RESUMABLE_TERMINALS = frozenset({"api_error", "interrupted"})
 _LEGACY_TIER_MAP = {
@@ -333,9 +361,13 @@ def _build_hash_profiles(bucket_runs: list[dict[str, Any]]) -> list[dict[str, st
     for prof in by_manifest.values():
         add_profile(prof)
 
-    by_model: dict[tuple[str, str], dict[str, str]] = {}
+    by_model: dict[tuple[str, str, str], dict[str, str]] = {}
     for run in bucket_runs:
-        mkey = (run["model"], run["thinking"])
+        mkey = (
+            run["model"],
+            run["thinking"],
+            agent_label_for_llm_type(run.get("llm_type")),
+        )
         prof = by_model.setdefault(mkey, {})
         prof.setdefault(run["game_id"], run["game_file_hash"])
     for prof in by_model.values():
@@ -370,7 +402,7 @@ def _aggregate_leaderboard_cohort(
     excluded_games: frozenset[str] = frozenset(),
 ) -> tuple[int, dict[str, Any]] | None:
     """Aggregate and rank latest official runs for one coherent version+hash cohort."""
-    latest_per_game: dict[tuple[str, str, str], dict[str, Any]] = {}
+    latest_per_game: dict[tuple[str, str, str, str], dict[str, Any]] = {}
     min_row_idx: int | None = None
     for row_idx, run in bucket_runs:
         gid = run["game_id"]
@@ -378,7 +410,8 @@ def _aggregate_leaderboard_cohort(
             continue
         if min_row_idx is None or row_idx < min_row_idx:
             min_row_idx = row_idx
-        key = (run["model"], run["thinking"], gid)
+        agent = agent_label_for_llm_type(run.get("llm_type"))
+        key = (run["model"], run["thinking"], agent, gid)
         if key not in latest_per_game:
             latest_per_game[key] = run
 
@@ -387,14 +420,16 @@ def _aggregate_leaderboard_cohort(
 
     per_game_runs = [latest_per_game[k] for k in sorted(latest_per_game.keys())]
 
-    grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
     for run in per_game_runs:
         if run["game_id"] in excluded_games:
             continue
-        grouped.setdefault((run["model"], run["thinking"]), []).append(run)
+        agent = agent_label_for_llm_type(run.get("llm_type"))
+        grouped.setdefault((run["model"], run["thinking"], agent), []).append(run)
 
     entries: list[dict[str, Any]] = []
-    for (model, thinking), group_runs in grouped.items():
+    for (model, thinking, agent), group_runs in grouped.items():
+        representative_llm_type = _representative_llm_type(group_runs)
         passed_count = sum(r["passed_count"] for r in group_runs)
         total_count = sum(r["total_count"] for r in group_runs)
         weighted_score = round(float(sum(r["weighted_score"] for r in group_runs)), 4)
@@ -415,6 +450,8 @@ def _aggregate_leaderboard_cohort(
             {
                 "model": model,
                 "thinking": thinking,
+                "agent": agent,
+                "llm_type": representative_llm_type,
                 "games_completed": len(group_runs),
                 "game_ids": game_ids,
                 "batch_ids": batch_ids,
@@ -472,7 +509,9 @@ def _rank_leaderboard_entries(entries: list[dict[str, Any]], *, by_coverage: boo
         )
         return ((-e["games_completed"],) + base) if by_coverage else base
 
-    entries.sort(key=lambda e: (*_score_key(e), e["model"], e["thinking"]))
+    entries.sort(
+        key=lambda e: (*_score_key(e), e["model"], e["thinking"], e.get("agent", "PGB"))
+    )
 
     prev_key: tuple[Any, ...] | None = None
     prev_rank = 0
@@ -1230,8 +1269,27 @@ class BenchmarkDB:
             )
             return {model: (input_price, output_price) for model, input_price, output_price in rows}
 
-    def get_completed_levels(self, batch_id: str) -> set[tuple[str, str, str, str]]:
-        """Return (game_id, model, thinking, level_id) for resumable completed levels.
+    @overload
+    def get_completed_levels(
+        self, batch_id: str, *, include_agent: Literal[False] = False
+    ) -> set[tuple[str, str, str, str]]: ...
+
+    @overload
+    def get_completed_levels(
+        self, batch_id: str, *, include_agent: Literal[True]
+    ) -> set[tuple[str, str, str, str, str]]: ...
+
+    def get_completed_levels(
+        self, batch_id: str, *, include_agent: bool = False
+    ) -> set[tuple[str, ...]]:
+        """Return resumable completed level keys for ``batch_id``.
+
+        When ``include_agent=False`` (default), returns 4-tuples
+        ``(game_id, model, thinking, level_id)``.
+        When ``include_agent=True``, deduplicates by 5-tuple
+        ``(game_id, model, thinking, agent, level_id)`` before filtering
+        ``api_error`` / ``interrupted`` so another agent's later failure never
+        masks a completed level.
 
         Excludes levels whose latest attempt ended in ``api_error``,
         ``interrupted``, or ``None``.
@@ -1240,7 +1298,7 @@ class BenchmarkDB:
         with closing(self._open_read_conn()) as conn:
             rows = conn.execute(
                 """
-                SELECT a.game_id, r.model, r.thinking, a.level_id, a.terminal
+                SELECT a.game_id, r.model, r.thinking, r.llm_type, a.level_id, a.terminal
                 FROM level_attempts a
                 JOIN runs r ON a.run_id = r.run_id
                 WHERE r.batch_id = ?
@@ -1249,9 +1307,18 @@ class BenchmarkDB:
                 (batch_id,),
             ).fetchall()
 
-        latest_by_key: dict[tuple[str, str, str, str], str | None] = {}
+        latest_by_key: dict[tuple[str, ...], str | None] = {}
         for row in rows:
-            key = (row["game_id"], row["model"], row["thinking"], row["level_id"])
+            if include_agent:
+                key: tuple[str, ...] = (
+                    row["game_id"],
+                    row["model"],
+                    row["thinking"],
+                    agent_label_for_llm_type(row["llm_type"]),
+                    row["level_id"],
+                )
+            else:
+                key = (row["game_id"], row["model"], row["thinking"], row["level_id"])
             if key not in latest_by_key:
                 latest_by_key[key] = row["terminal"]
 
@@ -1269,6 +1336,7 @@ class BenchmarkDB:
         game_id: str | None = None,
         model: str | None = None,
         thinking: str | None = None,
+        llm_type: str | None = None,
         is_complete: bool | None = None,
     ) -> list[dict[str, Any]]:
         """Return runs matching optional filters, ordered newest first."""
@@ -1290,6 +1358,9 @@ class BenchmarkDB:
         if thinking is not None:
             clauses.append("thinking = ?")
             params.append(thinking)
+        if llm_type is not None:
+            clauses.append("llm_type = ?")
+            params.append(llm_type)
         if is_complete is not None:
             clauses.append("is_complete = ?")
             params.append(1 if is_complete else 0)
