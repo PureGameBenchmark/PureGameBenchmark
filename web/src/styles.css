@@ -241,6 +241,17 @@ code {
   text-overflow: ellipsis;
 }
 
+.kpi-value-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.kpi-value-row .kpi-value {
+  min-width: 0;
+}
+
 .kpi-meta {
   font-size: 0.82rem;
   color: var(--text-dim);
@@ -417,6 +428,28 @@ code {
   background: rgba(56, 189, 248, 0.14);
   color: #7dd3fc;
   border-color: rgba(56, 189, 248, 0.30);
+}
+
+.badge-agent-pgb {
+  background: rgba(99, 102, 241, 0.18);
+  color: #a5b4fc;
+  border-color: rgba(99, 102, 241, 0.40);
+}
+
+.badge-agent-claude {
+  background: rgba(249, 115, 22, 0.18);
+  color: #fdba74;
+  border-color: rgba(249, 115, 22, 0.42);
+}
+
+.badge-agent-codex {
+  background: rgba(20, 184, 166, 0.18);
+  color: #5eead4;
+  border-color: rgba(20, 184, 166, 0.42);
+}
+
+.col-agent {
+  white-space: nowrap;
 }
 
 .medal {

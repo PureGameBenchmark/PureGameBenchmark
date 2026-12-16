@@ -1,18 +1,21 @@
 import { fetchStaticIndex, StaticDataMissingError } from "../api/staticClient.ts";
 import { renderEfficiencyCharts, renderPassRateHeatmap } from "../components/efficiencyChart.ts";
 import {
+  agentBadgeHtml,
   escHtml,
   formatDurationMs,
   formatTokens,
   renderAggregatedLeaderboardTable,
   renderHistoricalRunsTable,
 } from "../components/rankingTable.ts";
-import type {
-  GameMetadata,
-  LeaderboardEntry,
-  OfficialCohortGroup,
-  RunRecord,
-  StaticIndexData,
+import {
+  agentLabel,
+  type AgentType,
+  type GameMetadata,
+  type LeaderboardEntry,
+  type OfficialCohortGroup,
+  type RunRecord,
+  type StaticIndexData,
 } from "../types.ts";
 
 export interface PageHandle {
@@ -29,7 +32,8 @@ export function aggregateRunsFrontend(runs: readonly RunRecord[]): LeaderboardEn
   });
 
   for (const r of sortedRuns) {
-    const k = `${r.model}\0${r.thinking}\0${r.game_id}`;
+    const agent = agentLabel(r.llm_type, r.agent);
+    const k = `${r.model}\0${r.thinking}\0${agent}\0${r.game_id}`;
     if (!latestPerGame.has(k)) {
       latestPerGame.set(k, r);
     }
@@ -37,7 +41,8 @@ export function aggregateRunsFrontend(runs: readonly RunRecord[]): LeaderboardEn
 
   const grouped = new Map<string, RunRecord[]>();
   for (const r of latestPerGame.values()) {
-    const mk = `${r.model}\0${r.thinking}`;
+    const agent = agentLabel(r.llm_type, r.agent);
+    const mk = `${r.model}\0${r.thinking}\0${agent}`;
     const arr = grouped.get(mk) ?? [];
     arr.push(r);
     grouped.set(mk, arr);
@@ -46,6 +51,7 @@ export function aggregateRunsFrontend(runs: readonly RunRecord[]): LeaderboardEn
   const entries: LeaderboardEntry[] = [];
   for (const groupRuns of grouped.values()) {
     const first = groupRuns[0];
+    const agent = agentLabel(first.llm_type, first.agent);
     const passed_count = groupRuns.reduce((s, r) => s + r.passed_count, 0);
     const total_count = groupRuns.reduce((s, r) => s + r.total_count, 0);
     const weighted_score = Math.round(groupRuns.reduce((s, r) => s + r.weighted_score, 0) * 1e4) / 1e4;
@@ -67,6 +73,8 @@ export function aggregateRunsFrontend(runs: readonly RunRecord[]): LeaderboardEn
       rank: 0,
       model: first.model,
       thinking: first.thinking,
+      agent,
+      llm_type: first.llm_type,
       games_completed: groupRuns.length,
       game_ids: groupRuns.map((r) => r.game_id).sort(),
       batch_ids: Array.from(new Set(groupRuns.map((r) => r.batch_id))).sort(),
@@ -94,7 +102,8 @@ export function aggregateRunsFrontend(runs: readonly RunRecord[]): LeaderboardEn
       a.total_duration_ms - b.total_duration_ms ||
       a.total_steps - b.total_steps ||
       a.model.localeCompare(b.model) ||
-      a.thinking.localeCompare(b.thinking),
+      a.thinking.localeCompare(b.thinking) ||
+      agentLabel(a.llm_type, a.agent).localeCompare(agentLabel(b.llm_type, b.agent)),
   );
 
   let prevRank = 0;
@@ -129,7 +138,8 @@ function rankInPlace(entries: LeaderboardEntry[], byCoverage: boolean): void {
     (a, b) =>
       cmpKeys(scoreKey(a), scoreKey(b)) ||
       a.model.localeCompare(b.model) ||
-      a.thinking.localeCompare(b.thinking),
+      a.thinking.localeCompare(b.thinking) ||
+      agentLabel(a.llm_type, a.agent).localeCompare(agentLabel(b.llm_type, b.agent)),
   );
   let prevRank = 0;
   let prevKey: number[] | null = null;
@@ -164,12 +174,14 @@ export function filterLegacyRuns(
   runs: readonly RunRecord[],
   thinkingFilter = "all",
   gameFilter = "all",
+  agentFilter = "all",
 ): RunRecord[] {
   return runs.filter(
     (r) =>
       r.suite_type === "legacy" &&
       (thinkingFilter === "all" || r.thinking === thinkingFilter) &&
-      (gameFilter === "all" || r.game_id === gameFilter),
+      (gameFilter === "all" || r.game_id === gameFilter) &&
+      (agentFilter === "all" || agentLabel(r.llm_type, r.agent) === agentFilter),
   );
 }
 
@@ -178,6 +190,7 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
   let suiteType: "official" | "custom" | "legacy" = "official";
   let cohortIdx = 0;
   let customSuiteId = "";
+  let agentFilter = "all";
   let thinkingFilter = "all";
   let gameFilter = "all";
   let includeIncomplete = false;
@@ -232,6 +245,7 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
           }
           if (thinkingFilter !== "all" && r.thinking !== thinkingFilter) return false;
           if (gameFilter !== "all" && r.game_id !== gameFilter) return false;
+          if (agentFilter !== "all" && agentLabel(r.llm_type, r.agent) !== agentFilter) return false;
           return true;
         });
 
@@ -245,7 +259,10 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
         const requiredGames = gameFilter === "all" ? cohortGames : [gameFilter];
         requiredGameCount = requiredGames.length;
         const useCanonicalPrebuilt =
-          !includeIncomplete && thinkingFilter === "all" && gameFilter === "all";
+          !includeIncomplete &&
+          thinkingFilter === "all" &&
+          gameFilter === "all" &&
+          agentFilter === "all";
         if (useCanonicalPrebuilt && activeCohort.partial_leaderboard) {
           entries = activeCohort.leaderboard;
           partialEntries = activeCohort.partial_leaderboard;
@@ -267,12 +284,13 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
             r.suite_type === "official" &&
             (includeIncomplete || r.is_complete) &&
             (thinkingFilter === "all" || r.thinking === thinkingFilter) &&
-            (gameFilter === "all" || r.game_id === gameFilter),
+            (gameFilter === "all" || r.game_id === gameFilter) &&
+            (agentFilter === "all" || agentLabel(r.llm_type, r.agent) === agentFilter),
         );
         entries = aggregateRunsFrontend(filteredRuns);
       }
     } else if (suiteType === "legacy") {
-      filteredRuns = filterLegacyRuns(data.runs, thinkingFilter, gameFilter);
+      filteredRuns = filterLegacyRuns(data.runs, thinkingFilter, gameFilter, agentFilter);
       entries = aggregateRunsFrontend(filteredRuns);
     } else {
       const activeCustom =
@@ -283,7 +301,8 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
         (r) =>
           (includeIncomplete || r.is_complete) &&
           (thinkingFilter === "all" || r.thinking === thinkingFilter) &&
-          (gameFilter === "all" || r.game_id === gameFilter),
+          (gameFilter === "all" || r.game_id === gameFilter) &&
+          (agentFilter === "all" || agentLabel(r.llm_type, r.agent) === agentFilter),
       );
       // Always aggregate custom runs on frontend so entry.games populates heatmap & game chips
       // and incomplete runs respect the includeIncomplete filter.
@@ -319,6 +338,17 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
           `<option value="${escHtml(s.suite_id)}" ${s.suite_id === customSuiteId ? "selected" : ""}>${escHtml(s.suite_id)} (${s.runs.length} runs)</option>`,
       )
       .join("");
+
+    const agentModes: AgentType[] = ["PGB", "Claude", "Codex"];
+    const agentOptions = [
+      `<option value="all" ${agentFilter === "all" ? "selected" : ""}>All Agents</option>`,
+      ...agentModes.map(
+        (a) => `<option value="${escHtml(a)}" ${agentFilter === a ? "selected" : ""}>${escHtml(a)}</option>`,
+      ),
+    ].join("");
+
+    const entryLlmType = (e: LeaderboardEntry): string | undefined =>
+      e.llm_type ?? Object.values(e.games ?? {})[0]?.llm_type;
 
     const thinkingOptions = [
       `<option value="all" ${thinkingFilter === "all" ? "selected" : ""}>All Thinking</option>`,
@@ -389,13 +419,19 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
           </div>
           <div class="kpi-card">
             <span class="kpi-label">Top Score Leader</span>
-            <strong class="kpi-value">${topEntry ? escHtml(topEntry.model) : "—"}</strong>
-            <span class="kpi-meta">${topEntry ? `${topEntry.weighted_score.toFixed(2)} pts · ${topEntry.passed_count}/${topEntry.total_count} solved` : "No runs yet"}</span>
+            <div class="kpi-value-row">
+              <strong class="kpi-value" title="${topEntry ? escHtml(`${topEntry.model} [${agentLabel(entryLlmType(topEntry), topEntry.agent)}] (${topEntry.thinking})`) : ""}">${topEntry ? escHtml(topEntry.model) : "—"}</strong>
+              ${topEntry ? agentBadgeHtml(topEntry.agent, entryLlmType(topEntry)) : ""}
+            </div>
+            <span class="kpi-meta">${topEntry ? `${escHtml(topEntry.thinking)} · ${topEntry.weighted_score.toFixed(2)} pts · ${topEntry.passed_count}/${topEntry.total_count} solved` : "No runs yet"}</span>
           </div>
           <div class="kpi-card">
             <span class="kpi-label">Best Score / Token</span>
-            <strong class="kpi-value">${mostEfficient ? escHtml(mostEfficient.model) : "—"}</strong>
-            <span class="kpi-meta">${mostEfficient ? `${formatTokens(mostEfficient.total_tokens)} tok · ${formatDurationMs(mostEfficient.total_duration_ms)}` : "No runs yet"}</span>
+            <div class="kpi-value-row">
+              <strong class="kpi-value" title="${mostEfficient ? escHtml(`${mostEfficient.model} [${agentLabel(entryLlmType(mostEfficient), mostEfficient.agent)}] (${mostEfficient.thinking})`) : ""}">${mostEfficient ? escHtml(mostEfficient.model) : "—"}</strong>
+              ${mostEfficient ? agentBadgeHtml(mostEfficient.agent, entryLlmType(mostEfficient)) : ""}
+            </div>
+            <span class="kpi-meta">${mostEfficient ? `${escHtml(mostEfficient.thinking)} · ${formatTokens(mostEfficient.total_tokens)} tok · ${formatDurationMs(mostEfficient.total_duration_ms)}` : "No runs yet"}</span>
           </div>
         </section>
 
@@ -415,6 +451,7 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
                   : `<span class="pill badge-neutral" id="lb-legacy-note">Imported historical results · no 3D replay</span>`
             }
 
+            <select id="lb-agent" class="select-input" aria-label="Agent filter">${agentOptions}</select>
             <select id="lb-thinking" class="select-input" aria-label="Thinking filter">${thinkingOptions}</select>
             <select id="lb-game" class="select-input" aria-label="Game filter">${gameOptions}</select>
 
@@ -432,7 +469,7 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
         <section class="panel">
           <div class="panel-head">
             <h3>${showAllHistorical ? "All Historical Run Records" : "Model Standings"}</h3>
-            <span class="muted">${showAllHistorical ? "Every matching historical run (newest first)" : "Latest run per (model, thinking, game) in cohort"}</span>
+            <span class="muted">${showAllHistorical ? "Every matching historical run (newest first)" : "Latest run per (model, thinking, agent, game) in cohort"}</span>
           </div>
           <div id="lb-table-host"></div>
         </section>
@@ -487,6 +524,10 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
     });
     root.querySelector<HTMLSelectElement>("#lb-custom-suite")?.addEventListener("change", (ev) => {
       customSuiteId = (ev.target as HTMLSelectElement).value;
+      render();
+    });
+    root.querySelector<HTMLSelectElement>("#lb-agent")?.addEventListener("change", (ev) => {
+      agentFilter = (ev.target as HTMLSelectElement).value;
       render();
     });
     root.querySelector<HTMLSelectElement>("#lb-thinking")?.addEventListener("change", (ev) => {

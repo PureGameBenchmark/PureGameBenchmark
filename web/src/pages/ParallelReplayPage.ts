@@ -9,6 +9,7 @@ import {
   type PaneHudHandles,
 } from "../components/paneHud.ts";
 import {
+  agentBadgeHtml,
   escHtml,
   formatDurationMs,
   formatTokens,
@@ -497,6 +498,16 @@ export function mountParallelReplayPage(root: HTMLElement): PageHandle {
 
   let loadSeq = 0;
 
+  const resolveAttemptAgent = (
+    attempt: AttemptIndexEntry,
+  ): { agent?: string; llmType?: string } => {
+    if (attempt.agent || attempt.llm_type) {
+      return { agent: attempt.agent, llmType: attempt.llm_type };
+    }
+    const parentRun = indexData?.runs.find((r) => r.run_id === attempt.run_id);
+    return { agent: parentRun?.agent, llmType: parentRun?.llm_type };
+  };
+
   const loadSelectedAttempts = async (): Promise<void> => {
     if (!indexData || !gridEl || !stageEl) return;
     const reqSeq = ++loadSeq;
@@ -535,10 +546,13 @@ export function mountParallelReplayPage(root: HTMLElement): PageHandle {
 
       const paneDescriptors = targetAttempts.map((attempt, idx) => {
         const replay = replays[idx];
+        const resolved = resolveAttemptAgent(attempt);
         const hud = createPaneCard({
           paneId: attempt.attempt_id,
           model: attempt.model,
           thinking: attempt.thinking,
+          agent: resolved.agent,
+          llmType: resolved.llmType,
           subtitle: `${attempt.suite_id} · ${attempt.level_id} · #${attempt.puzzle_hash.slice(0, 8)}`,
           showDrawer: true,
         });
@@ -657,11 +671,13 @@ export function mountParallelReplayPage(root: HTMLElement): PageHandle {
       .map((a) => {
         const checked = selectedAttemptIds.includes(a.attempt_id);
         const disabled = !checked && selectedAttemptIds.length >= 3;
+        const resolved = resolveAttemptAgent(a);
         return `
           <label class="candidate-chip ${checked ? "is-selected" : ""} ${disabled ? "is-disabled" : ""}">
             <input type="checkbox" class="pr-attempt-cb" value="${escHtml(a.attempt_id)}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} />
             <span class="cand-main">
               <strong>${escHtml(a.model)}</strong>
+              ${agentBadgeHtml(resolved.agent, resolved.llmType)}
               <span class="pill badge-neutral">${escHtml(a.thinking)}</span>
               ${terminalBadgeHtml(a.terminal, a.passed)}
             </span>

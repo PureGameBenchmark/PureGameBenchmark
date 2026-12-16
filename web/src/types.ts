@@ -1,3 +1,19 @@
+export type AgentType = "PGB" | "Claude" | "Codex";
+
+export function agentLabel(
+  llmType?: string | null,
+  agent?: string | null,
+): AgentType {
+  const explicit = (agent ?? "").trim();
+  if (explicit === "PGB" || explicit === "Claude" || explicit === "Codex") {
+    return explicit;
+  }
+  const lower = (llmType ?? "").trim().toLowerCase();
+  if (lower === "claude_code_cli") return "Claude";
+  if (lower === "codex_cli") return "Codex";
+  return "PGB";
+}
+
 export interface TierLimits {
   max_duration_sec: number;
   max_tool_calls: number;
@@ -24,6 +40,7 @@ export interface RunRecord {
   game_id: string;
   model: string;
   llm_type: string;
+  agent?: string;
   thinking: string;
   suite_type: string;
   suite_id: string;
@@ -53,6 +70,8 @@ export interface LeaderboardEntry {
   rank: number;
   model: string;
   thinking: string;
+  agent?: string;
+  llm_type?: string;
   games_completed: number;
   game_ids: string[];
   batch_ids?: string[];
@@ -121,6 +140,7 @@ export interface RankedModel {
   total_steps: number;
   truncated_levels: number;
   llm_type?: string;
+  agent?: string;
 }
 
 export interface BatchModelConfig {
@@ -150,6 +170,8 @@ export interface AttemptIndexEntry {
   puzzle_hash: string;
   tier: "easy" | "medium" | "hard" | string;
   model: string;
+  llm_type?: string;
+  agent?: string;
   thinking: string;
   suite_type: string;
   suite_id: string;
@@ -335,6 +357,7 @@ export interface LiveSlotState {
   model: string;
   thinking: string;
   llm_type: string;
+  agent?: string;
   status: string;
   games: string[];
   total_levels: number;

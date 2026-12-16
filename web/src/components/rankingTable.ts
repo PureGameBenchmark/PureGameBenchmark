@@ -1,4 +1,4 @@
-import type { GameMetadata, LeaderboardEntry, RunRecord } from "../types.ts";
+import { agentLabel, type GameMetadata, type LeaderboardEntry, type RunRecord } from "../types.ts";
 
 export function escHtml(raw: unknown): string {
   const s = raw === null || raw === undefined ? "" : String(raw);
@@ -39,6 +39,20 @@ export function thinkingBadgeHtml(thinking: string): string {
   const mode = (thinking || "none").toLowerCase();
   const cls = mode !== "none" ? "badge-thinking-max" : "badge-thinking-none";
   return `<span class="pill ${cls}">${escHtml(mode)}</span>`;
+}
+
+export function agentBadgeHtml(
+  agent?: string | null,
+  llmType?: string | null,
+): string {
+  const label = agentLabel(llmType, agent);
+  const cls =
+    label === "Claude"
+      ? "badge-agent-claude"
+      : label === "Codex"
+        ? "badge-agent-codex"
+        : "badge-agent-pgb";
+  return `<span class="pill ${cls}">${escHtml(label)}</span>`;
 }
 
 export function terminalBadgeHtml(terminal: string, passed: boolean): string {
@@ -91,6 +105,8 @@ export function renderAggregatedLeaderboardTable(
           ? `<span class="pill badge-warn">Partial</span>`
           : "";
 
+      const fallbackLlmType =
+        entry.llm_type ?? Object.values(entry.games ?? {})[0]?.llm_type;
       const pct = Math.max(0, Math.min(100, entry.pass_rate * 100));
       const truncBadge =
         entry.truncated_levels > 0
@@ -100,6 +116,7 @@ export function renderAggregatedLeaderboardTable(
       return `
         <tr>
           <td class="col-rank">${rankMedalHtml(entry.rank)}</td>
+          <td class="col-agent">${agentBadgeHtml(entry.agent, fallbackLlmType)}</td>
           <td class="col-model">
             <div class="model-cell">
               <span class="model-name">${escHtml(entry.model)}</span>
@@ -139,6 +156,7 @@ export function renderAggregatedLeaderboardTable(
         <thead>
           <tr>
             <th>Rank</th>
+            <th>Agent</th>
             <th>Model Identity &amp; Runs</th>
             <th class="num">Games</th>
             <th class="num">Pass Rate</th>
@@ -183,6 +201,7 @@ export function renderHistoricalRunsTable(
             </div>
             <div class="sub-metric">${escHtml(run.run_id)} · ${escHtml(run.started_at)}</div>
           </td>
+          <td class="col-agent">${agentBadgeHtml(run.agent, run.llm_type)}</td>
           <td><span class="pill badge-neutral">${escHtml(run.game_id)}</span></td>
           <td>
             <span>${escHtml(run.suite_type)}</span>
@@ -205,6 +224,7 @@ export function renderHistoricalRunsTable(
         <thead>
           <tr>
             <th>Model &amp; Timestamp</th>
+            <th>Agent</th>
             <th>Game</th>
             <th>Suite</th>
             <th>Status</th>

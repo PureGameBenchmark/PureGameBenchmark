@@ -5,6 +5,7 @@ import {
   type PaneHudHandles,
 } from "../components/paneHud.ts";
 import {
+  agentBadgeHtml,
   escHtml,
   formatDurationMs,
   formatPct,
@@ -129,6 +130,7 @@ export function mountLiveArenaPage(root: HTMLElement): PageHandle {
             ${rankMedalHtml(r.rank)}
             <div class="model-cell">
               <strong>${escHtml(r.model)}</strong>
+              ${agentBadgeHtml(r.agent, r.llm_type)}
               ${thinkingBadgeHtml(r.thinking)}
             </div>
           </div>
@@ -161,7 +163,9 @@ export function mountLiveArenaPage(root: HTMLElement): PageHandle {
   };
 
   const syncSlotPanes = (slotsList: LiveSlotState[]): void => {
-    const sig = slotsList.map((s) => s.slot).join(",");
+    const sig = slotsList
+      .map((s) => `${s.slot}:${s.model}:${s.thinking}:${s.llm_type ?? ""}:${s.agent ?? ""}`)
+      .join(",");
     if (sig !== slotSignature) {
       slotSignature = sig;
       livePanes.clear();
@@ -180,6 +184,8 @@ export function mountLiveArenaPage(root: HTMLElement): PageHandle {
           paneId: `slot-${s.slot}`,
           model: s.model || `Slot ${s.slot}`,
           thinking: s.thinking || "none",
+          agent: s.agent,
+          llmType: s.llm_type,
           subtitle: s.current_level
             ? `${s.current_level.game_id} · ${s.current_level.level_id}`
             : "Idle",

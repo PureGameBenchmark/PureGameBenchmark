@@ -1,5 +1,6 @@
 import { fetchStaticIndex } from "../api/staticClient.ts";
 import {
+  agentBadgeHtml,
   escHtml,
   formatDurationMs,
   formatPct,
@@ -7,7 +8,7 @@ import {
   terminalBadgeHtml,
   thinkingBadgeHtml,
 } from "../components/rankingTable.ts";
-import type { AttemptIndexEntry, RunRecord } from "../types.ts";
+import { agentLabel, type AttemptIndexEntry, type RunRecord } from "../types.ts";
 import type { PageHandle } from "./LeaderboardPage.ts";
 
 const TIER_ORDER = ["easy", "medium", "hard"];
@@ -200,11 +201,13 @@ export function mountRunDetailPage(root: HTMLElement, runId: string): PageHandle
               <div>
                 <div class="model-cell">
                   <h1>${escHtml(run.model)}</h1>
+                  ${agentBadgeHtml(run.agent, run.llm_type)}
                   ${thinkingBadgeHtml(run.thinking)}
                   <span class="pill badge-neutral">${escHtml(run.game_id)}</span>
                   <span class="pill ${run.is_complete ? "badge-pass" : "badge-warn"}">${run.is_complete ? "Complete" : escHtml(run.status)}</span>
                 </div>
                 <p class="hero-sub">
+                  Agent: <code>${escHtml(agentLabel(run.llm_type, run.agent))}</code>${run.llm_type ? ` (<code>${escHtml(run.llm_type)}</code>)` : ""} ·
                   Suite: <code>${escHtml(run.suite_type)}</code> (${escHtml(run.suite_version || run.suite_id)}) ·
                   Rules <code>${escHtml(run.rules_version)}</code> ·
                   Game hash <code>${escHtml(run.game_file_hash.slice(0, 12))}</code>

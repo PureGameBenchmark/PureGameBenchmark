@@ -1,5 +1,13 @@
-import type { GameMetadata, LeaderboardEntry } from "../types.ts";
-import { escHtml, formatDurationMs, formatPct, formatTokens } from "./rankingTable.ts";
+import { agentLabel, type AgentType, type GameMetadata, type LeaderboardEntry } from "../types.ts";
+import { agentBadgeHtml, escHtml, formatDurationMs, formatPct, formatTokens } from "./rankingTable.ts";
+
+function resolveEntryLlmType(entry: LeaderboardEntry): string | undefined {
+  return entry.llm_type ?? Object.values(entry.games ?? {})[0]?.llm_type;
+}
+
+function resolveEntryAgent(entry: LeaderboardEntry): AgentType {
+  return agentLabel(resolveEntryLlmType(entry), entry.agent);
+}
 
 const PALETTE = [
   "#38bdf8",
@@ -99,8 +107,10 @@ function renderScatterSvg(
     .map((p) => {
       const cx = sx(p.x);
       const cy = sy(p.y);
-      const label = `${p.entry.model} (${p.entry.thinking})`;
+      const agent = resolveEntryAgent(p.entry);
+      const label = `${p.entry.model} [${agent}] (${p.entry.thinking})`;
       const tip = `${label} · Score ${p.y.toFixed(2)} · ${xFormat(p.x)} · Pass ${formatPct(p.entry.pass_rate)}${p.isPareto ? " · Pareto Frontier" : ""}`;
+      const shortLabel = `${p.entry.model.slice(0, 14)} [${agent}]`;
       const ring = p.isPareto
         ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="9" fill="none" stroke="#34d399" stroke-width="1.6" opacity="0.85" />`
         : "";
@@ -108,7 +118,7 @@ function renderScatterSvg(
         <g class="chart-point" data-tip="${escHtml(tip)}">
           ${ring}
           <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5.5" fill="${p.color}" stroke="#0b1220" stroke-width="1.6" />
-          <text x="${(cx + 8).toFixed(1)}" y="${(cy - 6).toFixed(1)}" fill="#cbd5e1" font-size="10">${escHtml(p.entry.model.slice(0, 16))}</text>
+          <text x="${(cx + 8).toFixed(1)}" y="${(cy - 6).toFixed(1)}" fill="#cbd5e1" font-size="10">${escHtml(shortLabel)}</text>
         </g>
       `;
     })
@@ -214,6 +224,8 @@ export function renderPassRateHeatmap(
 
   const rows = entries
     .map((entry) => {
+      const fallbackLlmType = resolveEntryLlmType(entry);
+      const agent = agentLabel(fallbackLlmType, entry.agent);
       const cells = games
         .map((g) => {
           const run = entry.games?.[g.id];
@@ -223,7 +235,7 @@ export function renderPassRateHeatmap(
           const rate = run.total_count > 0 ? run.passed_count / run.total_count : 0;
           const bg = heatCellColor(rate);
           return `<td class="hm-cell" style="background:${bg}">
-            <a class="hm-link" href="#/runs/${encodeURIComponent(run.run_id)}" title="${escHtml(entry.model)} (${escHtml(entry.thinking)}) · ${escHtml(g.name)}: ${run.passed_count}/${run.total_count}">
+            <a class="hm-link" href="#/runs/${encodeURIComponent(run.run_id)}" title="${escHtml(entry.model)} [${escHtml(agent)}] (${escHtml(entry.thinking)}) · ${escHtml(g.name)}: ${run.passed_count}/${run.total_count}">
               <strong>${Math.round(rate * 100)}%</strong>
               <span>${run.passed_count}/${run.total_count}</span>
             </a>
@@ -235,6 +247,7 @@ export function renderPassRateHeatmap(
         <tr>
           <th class="hm-row-head">
             <span>${escHtml(entry.model)}</span>
+            ${agentBadgeHtml(entry.agent, fallbackLlmType)}
             <span class="pill badge-neutral">${escHtml(entry.thinking)}</span>
           </th>
           ${cells}

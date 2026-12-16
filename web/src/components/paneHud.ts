@@ -1,4 +1,10 @@
-import { escHtml, formatDurationMs, formatTokens, thinkingBadgeHtml } from "./rankingTable.ts";
+import {
+  agentBadgeHtml,
+  escHtml,
+  formatDurationMs,
+  formatTokens,
+  thinkingBadgeHtml,
+} from "./rankingTable.ts";
 
 export interface PaneHudHandles {
   rootEl: HTMLElement;
@@ -17,6 +23,8 @@ export interface PaneHudInitOptions {
   paneId: string;
   model: string;
   thinking: string;
+  agent?: string | null;
+  llmType?: string | null;
   subtitle?: string;
   showDrawer?: boolean;
 }
@@ -31,6 +39,7 @@ export function createPaneCard(opts: PaneHudInitOptions): PaneHudHandles {
       <div class="pane-title-wrap">
         <div class="pane-model-row">
           <strong class="pane-model-name">${escHtml(opts.model || "Waiting...")}</strong>
+          ${agentBadgeHtml(opts.agent, opts.llmType)}
           ${thinkingBadgeHtml(opts.thinking || "none")}
         </div>
         <div class="pane-subtitle">${escHtml(opts.subtitle ?? "")}</div>
