@@ -13,8 +13,8 @@ CLAUDE_SYSTEM_PROMPT: str = (
 CODEX_SYSTEM_PROMPT: str = (
     "Solve the given puzzle using the provided game tools.\n"
     "Follow the game rules and submit a valid solution.\n"
-    "Do not use web search, file search, shell commands, or any non-game tools. "
-    "Use only the provided game tools.\n"
+    "Do not use web search, file search, shell commands, solver scripts/loops, or any non-game tools. "
+    "Use only direct calls to the provided game tools.\n"
 )
 
 

@@ -101,9 +101,17 @@ _CODEX_ALWAYS_DISALLOWED_ITEM_TYPES: frozenset[str] = frozenset(
 )
 
 
-_CODEX_CODE_MODE_TOOL_DOT_RE = re.compile(r"\btools\s*\.\s*([A-Za-z_][A-Za-z0-9_]*)")
-_CODEX_CODE_MODE_TOOL_BRACKET_RE = re.compile(r"""\btools\s*\[\s*['"]([^'"]+)['"]\s*\]""")
-_CODEX_CODE_MODE_COLLAB_RE = re.compile(r"\bcollaboration\s*\.\s*([A-Za-z_][A-Za-z0-9_]*)")
+_CODEX_TOOLS_WORD_RE = re.compile(r"\btools\b")
+_CODEX_COLLAB_WORD_RE = re.compile(r"\bcollaboration\b")
+_CODEX_STATIC_TOOLS_ACCESS_RE = re.compile(
+    r"""\s*(?:\.\s*([A-Za-z_$][A-Za-z0-9_$]*)|\[\s*(?:'([^'\\\r\n]+)'|"([^"\\\r\n]+)")\s*\])"""
+)
+_CODEX_FORBIDDEN_SOLVER_RE = re.compile(
+    r"\b(for|while|do|function|class|eval|Function|import|require|fetch|Reflect|Proxy|WebAssembly|setInterval|setTimeout)\b"
+)
+_CODEX_ALL_TOOLS_PREDICATE_RE = re.compile(
+    r"\bALL_TOOLS\s*\.\s*(?:filter|map|find|some|every)\s*\(\s*\(?[A-Za-z_$][A-Za-z0-9_$]*\)?\s*=>\s*(?:[^(){};]|\([^(){};]*\))*\)"
+)
 _CODEX_ROLLOUT_DISALLOWED_ITEM_TYPES: frozenset[str] = frozenset(
     {
         "WebSearch",
@@ -125,34 +133,196 @@ _CODEX_ROLLOUT_DISALLOWED_ITEM_TYPES: frozenset[str] = frozenset(
 )
 
 
+def _extract_code_mode_script(raw_payload_input: Any) -> str:
+    """Extract raw JS source from Codex ``exec`` payloads without JSON-escape artifacts."""
+    if raw_payload_input is None:
+        return ""
+    if isinstance(raw_payload_input, Mapping):
+        for key in ("code", "script", "input", "source", "command"):
+            val = raw_payload_input.get(key)
+            if isinstance(val, str):
+                return val
+        parts = [
+            _extract_code_mode_script(v)
+            for v in raw_payload_input.values()
+            if isinstance(v, (str, Mapping))
+        ]
+        return "\n".join(p for p in parts if p)
+    if isinstance(raw_payload_input, str):
+        stripped = raw_payload_input.strip()
+        if stripped.startswith("{") and stripped.endswith("}"):
+            try:
+                parsed = json.loads(stripped)
+            except json.JSONDecodeError:
+                parsed = None
+            if isinstance(parsed, Mapping):
+                extracted = _extract_code_mode_script(parsed)
+                if extracted:
+                    return extracted
+        return raw_payload_input
+    return str(raw_payload_input)
+
+
+def _strip_js_comments_and_strings(script: str) -> tuple[str, str]:
+    """Return ``(no_comments, code_only)`` preserving exact character offsets.
+
+    - ``no_comments`` replaces ``//...`` and ``/*...*/`` comments with spaces
+      while retaining string literal contents (so static ``tools["..."]`` keys
+      can be verified).
+    - ``code_only`` additionally replaces single/double-quoted string interiors
+      and non-interpolated template literal text with spaces, while keeping
+      ``${...}`` template expressions intact for auditing.
+    """
+    n = len(script)
+    no_comments: list[str] = list(script)
+    code_only: list[str] = list(script)
+    i = 0
+    # Track nested template-expression brace depths so `...${expr}...` resumes template mode.
+    template_brace_stack: list[int] = []
+
+    def _scan_template(start: int) -> int:
+        idx = start
+        while idx < n:
+            ch = script[idx]
+            if ch == "\\" and idx + 1 < n:
+                code_only[idx] = " "
+                code_only[idx + 1] = " "
+                idx += 2
+                continue
+            if ch == "`":
+                return idx + 1
+            if ch == "$" and idx + 1 < n and script[idx + 1] == "{":
+                code_only[idx] = " "
+                code_only[idx + 1] = " "
+                template_brace_stack.append(1)
+                return idx + 2
+            code_only[idx] = "\n" if ch == "\n" else " "
+            idx += 1
+        return idx
+
+    while i < n:
+        ch = script[i]
+        nxt = script[i + 1] if i + 1 < n else ""
+
+        # Line comment // ...
+        if ch == "/" and nxt == "/":
+            while i < n and script[i] != "\n":
+                no_comments[i] = " "
+                code_only[i] = " "
+                i += 1
+            continue
+
+        # Block comment /* ... */
+        if ch == "/" and nxt == "*":
+            no_comments[i] = " "
+            code_only[i] = " "
+            no_comments[i + 1] = " "
+            code_only[i + 1] = " "
+            i += 2
+            while i < n:
+                if script[i] == "*" and i + 1 < n and script[i + 1] == "/":
+                    no_comments[i] = " "
+                    code_only[i] = " "
+                    no_comments[i + 1] = " "
+                    code_only[i + 1] = " "
+                    i += 2
+                    break
+                repl = "\n" if script[i] == "\n" else " "
+                no_comments[i] = repl
+                code_only[i] = repl
+                i += 1
+            continue
+
+        # Single or double quoted string
+        if ch in ("'", '"'):
+            quote = ch
+            i += 1
+            while i < n:
+                c = script[i]
+                if c == "\\" and i + 1 < n:
+                    code_only[i] = " "
+                    code_only[i + 1] = " "
+                    i += 2
+                    continue
+                if c == quote:
+                    i += 1
+                    break
+                code_only[i] = "\n" if c == "\n" else " "
+                i += 1
+            continue
+
+        # Template literal `...`
+        if ch == "`":
+            i = _scan_template(i + 1)
+            continue
+
+        if template_brace_stack:
+            if ch == "{":
+                template_brace_stack[-1] += 1
+            elif ch == "}":
+                template_brace_stack[-1] -= 1
+                if template_brace_stack[-1] == 0:
+                    template_brace_stack.pop()
+                    code_only[i] = " "
+                    i = _scan_template(i + 1)
+                    continue
+
+        i += 1
+
+    return "".join(no_comments), "".join(code_only)
+
+
 def _audit_codex_code_mode_exec(
     script: str,
     *,
     server_name: str,
     allowed_tools: Collection[str] | None,
 ) -> list[str]:
-    """Audit JS code inside Codex ``code_mode_only`` ``exec`` transport calls.
+    """Fail-closed audit of JS inside Codex ``code_mode_only`` ``exec`` transport.
 
     In Codex 0.178.0+, all catalog models have ``tool_mode == "code_mode_only"``
-    and MUST invoke MCP tools through the built-in ``exec`` V8 host. Any
-    referenced ``tools.<name>`` or ``collaboration.<name>`` outside the game
-    MCP whitelist is flagged as a policy violation.
+    and MUST invoke MCP tools through the built-in ``exec`` V8 host. This auditor
+    enforces fail-closed rules:
+    1. Any ``collaboration`` reference is disallowed.
+    2. Every ``tools`` identifier occurrence MUST be a static property/literal
+       access ``tools.mcp__<server>__<allowed>`` or ``tools['...']`` / ``tools["..."]``
+       (blocking optional chaining, backtick templates, destructuring, aliasing,
+       dynamic concatenation, and ``Reflect``/``Object`` extraction).
+    3. Algorithmic solver constructs (loops, functions, classes, eval, arbitrary
+       arrow functions outside ``ALL_TOOLS`` discovery predicates) are disallowed.
     """
+    if not script.strip():
+        return []
     violations: list[str] = []
-    for match in _CODEX_CODE_MODE_COLLAB_RE.finditer(script):
-        append_unique(violations, f"exec:collaboration.{match.group(1)}")
-    for pattern in (_CODEX_CODE_MODE_TOOL_DOT_RE, _CODEX_CODE_MODE_TOOL_BRACKET_RE):
-        for match in pattern.finditer(script):
-            ident = match.group(1).strip()
-            if not ident:
-                continue
-            is_game, _ = normalize_tool_name(
-                ident,
-                server_name=server_name,
-                allowed_tools=allowed_tools,
-            )
-            if not is_game:
-                append_unique(violations, f"exec:{ident}")
+    no_comments, code_only = _strip_js_comments_and_strings(script)
+
+    if _CODEX_COLLAB_WORD_RE.search(code_only):
+        append_unique(violations, "exec:collaboration")
+
+    for match in _CODEX_TOOLS_WORD_RE.finditer(code_only):
+        access = _CODEX_STATIC_TOOLS_ACCESS_RE.match(no_comments, match.end())
+        if access is None:
+            append_unique(violations, "exec:dynamic_or_disallowed_tools")
+            continue
+        ident = (access.group(1) or access.group(2) or access.group(3) or "").strip()
+        if not ident:
+            append_unique(violations, "exec:dynamic_or_disallowed_tools")
+            continue
+        is_game, _ = normalize_tool_name(
+            ident,
+            server_name=server_name,
+            allowed_tools=allowed_tools,
+        )
+        if not is_game:
+            append_unique(violations, f"exec:{ident}")
+
+    for match in _CODEX_FORBIDDEN_SOLVER_RE.finditer(code_only):
+        append_unique(violations, f"exec:solver_script:{match.group(1)}")
+
+    remaining_for_arrows = _CODEX_ALL_TOOLS_PREDICATE_RE.sub(" ", code_only)
+    if "=>" in remaining_for_arrows:
+        append_unique(violations, "exec:solver_script:arrow_fn")
+
     return violations
 
 
@@ -550,8 +720,25 @@ class CodexBackend:
             else:
                 raw_name = str(item.get("tool") or item.get("name") or item_type).strip()
             if item_type == "tool_call" and raw_name == "exec":
-                # Codex 0.178.0 code_mode_only MCP transport wrapper; nested
-                # mcp_tool_call/non-game items and rollout JS body are audited directly.
+                # Codex 0.178.0 code_mode_only MCP transport wrapper; audit any inline
+                # script payload on stdout items too (closing rollout-missing fallback).
+                raw_script = (
+                    item.get("input")
+                    if "input" in item
+                    else item.get("arguments")
+                    if "arguments" in item
+                    else item.get("code")
+                    if "code" in item
+                    else item.get("script")
+                )
+                script_text = _extract_code_mode_script(raw_script)
+                if script_text:
+                    for v in _audit_codex_code_mode_exec(
+                        script_text,
+                        server_name=self.server_name,
+                        allowed_tools=allowed_tools,
+                    ):
+                        append_unique(disallowed_tools, v)
                 return None
             self._audit_named_tool(
                 raw_name,
@@ -848,13 +1035,7 @@ class CodexBackend:
                 tool_input = coerce_tool_input(raw_payload_input)
                 acc.raw_items.append(dict(payload_map))
                 if raw_name == "exec":
-                    script_text = (
-                        raw_payload_input
-                        if isinstance(raw_payload_input, str)
-                        else json.dumps(raw_payload_input, ensure_ascii=False)
-                        if raw_payload_input is not None
-                        else ""
-                    )
+                    script_text = _extract_code_mode_script(raw_payload_input)
                     violations = _audit_codex_code_mode_exec(
                         script_text,
                         server_name=self.server_name,

@@ -699,3 +699,126 @@ def test_reconciler_missing_cli_log_falls_back_to_sidecar() -> None:
     assert rec.cache_creation_tokens == 40
     assert rec.output_tokens == 95
     assert rec.terminal == TerminalReason.API_ERROR
+
+
+def test_reconciler_malformed_arg_call_stays_aligned_with_subsequent_solved_turn(
+    tmp_path: Path,
+) -> None:
+    """Turn 1 malformed MCP arg call must bind to sidecar[0] so Turn 2 SOLVED is never shifted/dropped."""
+    from puregamebench_cli.mcp_server import GameMcpServer
+    from puregamebench_cli.sidecar import SidecarWriter, read_sidecar
+
+    reg = GameRegistry().discover_builtins()
+    suite = load_suite("official", resolve_paths(), games=["guess"])
+    puzzle = suite.puzzles_by_game["guess"][0]
+    plugin = reg.get("guess")
+    limits = plugin.meta.default_limits[puzzle.tier]
+    secret = list(puzzle.witness["secret_code"])
+
+    sidecar_path = tmp_path / "aligned.jsonl"
+    server = GameMcpServer(
+        puzzle=puzzle,
+        limits=limits,
+        sidecar=SidecarWriter(sidecar_path),
+        meta={"attempt_id": "att-align", "run_id": "run-align"},
+    )
+    # Call 1: malformed JSON string argument -> valid=False, is_arg_error=True recorded in sidecar[0]
+    r1 = server.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "guess", "arguments": '{"code":'},
+        }
+    )
+    assert r1 is not None and r1["result"]["isError"] is True
+    # Call 2: valid solving guess recorded in sidecar[1] -> SOLVED
+    r2 = server.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {"name": "guess", "arguments": {"code": secret}},
+        }
+    )
+    assert r2 is not None and r2["result"]["isError"] is False
+    assert server.terminal == TerminalReason.SOLVED
+
+    sidecar_state = read_sidecar(sidecar_path)
+    assert len(sidecar_state.tool_calls) == 2
+    assert sidecar_state.tool_calls[0]["is_arg_error"] is True
+    assert sidecar_state.tool_calls[1]["terminal"] == "solved"
+
+    t0_epoch = sidecar_state.init_epoch_ms or 1_700_000_000_000
+    t0_mono = sidecar_state.init_mono_sec or 100.0
+    t_term_mono = sidecar_state.terminal_mono_sec or (t0_mono + 2.0)
+
+    parsed = ParsedCliSession(
+        backend="claude",
+        turns=[
+            ParsedCliTurn(
+                turn_index=0,
+                t_start_epoch_ms=t0_epoch + 100,
+                t_end_epoch_ms=t0_epoch + 500,
+                tool_calls=[
+                    ParsedToolCall(
+                        call_id="c1",
+                        raw_name="mcp__game__guess",
+                        tool_name="guess",
+                        is_game_tool=True,
+                        input={},
+                    )
+                ],
+                input_tokens=100,
+                output_tokens=20,
+            ),
+            ParsedCliTurn(
+                turn_index=1,
+                t_start_epoch_ms=t0_epoch + 600,
+                t_end_epoch_ms=t0_epoch + 1500,
+                tool_calls=[
+                    ParsedToolCall(
+                        call_id="c2",
+                        raw_name="mcp__game__guess",
+                        tool_name="guess",
+                        is_game_tool=True,
+                        input={"code": secret},
+                    )
+                ],
+                input_tokens=150,
+                output_tokens=25,
+            ),
+        ],
+    )
+
+    rec = reconcile_attempt(
+        attempt_id="att-align",
+        run_id="run-align",
+        plugin=plugin,
+        puzzle=puzzle,
+        limits=limits,
+        target=parse_target_spec("claude:test-m@max"),
+        task_prompt="Solve puzzle",
+        sidecar_state=sidecar_state,
+        parsed_session=parsed,
+        proc_start_mono=t0_mono - 0.5,
+        proc_end_mono=t_term_mono + 0.5,
+        proc_start_epoch_ms=t0_epoch - 500,
+        started_at="2026-12-16T00:00:00Z",
+        finished_at="2026-12-16T00:00:03Z",
+        exit_code=0,
+        timed_out=False,
+        cold_start_timed_out=False,
+        interrupted=False,
+        cli_command_redacted=["claude", "-p"],
+        replay_relpath="replays/att-align.json",
+        raw_log_relpath="logs/att-align.jsonl",
+    )
+
+    assert rec.passed is True
+    assert rec.terminal == TerminalReason.SOLVED
+    assert len(rec.replay_data["turns"]) == 2
+    assert rec.replay_data["turns"][0]["tool_calls"][0]["valid"] is False
+    assert rec.replay_data["turns"][0]["tool_calls"][0]["terminal"] is None
+    assert rec.replay_data["turns"][1]["tool_calls"][0]["valid"] is True
+    assert rec.replay_data["turns"][1]["tool_calls"][0]["terminal"] == "solved"

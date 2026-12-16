@@ -353,10 +353,26 @@ def _write_summary_json(
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def _format_resume_cmd(batch_id: str, data_dir_arg: str | None) -> str:
+def _format_resume_cmd(
+    batch_id: str,
+    data_dir_arg: str | None,
+    *,
+    custom_dir_arg: str | None = None,
+    config_arg: str | None = None,
+    claude_bin_arg: str | None = None,
+    codex_bin_arg: str | None = None,
+) -> str:
     cmd = f"python cli/run_cli.py run --resume {batch_id}"
     if data_dir_arg:
         cmd += f" --data-dir {data_dir_arg}"
+    if custom_dir_arg:
+        cmd += f" --custom-dir {custom_dir_arg}"
+    if config_arg:
+        cmd += f" --config {config_arg}"
+    if claude_bin_arg:
+        cmd += f" --claude-bin {claude_bin_arg}"
+    if codex_bin_arg:
+        cmd += f" --codex-bin {codex_bin_arg}"
     return cmd
 
 
@@ -687,6 +703,15 @@ def _cmd_run(args: argparse.Namespace) -> int:
         )
         halted_targets = orchestrator.halted_targets if orchestrator is not None else {}
 
+        resume_cmd_str = _format_resume_cmd(
+            session_id or "",
+            args.data_dir,
+            custom_dir_arg=args.custom_dir,
+            config_arg=args.config,
+            claude_bin_arg=args.claude_bin,
+            codex_bin_arg=args.codex_bin,
+        )
+
         if summary is not None:
             if web_server is not None and tui_active and not args.quiet:
                 print(f"Web live server closed ({web_server.url}).")
@@ -705,7 +730,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 if session_id:
                     print(f"Interrupted. Session ID: {session_id}", file=sys.stderr)
                     print(
-                        f"Resume with: {_format_resume_cmd(session_id, args.data_dir)}",
+                        f"Resume with: {resume_cmd_str}",
                         file=sys.stderr,
                     )
                 return 130
@@ -717,7 +742,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 if session_id:
                     print(f"Session ID: {session_id}", file=sys.stderr)
                     print(
-                        f"Resume with: {_format_resume_cmd(session_id, args.data_dir)}",
+                        f"Resume with: {resume_cmd_str}",
                         file=sys.stderr,
                     )
                 return 1
@@ -726,7 +751,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 if session_id:
                     print(
                         f"Benchmark failed. Session ID: {session_id}\n"
-                        f"Resume with: {_format_resume_cmd(session_id, args.data_dir)}",
+                        f"Resume with: {resume_cmd_str}",
                         file=sys.stderr,
                     )
                 return 1
@@ -734,7 +759,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             if api_err_count > 0 and session_id:
                 print(
                     f"Warning: {api_err_count} level(s) ended with api_error. Session ID: {session_id}\n"
-                    f"Resume with: {_format_resume_cmd(session_id, args.data_dir)}",
+                    f"Resume with: {resume_cmd_str}",
                     file=sys.stderr,
                 )
             elif session_id and not args.quiet:
@@ -746,7 +771,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             if session_id:
                 print(
                     f"Session ID: {session_id}\n"
-                    f"Resume with: {_format_resume_cmd(session_id, args.data_dir)}",
+                    f"Resume with: {resume_cmd_str}",
                     file=sys.stderr,
                 )
             return 1
@@ -754,7 +779,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         if session_id:
             print(
                 f"Interrupted. Session ID: {session_id}\n"
-                f"Resume with: {_format_resume_cmd(session_id, args.data_dir)}",
+                f"Resume with: {resume_cmd_str}",
                 file=sys.stderr,
             )
         return 130 if stop_event.is_set() else 1
@@ -795,12 +820,22 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     except Exception as exc:  # noqa: BLE001
         suite_report["errors"].append(str(exc))
 
+    claude_explicit = bool(getattr(args, "claude_bin", None))
+    codex_explicit = bool(getattr(args, "codex_bin", None))
+    overall_ok = bool(
+        pgb_report["ok"]
+        and suite_report["ok"]
+        and (claude_report["ok"] or codex_report["ok"])
+        and not ((claude_report["installed"] or claude_explicit) and not claude_report["ok"])
+        and not ((codex_report["installed"] or codex_explicit) and not codex_report["ok"])
+    )
+
     report = {
         "claude": claude_report,
         "codex": codex_report,
         "puregamebench": pgb_report,
         "official_suite": suite_report,
-        "ok": bool(pgb_report["ok"] and suite_report["ok"]),
+        "ok": overall_ok,
     }
 
     if args.json:
@@ -830,7 +865,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         for err in pgb_report["errors"] + suite_report["errors"]:
             print(f"          error: {err}")
 
-    return 0 if (pgb_report["ok"] and suite_report["ok"]) else 1
+    return 0 if overall_ok else 1
 
 
 def build_parser() -> argparse.ArgumentParser:

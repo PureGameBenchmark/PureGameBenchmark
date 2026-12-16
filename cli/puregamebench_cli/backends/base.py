@@ -25,8 +25,8 @@ ErrorKind = Literal[
 _ERROR_PRIORITY: dict[ErrorKind, int] = {
     "none": 0,
     "cli_error": 1,
-    "quota_exhausted": 2,
-    "rate_limited": 3,
+    "rate_limited": 2,
+    "quota_exhausted": 3,
     "auth_failed": 4,
 }
 

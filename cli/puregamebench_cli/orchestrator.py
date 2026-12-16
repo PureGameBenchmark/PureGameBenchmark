@@ -388,6 +388,81 @@ class CliOrchestrator:
             self._backends[name] = get_backend(name)
         return self._backends[name]
 
+    def _load_resumed_target_stats(
+        self,
+        *,
+        batch_id: str,
+        target: CliTarget,
+        game_ids: Sequence[str],
+        puzzles_by_game: Mapping[str, Sequence[PuzzleSpec]],
+    ) -> ModelBatchStats:
+        """Hydrate persisted prior attempts for an unstarted resumed target."""
+        all_attempts: list[LevelAttemptResult] = []
+        total_max_score = 0.0
+        for game_id in game_ids:
+            puzzles = list(puzzles_by_game.get(game_id, ()))
+            latest_by_level_id: dict[str, LevelAttemptResult] = {}
+            existing_runs = self._db.query_all_runs(
+                batch_id=batch_id,
+                game_id=game_id,
+                model=target.model,
+                thinking=target.effort,
+                llm_type=target.llm_type,
+            )
+            if existing_runs:
+                prior_run_id = str(existing_runs[0]["run_id"])
+                for row in self._db.query_attempts(run_id=prior_run_id):
+                    att = _attempt_from_db_row(row)
+                    latest_by_level_id[att.level_id] = att
+            tier_weight_by_level: dict[str, float] = {
+                p.id: float(TIER_MAX_SCORES[p.tier]) for p in puzzles
+            }
+            for lid, att in latest_by_level_id.items():
+                tier_weight_by_level.setdefault(
+                    lid, max(float(TIER_MAX_SCORES.get(att.tier, 0.0)), float(att.score))
+                )
+            game_max = round(float(sum(tier_weight_by_level.values())), 4)
+            if existing_runs:
+                game_max = max(
+                    game_max, float(existing_runs[0].get("max_weighted_score") or 0.0)
+                )
+            total_max_score += game_max
+            all_attempts.extend(latest_by_level_id.values())
+
+        model_agg = _summarize_attempts(all_attempts, total_max_score)
+        price_pair = self._model_price_map.get(target.model)
+        in_price = price_pair[0] if price_pair is not None else None
+        out_price = price_pair[1] if price_pair is not None else None
+        in_cost, out_cost, tot_cost = compute_token_cost_usd(
+            model_agg["total_input_tokens"],
+            model_agg["total_output_tokens"],
+            in_price,
+            out_price,
+        )
+        return ModelBatchStats(
+            model=target.model,
+            thinking=target.effort,
+            llm_type=target.llm_type,
+            attempts=all_attempts,
+            passed_count=model_agg["passed_count"],
+            completed_count=model_agg["completed_count"],
+            total_count=model_agg["total_count"],
+            weighted_score=model_agg["weighted_score"],
+            max_weighted_score=model_agg["max_weighted_score"],
+            total_input_tokens=model_agg["total_input_tokens"],
+            cache_read_tokens=model_agg["cache_read_tokens"],
+            cache_creation_tokens=model_agg["cache_creation_tokens"],
+            total_output_tokens=model_agg["total_output_tokens"],
+            total_duration_ms=model_agg["total_duration_ms"],
+            total_steps=model_agg["total_steps"],
+            truncated_levels=model_agg["truncated_levels"],
+            input_price_per_1m=in_price,
+            output_price_per_1m=out_price,
+            input_cost_usd=in_cost,
+            output_cost_usd=out_cost,
+            total_cost_usd=tot_cost,
+        )
+
     def _run_target_serial(
         self,
         *,
@@ -934,13 +1009,22 @@ class CliOrchestrator:
             key = (target.model, target.effort, target.agent)
             targets_by_key[key] = target
             if stop_event is not None and stop_event.is_set():
-                empty_stats = ModelBatchStats(
-                    model=target.model,
-                    thinking=target.effort,
-                    llm_type=target.llm_type,
+                skipped_stats = (
+                    self._load_resumed_target_stats(
+                        batch_id=batch_id,
+                        target=target,
+                        game_ids=game_ids,
+                        puzzles_by_game=puzzles_by_game,
+                    )
+                    if is_resume
+                    else ModelBatchStats(
+                        model=target.model,
+                        thinking=target.effort,
+                        llm_type=target.llm_type,
+                    )
                 )
-                stats_list.append(empty_stats)
-                stats_by_key[key] = empty_stats
+                stats_list.append(skipped_stats)
+                stats_by_key[key] = skipped_stats
                 continue
 
             started_flags[idx] = True
@@ -967,13 +1051,22 @@ class CliOrchestrator:
                 stats_by_key[key] = stats
             except BaseException as exc:  # noqa: BLE001
                 worker_error = exc
-                empty_stats = ModelBatchStats(
-                    model=target.model,
-                    thinking=target.effort,
-                    llm_type=target.llm_type,
+                err_stats = (
+                    self._load_resumed_target_stats(
+                        batch_id=batch_id,
+                        target=target,
+                        game_ids=game_ids,
+                        puzzles_by_game=puzzles_by_game,
+                    )
+                    if is_resume
+                    else ModelBatchStats(
+                        model=target.model,
+                        thinking=target.effort,
+                        llm_type=target.llm_type,
+                    )
                 )
-                stats_list.append(empty_stats)
-                stats_by_key[key] = empty_stats
+                stats_list.append(err_stats)
+                stats_by_key[key] = err_stats
                 break
 
         # Pad any remaining unstarted targets if an error aborted the loop.
@@ -981,13 +1074,22 @@ class CliOrchestrator:
             target = target_list[idx]
             key = (target.model, target.effort, target.agent)
             targets_by_key[key] = target
-            empty_stats = ModelBatchStats(
-                model=target.model,
-                thinking=target.effort,
-                llm_type=target.llm_type,
+            padded_stats = (
+                self._load_resumed_target_stats(
+                    batch_id=batch_id,
+                    target=target,
+                    game_ids=game_ids,
+                    puzzles_by_game=puzzles_by_game,
+                )
+                if is_resume
+                else ModelBatchStats(
+                    model=target.model,
+                    thinking=target.effort,
+                    llm_type=target.llm_type,
+                )
             )
-            stats_list.append(empty_stats)
-            stats_by_key[key] = empty_stats
+            stats_list.append(padded_stats)
+            stats_by_key[key] = padded_stats
 
         interrupted = (
             bool(stop_event is not None and stop_event.is_set())
@@ -1002,7 +1104,9 @@ class CliOrchestrator:
         common_level_keys: set[tuple[str, str]] | None = None
         if interrupted:
             started_stats = [
-                s for s, flag in zip(stats_list, started_flags) if flag
+                s
+                for s, flag in zip(stats_list, started_flags)
+                if flag or (is_resume and s.attempts)
             ]
             if started_stats:
                 done_sets: list[set[tuple[str, str]]] = []

@@ -159,6 +159,7 @@ class SidecarTailer:
         self._poll_interval = max(0.01, float(poll_interval))
 
         self._lock = threading.Lock()
+        self._poll_lock = threading.Lock()
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
         self._offset: int = 0
@@ -226,6 +227,10 @@ class SidecarTailer:
 
     def poll_once(self) -> int:
         """Read any newly completed newline-terminated records and dispatch events."""
+        with self._poll_lock:
+            return self._poll_once_locked()
+
+    def _poll_once_locked(self) -> int:
         if not self._sidecar_path.exists():
             return 0
 

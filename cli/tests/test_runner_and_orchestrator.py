@@ -1267,3 +1267,83 @@ def test_runner_watchdogs_post_terminal_grace_and_cold_start_timeout(
         finally:
             bus.close()
 
+
+def test_doctor_exit_codes_and_resume_cmd_formatting(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from puregamebench_cli.cli import _format_resume_cmd, main as cli_main
+
+    # 1. Both CLIs missing -> exit 1 and ok=False
+    rc_both_missing = cli_main(
+        [
+            "doctor",
+            "--json",
+            "--claude-bin",
+            str(tmp_path / "no-such-claude"),
+            "--codex-bin",
+            str(tmp_path / "no-such-codex"),
+        ]
+    )
+    out_missing = json.loads(capsys.readouterr().out)
+    assert rc_both_missing == 1
+    assert out_missing["ok"] is False
+
+    # 2. Fake valid claude binary + nonexistent codex (not explicitly required) -> exit 0 when only claude ok
+    fake_ok = tmp_path / "fake_claude_ok.py"
+    fake_ok.write_text(
+        f"#!{sys.executable}\n"
+        "import sys\n"
+        "if '--version' in sys.argv:\n"
+        "    print('2.1.348 (Claude Code)')\n"
+        "elif '--help' in sys.argv:\n"
+        "    print('--print --system-prompt --system-prompt-file --strict-mcp-config "
+        "--mcp-config --tools --disable-slash-commands --setting-sources --allowedTools "
+        "--permission-prompts --no-chrome --output-format --verbose --session-id --model --effort')\n",
+        encoding="utf-8",
+    )
+    os.chmod(fake_ok, 0o755)
+    # Explicit missing codex-bin still fails because user explicitly pointed at a broken binary
+    rc_explicit_broken = cli_main(
+        [
+            "doctor",
+            "--json",
+            "--claude-bin",
+            str(fake_ok),
+            "--codex-bin",
+            str(tmp_path / "no-such-codex"),
+        ]
+    )
+    out_exp = json.loads(capsys.readouterr().out)
+    assert rc_explicit_broken == 1
+    assert out_exp["ok"] is False
+
+    # Installed CLI missing required flags -> exit 1 and ok=False
+    fake_bad = tmp_path / "fake_claude_bad.py"
+    fake_bad.write_text(
+        f"#!{sys.executable}\n"
+        "import sys\n"
+        "print('0.0.1' if '--version' in sys.argv else '--help')\n",
+        encoding="utf-8",
+    )
+    os.chmod(fake_bad, 0o755)
+    rc_bad_flags = cli_main(["doctor", "--json", "--claude-bin", str(fake_bad)])
+    out_bad = json.loads(capsys.readouterr().out)
+    assert rc_bad_flags == 1
+    assert out_bad["ok"] is False
+
+    # 3. _format_resume_cmd echoes custom paths/binaries cleanly
+    cmd_str = _format_resume_cmd(
+        "batch123",
+        "/tmp/d",
+        custom_dir_arg="/tmp/c",
+        config_arg="/tmp/cfg.yaml",
+        claude_bin_arg="/usr/local/bin/claude",
+        codex_bin_arg="/usr/local/bin/codex",
+    )
+    assert "--resume batch123" in cmd_str
+    assert "--data-dir /tmp/d" in cmd_str
+    assert "--custom-dir /tmp/c" in cmd_str
+    assert "--config /tmp/cfg.yaml" in cmd_str
+    assert "--claude-bin /usr/local/bin/claude" in cmd_str
+    assert "--codex-bin /usr/local/bin/codex" in cmd_str
+

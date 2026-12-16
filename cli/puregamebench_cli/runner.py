@@ -318,9 +318,11 @@ def run_cli_level(
         proc_start_mono = time.monotonic()
         proc_start_epoch_ms = time.time_ns() // 1_000_000
 
-        stdout_fh = open(stdout_file, "wb")
-        stderr_fh = open(stderr_file, "wb")
+        stdout_fh = None
+        stderr_fh = None
         try:
+            stdout_fh = open(stdout_file, "wb")
+            stderr_fh = open(stderr_file, "wb")
             try:
                 proc = subprocess.Popen(
                     cmd,
@@ -412,14 +414,16 @@ def run_cli_level(
                         time.sleep(0.2)
                         if _send_pgid_signal(pgid, 0):
                             _send_pgid_signal(pgid, signal.SIGKILL)
-            try:
-                stdout_fh.close()
-            except OSError:
-                pass
-            try:
-                stderr_fh.close()
-            except OSError:
-                pass
+            if stdout_fh is not None:
+                try:
+                    stdout_fh.close()
+                except OSError:
+                    pass
+            if stderr_fh is not None:
+                try:
+                    stderr_fh.close()
+                except OSError:
+                    pass
             tailer.stop()
 
         proc_end_mono = time.monotonic()

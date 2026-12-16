@@ -294,9 +294,80 @@ class GameMcpServer:
 
         args, arg_err = _parse_tool_arguments(params.get("arguments"))
         if arg_err is not None or args is None:
+            self.tool_calls_used += 1
+            self.call_seq += 1
+            if self.tool_calls_used >= self.limits.max_tool_calls:
+                self.terminal = TerminalReason.OUT_OF_CALLS
+
+            now_mono = time.monotonic()
+            now_epoch_ms = time.time_ns() // 1_000_000
+            t_mono_ms = max(0, int((now_mono - self.start_mono) * 1000))
+            post_snapshot = copy.deepcopy(self.instance.snapshot(reveal_secret=False))
+            post_ascii = self.instance.render_ascii()
+            post_rich = _render_rich_str(self.instance.render_rich())
+            err_feedback = str(arg_err or "Invalid tool arguments.")
+            label = f"{tool_name}(invalid_args)"
+
+            self.sidecar.write_tool_call(
+                {
+                    "call_seq": self.call_seq,
+                    "t_mono_sec": now_mono,
+                    "t_mono_ms": t_mono_ms,
+                    "t_epoch_ms": now_epoch_ms,
+                    "tool_name": tool_name,
+                    "input": {},
+                    "valid": False,
+                    "is_arg_error": True,
+                    "steps_delta": 0,
+                    "steps_in_chance": self.steps_in_chance,
+                    "total_steps": self.total_steps,
+                    "tool_calls_used": self.tool_calls_used,
+                    "chances_used": self.chances_used,
+                    "chance_reset": False,
+                    "outcome_terminal": None,
+                    "terminal": self.terminal.value if self.terminal is not None else None,
+                    "action_label": label,
+                    "feedback": err_feedback,
+                    "feedback_preview": err_feedback[:400],
+                    "feedback_summary": _summarize_feedback(err_feedback),
+                    "frames": [copy.deepcopy(post_snapshot)],
+                    "snapshot": post_snapshot,
+                    "ascii": post_ascii,
+                    "rich_markup": post_rich,
+                    "extra_metrics": copy.deepcopy(self.extra_metrics),
+                }
+            )
+            response_text = err_feedback
+            if self.terminal is not None:
+                final_snapshot = copy.deepcopy(self.instance.snapshot(reveal_secret=True))
+                final_ascii = self.instance.render_ascii()
+                final_rich = _render_rich_str(self.instance.render_rich())
+                secret_truth = copy.deepcopy(self.instance.public_secret_truth())
+                self.sidecar.write_final(
+                    {
+                        "t_mono_sec": now_mono,
+                        "t_mono_ms": t_mono_ms,
+                        "t_epoch_ms": now_epoch_ms,
+                        "terminal": self.terminal.value,
+                        "passed": False,
+                        "steps": self.total_steps,
+                        "tool_calls": self.tool_calls_used,
+                        "chances_used": self.chances_used,
+                        "final_snapshot": final_snapshot,
+                        "final_ascii": final_ascii,
+                        "final_rich": final_rich,
+                        "secret_truth": secret_truth,
+                        "extra_metrics": copy.deepcopy(self.extra_metrics),
+                    }
+                )
+                self._final_written = True
+                response_text = (
+                    f"{err_feedback}\n[GAME_TERMINAL: {self.terminal.value}] "
+                    "The attempt has ended. Stop calling tools and finish immediately."
+                )
             return _jsonrpc_result(
                 msg_id,
-                _tool_text_result(arg_err or "Invalid tool arguments.", is_error=True),
+                _tool_text_result(response_text, is_error=True),
             )
 
         self.tool_calls_used += 1

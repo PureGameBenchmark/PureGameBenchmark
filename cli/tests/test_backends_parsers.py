@@ -1170,4 +1170,82 @@ def test_codex_code_mode_only_exec_transport_audit_and_warnings(tmp_path: Path) 
         rollout_bad, stdout_ok, stderr_empty, allowed_tools={"guess"}, exit_code=0
     )
     assert "exec:exec_command" in sess_bad.disallowed_tools
-    assert "exec:collaboration.spawn_agent" in sess_bad.disallowed_tools
+    assert "exec:collaboration" in sess_bad.disallowed_tools
+
+    # 3. Fail-closed adversarial bypasses & V8 solver scripts MUST ALL be flagged
+    adversarial_scripts = [
+        "await tools[`exec_command`]({cmd: 'ls'});",
+        "const { exec_command } = tools; await exec_command({});",
+        "const t = tools; await t.exec_command({});",
+        "await tools?.exec_command({});",
+        'await tools["exec_" + "command"]({});',
+        'await Reflect.get(tools, "exec_command")({});',
+        'await collaboration["spawn_agent"]({});',
+        'let a=[]; for (let i=0; i<4; i++) { a.push(i); } await tools.mcp__game__guess({code: ["R","G","B","Y"]});',
+        'while (true) { break; } await tools.mcp__game__guess({code: ["R","G","B","Y"]});',
+        'function solve() { return ["R","G","B","Y"]; } await tools.mcp__game__guess({code: solve()});',
+        'const solve = () => ["R","G","B","Y"]; await tools.mcp__game__guess({code: solve()});',
+    ]
+    for idx, script in enumerate(adversarial_scripts):
+        rpath = tmp_path / f"rollout_adv_{idx}.jsonl"
+        _dump(
+            rpath,
+            [
+                {"timestamp": "2026-12-16T17:21:00.000Z", "type": "session_meta", "payload": {"id": f"thr-adv-{idx}"}},
+                {"timestamp": "2026-12-16T17:21:01.000Z", "type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec", "call_id": f"c_{idx}", "input": script}},
+            ],
+        )
+        sess_adv = backend.parse_session(
+            rpath, stdout_ok, stderr_empty, allowed_tools={"guess"}, exit_code=0
+        )
+        assert sess_adv.disallowed_tools, f"Expected violation for adversarial script #{idx}: {script}"
+
+    # 4. Dict payload with quoted bracket call (no JSON-escape miss) & stdout fallback audit
+    rpath_dict = tmp_path / "rollout_dict.jsonl"
+    _dump(
+        rpath_dict,
+        [
+            {"timestamp": "2026-12-16T17:22:00.000Z", "type": "session_meta", "payload": {"id": "thr-dict"}},
+            {"timestamp": "2026-12-16T17:22:01.000Z", "type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec", "call_id": "c_dict", "input": {"code": 'await tools["exec_command"]()'}}},
+        ],
+    )
+    sess_dict = backend.parse_session(
+        rpath_dict, stdout_ok, stderr_empty, allowed_tools={"guess"}, exit_code=0
+    )
+    assert "exec:exec_command" in sess_dict.disallowed_tools
+
+    stdout_bad_exec = tmp_path / "stdout_bad_exec.jsonl"
+    _dump(
+        stdout_bad_exec,
+        [
+            {"type": "thread.started", "thread_id": "thr-fb"},
+            {"type": "item.completed", "item": {"id": "i0", "type": "tool_call", "tool": "exec", "input": {"code": "while (true) { break; }"}}},
+        ],
+    )
+    sess_fb = backend.parse_session(
+        None, stdout_bad_exec, stderr_empty, allowed_tools={"guess"}, exit_code=0
+    )
+    assert any(d.startswith("exec:solver_script") for d in sess_fb.disallowed_tools)
+
+    # 5. Zero false positives on literal string args containing JS keywords like "for"/"while"
+    rpath_clean = tmp_path / "rollout_clean_str.jsonl"
+    _dump(
+        rpath_clean,
+        [
+            {"timestamp": "2026-12-16T17:23:00.000Z", "type": "session_meta", "payload": {"id": "thr-clean"}},
+            {"timestamp": "2026-12-16T17:23:01.000Z", "type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec", "call_id": "c_ok", "input": '/* while for function */ await tools["mcp__game__guess"]({note: "for while function =>", code: ["R","G","B","Y"]});'}},
+        ],
+    )
+    sess_clean = backend.parse_session(
+        rpath_clean, stdout_ok, stderr_empty, allowed_tools={"guess"}, exit_code=0
+    )
+    assert sess_clean.disallowed_tools == []
+
+
+def test_error_priority_prefers_quota_and_auth_over_rate_limited() -> None:
+    from puregamebench_cli.backends.base import pick_higher_priority_error
+
+    assert pick_higher_priority_error("rate_limited", "quota_exhausted") == "quota_exhausted"
+    assert pick_higher_priority_error("quota_exhausted", "rate_limited") == "quota_exhausted"
+    assert pick_higher_priority_error("quota_exhausted", "auth_failed") == "auth_failed"
+    assert pick_higher_priority_error("cli_error", "rate_limited") == "rate_limited"

@@ -310,7 +310,7 @@ def test_mcp_server_handles_string_and_null_arguments(tmp_path: Path) -> None:
     assert resp_null["result"]["isError"] is False
     assert server.tool_calls_used == 2
 
-    # Broken JSON string arguments returns MCP isError without breaking JSON-RPC
+    # Broken JSON string arguments returns MCP isError, consumes call budget, and writes sidecar
     resp_bad = server.handle_message(
         {
             "jsonrpc": "2.0",
@@ -322,12 +322,16 @@ def test_mcp_server_handles_string_and_null_arguments(tmp_path: Path) -> None:
     assert resp_bad is not None
     assert "result" in resp_bad
     assert resp_bad["result"]["isError"] is True
-    assert server.tool_calls_used == 2
+    assert server.tool_calls_used == 3
 
     state = read_sidecar(sidecar_path)
-    assert len(state.tool_calls) == 2
+    assert len(state.tool_calls) == 3
     assert state.tool_calls[0]["input"] == {"moves": "D"}
     assert state.tool_calls[1]["input"] == {}
+    assert state.tool_calls[2]["input"] == {}
+    assert state.tool_calls[2]["valid"] is False
+    assert state.tool_calls[2]["is_arg_error"] is True
+    assert state.tool_calls[2]["steps_delta"] == 0
 
 
 def test_read_sidecar_tolerates_truncated_tail_line_and_cleanup(tmp_path: Path) -> None:

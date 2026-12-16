@@ -191,8 +191,8 @@ def test_system_and_task_prompts_neutral() -> None:
     expected_codex = (
         "Solve the given puzzle using the provided game tools.\n"
         "Follow the game rules and submit a valid solution.\n"
-        "Do not use web search, file search, shell commands, or any non-game tools. "
-        "Use only the provided game tools.\n"
+        "Do not use web search, file search, shell commands, solver scripts/loops, or any non-game tools. "
+        "Use only direct calls to the provided game tools.\n"
     )
     assert CLAUDE_SYSTEM_PROMPT == expected_claude
     assert CODEX_SYSTEM_PROMPT == expected_codex
