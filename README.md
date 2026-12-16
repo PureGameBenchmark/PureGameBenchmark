@@ -73,9 +73,9 @@ cp config.yaml.example config.yaml
 
 `llm_type` 按接口协议区分（支持官方端点及兼容中转地址）：
 
-- `anthropic_message`：Anthropic Messages API（默认 `thinking: max` 注入 `thinking: {type: "adaptive"}` 与 `output_config: {effort: "max"}`，端点不支持 `effort` 时自动降级重试；`thinking: none` 注入 `thinking: {type: "disabled"}`）
-- `openai_completion`：OpenAI Chat Completions 协议（OpenAI / DeepSeek / Gemini / Kimi / GLM / 兼容中转，`thinking: max` 注入 `reasoning_effort="max"`；端点不支持该档位时按 `max → xhigh → high` 或 `minimal → low` 自动降级并缓存，同时兼容流式 `tool_calls` 缺失 `index`、数组型错误体、隐藏思考 token 归算与多轮 `extra_content` / `thought_signature` 透传）
-- `openai_response`：OpenAI Responses API（`thinking: max` 注入 `reasoning: {effort: "max"}`）
+- `anthropic_message`：Anthropic Messages API（自动规整 `llm_base_url` 末尾多余 `/v1`；默认 `thinking: max` 注入 `thinking: {type: "adaptive", display: "summarized"}` 与 `output_config: {effort: "max"}`，端点不支持 `display` 或 `effort` 时自动逐级降级并缓存；`thinking: none` 注入 `thinking: {type: "disabled"}`；所有 Claude 模型自动注入顶层 `cache_control: {type: "ephemeral"}` 开启多轮自动缓存，遇到不支持 `cache_control` 的老代理自动 400 回退并记忆；OpenRouter 端点同时按关卡附带 `session_id` 粘性路由）
+- `openai_completion`：OpenAI Chat Completions 协议（OpenAI / DeepSeek / Gemini / Kimi / GLM / MiniMax / 兼容中转，`thinking: max` 注入 `reasoning_effort="max"`；直连 Google Gemini 端点 `generativelanguage.googleapis.com` 开启思考时改用 `extra_body.google.thinking_config` + `include_thoughts: true` 并直接将 `max` 映射为 `xhigh`，实时流式输出思考摘要与 token 进度并剥离 `<thought>` 标签避免多轮回传；其余端点不支持目标档位时按 `max → xhigh → high` 或 `minimal → low` 自动降级并缓存，同时兼容流式 `tool_calls` 缺失 `index`、数组型错误体、隐藏思考 token 归算、多轮 `extra_content` / `thought_signature` 透传，以及未启用 parser 的本地端点在 `content` 内嵌 `</think>` 思考块与 Qwen XML / JSON `<tool_call>` 时的自动剥离与工具调用兜底解析；OpenRouter 端点自动按关卡附带 `session_id` 粘性路由，对 Claude 模型自动注入顶层 `cache_control: {type: "ephemeral"}`，对 OpenRouter / 直连 OpenAI 的 OpenAI 模型及 MiniMax 官方端点（`api.minimax.cn` / `api.minimax.io` / `api.minimaxi.com`）按关卡附带 `prompt_cache_key` 提升 KV-cache 路由亲和度，并解析 `cached_tokens` / `cache_write_tokens`）
+- `openai_response`：OpenAI Responses API（`thinking: max` 注入 `reasoning: {effort: "max"}`；OpenRouter / 直连 OpenAI / MiniMax 官方端点同样支持按关卡 `session_id` / `prompt_cache_key`、Claude 自动 `cache_control` 与 `cached_tokens` / `cache_write_tokens` 统计）
 
 > **默认输出上限、提供商路由与模型别名**：未在 `config.yaml` 显式指定 `max_output_tokens` 时，按模型家族自动匹配厂商上限（Claude `128000` / Haiku `64000`、DeepSeek `393216`、Kimi / GLM-5 / GPT-6 `131072`、Gemini 2.5/3/4 `65536`，其余默认 `32768`）。条目可配置可选 `llm_prov`，命令行通过内联写法 `--models model@prov` 逐模型限定来源（支持同批混跑不同 `prov`，如 `deepseek-flash@deepseek,claude-sonnet-5-5@sudo,gemini-4-hydrogen@google`；不带 `@prov` 时按配置顺序取首个匹配项）；`llm_model` 支持末尾括号简称 `real-model(alias)`（单个条目及逗号分隔多模型均支持逐个标注，如 `org/m1(a1),org/m2(a2),m3`，命令行可传真实名或简称，调用时统一使用真实模型名）；可选 `llm_price` 配置每百万 token 美元单价 `<输入>/<输出>`（如 `0.15/0.60`，多模型按位置逗号对应如 `4/20,8/20,2/10`），`FINAL RANKING`、`--export-json` 与 `pgb leaderboard show` 会自动按输入/输出 token 计算并汇总总价。逗号分隔的多模型共享条目在 `--models all` 时会被跳过，需通过 `--models <model>` 显式指定。
 
@@ -115,10 +115,22 @@ pgb leaderboard serve --port 8080
 | `pgb run` | 运行评测：`--games`（省略或 `all` 运行 12 款核心游戏；`bridges`/`dominosa`/`flip`/`kakuro`/`marble_run`/`sudoku`/`yinyang` 仅支持显式指定） / `--models`（支持 `real(alias)` 简称与内联 `model@prov` 逐模型指定 `llm_prov`，省略 `@prov` 取首个匹配项，`all` 跳过逗号分隔多模型条目） / `--suite {official,custom}` / `--tier {all,easy,medium,hard}` / `--levels` / `--game-opt KEY=VALUE` / `--display {none,tui,web,tui,web}` / `--concurrency` / `--thinking [none\|minimal\|low\|medium\|high\|xhigh\|max]` / `--no-thinking` / `--effort {minimal,low,medium,high,xhigh,max}` / `--resume BATCH_ID`（恢复原批次游戏与关卡子集） / `--config` / `--data-dir` / `--custom-dir` / `--quiet` / `--export-json PATH` |
 | `pgb generate` | 生成随机题库：`--games all` / `--per-tier 5` / `--seed INT` / `--workers N` / `--timeout SEC`（默认写入 `custom`，加 `--freeze-official --force` 可重建 `official`） |
 | `pgb verify-suite` | 校验题库哈希、参考解 `witness`、预算充足性与难度单调性：`--suite {official,custom}` / `--games ...` |
-| `pgb leaderboard show` | 终端展示榜单：`--suite {official,custom}` / `--suite-version` / `--rules-version` / `--include-incomplete` / `--json` / `--config`（读取 `llm_price` 估算费用） |
+| `pgb leaderboard show` | 终端展示榜单：`--suite {official,custom}` / `--suite-version` / `--rules-version` / `--include-incomplete` / `--json` / `--config`（按模型单价和 token 用量估算费用） |
 | `pgb leaderboard build` | 导出静态站点到 `data/site`（支持 `--data-dir`、`--out`、`--web-dist`） |
 | `pgb leaderboard serve` | 启动内置 HTTP 静态站点预览服务（`--host 127.0.0.1 --port 8080`） |
+| `pgb leaderboard rename OLD NEW` | 按完整模型名更新已有运行记录和批次榜单，并沿用原模型单价（支持 `--data-dir`、`--config`，目标名已存在时退出） |
+| `pgb leaderboard backup OUTPUT.sql.gz` | 将整个 `benchmark.db` 导出为 gzip 压缩的 SQL 文件，目标文件须为新文件（支持 `--data-dir`） |
 | `pgb db import-legacy` | 将旧版 `results/*.json` 幂等导入 SQLite 数据库并标记 `has_replay=0`（`--dir <path> [--data-dir <path>]`） |
+
+评测结束后，可以先备份数据库，再修改历史记录中的模型名。已导出的静态榜单需要重新运行 `pgb leaderboard build` 才会显示新名。
+改名时会保存原模型配置的单价。对早期版本已改名的记录，榜单在配置查不到单价时使用批次中最近保存的单价。
+
+```bash
+.venv/bin/pgb leaderboard backup ./b1.sql.gz
+.venv/bin/pgb leaderboard rename deepseek-ai/DeepSeek-V4.1-Flash deepseek-flash-v4.1-1027
+```
+
+备份包含数据库结构和全部评测记录。回放和原始日志文件分别保存在 `data/replays/` 和 `data/logs/`。可用 `gzip -dc ./b1.sql.gz | sqlite3 -bail ./restored.db` 将备份导入一个新数据库。
 
 > **旧脚本兼容**：根目录下保留了 `run.py` 薄兼容层，会自动将 `--module` / `--module_mode` / `--thinking` / `--no-tui` / `--output` 参数映射转发至 `pgb run` 并在 stderr 打印迁移提示。
 
@@ -136,7 +148,7 @@ pgb leaderboard serve --port 8080
   2. **总消耗 Token 数**（`total_input_tokens + total_output_tokens`，含缓存读取）少者居前；
   3. **总耗时**（`total_duration_ms`）短者居前；
   4. **总步数**（`total_steps`）少者居前。
-- **不完整/中断处理**：官方总榜默认仅统计完整跑完的运行记录（`is_complete = 1`）；单批次中若按 `Ctrl+C` 中断，`Orchestrator` 会自动提取所有模型共同完成关卡的交集计算当前排名，或后续通过 `pgb run --resume <BATCH_ID>` 断点恢复。
+- **不完整/中断处理**：官方总榜默认仅统计完整跑完的运行记录（`is_complete = 1`）；单批次中若按 `Ctrl+C` 中断或运行出错退出，CLI 会在终端打印当前 `Session ID`（即 `batch_id`）及续跑命令，`Orchestrator` 也会自动提取所有模型共同完成关卡的交集计算当前排名，后续直接执行 `pgb run --resume <BATCH_ID>` 即可断点恢复。
 
 ---
 

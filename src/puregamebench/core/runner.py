@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+import inspect
 import logging
 from pathlib import Path
 import threading
@@ -307,6 +308,19 @@ def _sleep_interruptible(seconds: float, stop_event: threading.Event | None) -> 
     return False
 
 
+def _chat_supports_session_id(client: Any) -> bool:
+    """Return True when ``client.chat`` accepts a ``session_id`` keyword argument."""
+    if isinstance(client, LLMClient):
+        return True
+    try:
+        params = inspect.signature(client.chat).parameters
+    except (TypeError, ValueError):
+        return False
+    return "session_id" in params or any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
+    )
+
+
 def _call_llm_with_context_retry(
     *,
     client: LLMClient,
@@ -443,14 +457,15 @@ def _call_llm_with_context_retry(
             )
 
         try:
-            resp = client.chat(
-                messages,
-                tools,
-                on_token=_on_token,
-                on_token_counts=_on_token_counts,
-                deadline_mono=deadline_mono,
-                stop_event=stop_event,
-            )
+            chat_kwargs: dict[str, Any] = {
+                "on_token": _on_token,
+                "on_token_counts": _on_token_counts,
+                "deadline_mono": deadline_mono,
+                "stop_event": stop_event,
+            }
+            if _chat_supports_session_id(client):
+                chat_kwargs["session_id"] = attempt_id
+            resp = client.chat(messages, tools, **chat_kwargs)
             return resp, messages, None, truncated_this_turn, failed_in, failed_out, retry_overhead_ms
         except ContextLengthError as exc:
             try:

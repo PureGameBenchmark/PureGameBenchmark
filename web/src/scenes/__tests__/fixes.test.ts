@@ -244,16 +244,17 @@ describe("Official leaderboard partial-coverage isolation", () => {
   });
 });
 
-describe("LiveSocketClient level_started reset & interrupted batch handling", () => {
-  it("signals reset=true on level_started and preserves interrupted status when common_level_keys is null", () => {
-    const queuedCalls: Array<{ slotId: number; count: number; reset: boolean }> = [];
+describe("LiveSocketClient level transitions & interrupted batch handling", () => {
+  it("replaces pending frames at both level boundaries and preserves interrupted status", () => {
+    const queuedCalls: Array<{ slotId: number; frames: Snapshot[]; reset: boolean }> = [];
     const client = new LiveSocketClient({
       onFramesQueued: (slotId, frames, reset = false) => {
-        queuedCalls.push({ slotId, count: frames.length, reset });
+        queuedCalls.push({ slotId, frames, reset });
       },
     });
 
     const snap1: Snapshot = { schema_version: 1, game_id: "sokoban", state: { rows: 7, cols: 7 } };
+    const finalSnap: Snapshot = { ...snap1, state: { ...snap1.state, solved: true } };
     const snap2: Snapshot = { schema_version: 1, game_id: "sokoban", state: { rows: 8, cols: 8 } };
 
     client.ingestEnvelope({
@@ -275,25 +276,108 @@ describe("LiveSocketClient level_started reset & interrupted batch handling", ()
       payload: { slot: 0, frames: [snap1, snap1] },
     });
     client.ingestEnvelope({
-      type: "level_started",
+      type: "level_finished",
       seq: 4,
       ts_ms: 130,
+      payload: { slot: 0, level_id: "sokoban-easy-01", passed: true, snapshot: finalSnap },
+    });
+    assert.equal(client.getState().slots["0"].current_level?.snapshot, finalSnap);
+    assert.equal(client.getState().slots["0"].passed_levels, 1);
+
+    client.ingestEnvelope({
+      type: "level_started",
+      seq: 5,
+      ts_ms: 140,
       payload: { slot: 0, level_id: "sokoban-easy-02", snapshot: snap2 },
     });
     client.ingestEnvelope({
       type: "batch_finished",
-      seq: 5,
-      ts_ms: 140,
+      seq: 6,
+      ts_ms: 150,
       payload: { batch_id: "b1", status: "interrupted", interrupted: true, common_level_keys: null, ranking: [] },
     });
 
     assert.deepEqual(queuedCalls, [
-      { slotId: 0, count: 1, reset: true },
-      { slotId: 0, count: 2, reset: false },
-      { slotId: 0, count: 1, reset: true },
+      { slotId: 0, frames: [snap1], reset: true },
+      { slotId: 0, frames: [snap1, snap1], reset: false },
+      { slotId: 0, frames: [finalSnap], reset: true },
+      { slotId: 0, frames: [snap2], reset: true },
     ]);
+    assert.equal(client.getState().slots["0"].current_level?.snapshot, snap2);
     assert.equal(client.getState().batch?.status, "interrupted");
     assert.equal(client.getState().batch?.common_level_keys, null);
+  });
+
+  it("seeds resumed slot progress from model_started and accumulates level_finished", () => {
+    const client = new LiveSocketClient();
+    client.ingestEnvelope({
+      type: "slot_assigned",
+      seq: 1,
+      ts_ms: 100,
+      payload: { slot: 0, model: "m-resume", thinking: "max", llm_type: "openai_completion" },
+    });
+    client.ingestEnvelope({
+      type: "model_started",
+      seq: 2,
+      ts_ms: 110,
+      payload: {
+        slot: 0,
+        model: "m-resume",
+        thinking: "max",
+        games: ["blackbox", "pegs"],
+        total_levels: 180,
+        passed_count: 79,
+        completed_count: 174,
+        weighted_score: 145.35,
+        max_weighted_score: 450,
+        total_input_tokens: 1200000,
+        cache_read_tokens: 300000,
+        cache_creation_tokens: 50000,
+        total_output_tokens: 400000,
+        total_duration_ms: 900000,
+        total_steps: 512,
+      },
+    });
+    const seeded = client.getState().slots["0"];
+    assert.equal(seeded.passed_levels, 79);
+    assert.equal(seeded.completed_levels, 174);
+    assert.equal(seeded.weighted_score, 145.35);
+    assert.equal(seeded.max_weighted_score, 450);
+    assert.equal(seeded.model_input_tokens, 1200000);
+    assert.equal(seeded.model_cache_read_tokens, 300000);
+    assert.equal(seeded.model_cache_creation_tokens, 50000);
+    assert.equal(seeded.model_output_tokens, 400000);
+    assert.equal(seeded.model_duration_ms, 900000);
+    assert.equal(seeded.model_steps, 512);
+
+    client.ingestEnvelope({
+      type: "level_finished",
+      seq: 3,
+      ts_ms: 120,
+      payload: {
+        slot: 0,
+        game_id: "pegs",
+        level_id: "pegs-easy-05",
+        passed: true,
+        score: 1.15,
+        input_tokens: 1000,
+        cache_read_tokens: 200,
+        cache_creation_tokens: 100,
+        output_tokens: 500,
+        duration_ms: 15000,
+        steps: 8,
+      },
+    });
+    const afterLevel = client.getState().slots["0"];
+    assert.equal(afterLevel.passed_levels, 80);
+    assert.equal(afterLevel.completed_levels, 175);
+    assert.equal(Number(afterLevel.weighted_score.toFixed(2)), 146.5);
+    assert.equal(afterLevel.model_input_tokens, 1201000);
+    assert.equal(afterLevel.model_cache_read_tokens, 300200);
+    assert.equal(afterLevel.model_cache_creation_tokens, 50100);
+    assert.equal(afterLevel.model_output_tokens, 400500);
+    assert.equal(afterLevel.model_duration_ms, 915000);
+    assert.equal(afterLevel.model_steps, 520);
   });
 });
 

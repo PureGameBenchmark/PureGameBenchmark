@@ -17,17 +17,21 @@ preserving native reasoning items and tool call/result ID pairing.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import ast
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 import copy
 from dataclasses import dataclass
 import json
 import logging
 import re
+import socket
 import threading
 import time
 from types import SimpleNamespace
 from typing import Any, NoReturn
 from urllib.parse import urlparse
+import uuid
 
 try:
     import anthropic
@@ -109,6 +113,7 @@ _UNSUPPORTED_OPENAI_REASONING_TERMS = (
     "reasoning",
     "thinking level",
     "thinking_level",
+    "thinking_config",
 )
 _UNSUPPORTED_REASON_TERMS = (
     "not supported",
@@ -123,6 +128,7 @@ _UNSUPPORTED_REASON_TERMS = (
     "invalid parameter",
     "invalid beta",
     "invalid value for",
+    "invalid value at",
     "invalid field",
     "invalid reasoning_effort",
     "valid values are",
@@ -220,6 +226,192 @@ def _openai_base_url(url: str) -> str:
     return cleaned
 
 
+def _anthropic_base_url(url: str) -> str:
+    """Normalise a base URL for the Anthropic SDK (which appends ``/v1/messages``)."""
+    cleaned = url.rstrip("/")
+    parsed = urlparse(cleaned)
+    if not parsed.query and parsed.path.rstrip("/").endswith("/v1"):
+        cleaned = cleaned[:-3].rstrip("/")
+    return cleaned
+
+
+def _url_hostname(url: str) -> str:
+    """Return lowercased hostname for ``url``, tolerating bare hosts."""
+    cleaned = url.strip()
+    if not cleaned:
+        return ""
+    parsed = urlparse(cleaned if "://" in cleaned else f"https://{cleaned}")
+    return (parsed.hostname or "").lower()
+
+
+def _is_openrouter_endpoint(url: str) -> bool:
+    """Return True when ``url`` targets OpenRouter."""
+    host = _url_hostname(url)
+    return host == "openrouter.ai" or host.endswith(".openrouter.ai")
+
+
+def _is_anthropic_direct_endpoint(url: str) -> bool:
+    """Return True when ``url`` targets Anthropic's first-party API."""
+    host = _url_hostname(url)
+    return host == "api.anthropic.com" or host.endswith(".anthropic.com")
+
+
+def _is_openai_direct_endpoint(url: str) -> bool:
+    """Return True when ``url`` targets OpenAI's first-party API."""
+    host = _url_hostname(url)
+    return host == "api.openai.com" or host.endswith(".openai.com")
+
+
+def _is_minimax_endpoint(url: str) -> bool:
+    """Return True when ``url`` targets MiniMax's official API domains."""
+    host = _url_hostname(url)
+    return any(
+        host == dom or host.endswith(f".{dom}")
+        for dom in ("minimax.cn", "minimax.io", "minimaxi.com")
+    )
+
+
+def _is_google_gemini_endpoint(url: str) -> bool:
+    """Return True when ``url`` targets Google's Gemini OpenAI-compatible endpoint."""
+    return _url_hostname(url) == "generativelanguage.googleapis.com"
+
+
+def _google_thinking_config_extra_body(thinking_level: str) -> dict[str, Any]:
+    """Build Google's double-nested ``extra_body`` payload for ``thinking_config``.
+
+    The OpenAI SDK merges ``extra_body`` into the top-level JSON body while Google's
+    ``/v1beta/openai/`` endpoint expects ``{"extra_body": {"google": {"thinking_config": ...}}}``.
+    Enabling ``include_thoughts`` streams thought summaries and progressive usage instead of
+    holding the HTTP response silent during long ``xhigh``/``high`` reasoning phases.
+    """
+    return {
+        "extra_body": {
+            "google": {
+                "thinking_config": {
+                    "thinking_level": thinking_level,
+                    "include_thoughts": True,
+                }
+            }
+        }
+    }
+
+
+def _get_google_thinking_level(kwargs: dict[str, Any]) -> str | None:
+    """Return active Google ``thinking_config.thinking_level`` from request ``kwargs`` if present."""
+    eb = kwargs.get("extra_body")
+    if not isinstance(eb, dict):
+        return None
+    inner = eb.get("extra_body")
+    if not isinstance(inner, dict):
+        return None
+    google_cfg = inner.get("google")
+    if not isinstance(google_cfg, dict):
+        return None
+    tc = google_cfg.get("thinking_config")
+    if not isinstance(tc, dict):
+        return None
+    lvl = tc.get("thinking_level")
+    return lvl if isinstance(lvl, str) and lvl else None
+
+
+def _set_or_clear_google_thinking_level(kwargs: dict[str, Any], next_level: str | None) -> None:
+    """Update or remove Google ``thinking_config`` in request ``kwargs``."""
+    if next_level is not None:
+        kwargs["extra_body"] = _google_thinking_config_extra_body(next_level)
+        return
+    eb = kwargs.get("extra_body")
+    if isinstance(eb, dict):
+        eb = copy.deepcopy(eb)
+        inner = eb.get("extra_body")
+        if isinstance(inner, dict):
+            google_cfg = inner.get("google")
+            if isinstance(google_cfg, dict):
+                google_cfg.pop("thinking_config", None)
+                if not google_cfg:
+                    inner.pop("google", None)
+            if not inner:
+                eb.pop("extra_body", None)
+        if eb:
+            kwargs["extra_body"] = eb
+        else:
+            kwargs.pop("extra_body", None)
+
+
+def _is_anthropic_claude_model(model: str) -> bool:
+    """Return True for Anthropic Claude model IDs (native or OpenRouter-prefixed)."""
+    m = model.strip().lower()
+    return m.startswith("anthropic/") or m.startswith("claude")
+
+
+def _is_openai_model(model: str) -> bool:
+    """Return True for OpenAI model IDs (native or OpenRouter ``openai/``-prefixed)."""
+    m = model.strip().lower()
+    return m.startswith("openai/") or m.startswith(("gpt-", "o1", "o3", "o4"))
+
+
+def _normalize_session_id(session_id: str | None) -> str | None:
+    """Normalize an optional sticky-routing session ID to OpenRouter's 256-char limit."""
+    if not isinstance(session_id, str):
+        return None
+    cleaned = session_id.strip()
+    if not cleaned:
+        return None
+    return cleaned[:256]
+
+
+def _openai_prompt_cache_key(config: ModelConfig, session_id: str | None) -> str | None:
+    """Return a 64-char ``prompt_cache_key`` for supported OpenAI-compatible endpoints.
+
+    Improves intra-provider KV-cache shard affinity on OpenAI/Azure backends (e.g.
+    ``openai/gpt-6.2-sol`` on OpenRouter or direct ``api.openai.com``) and MiniMax's
+    official OpenAI-compatible API (``api.minimax.cn`` / ``api.minimax.io`` /
+    ``api.minimaxi.com``) across multi-turn and concurrent level runs.
+    """
+    sid = _normalize_session_id(session_id)
+    if sid is None:
+        return None
+    model = config.llm_model.strip().lower()
+    if _is_openrouter_endpoint(config.llm_base_url) and model.startswith("openai/"):
+        return sid[:64]
+    if _is_openai_direct_endpoint(config.llm_base_url) and _is_openai_model(model):
+        return sid[:64]
+    if _is_minimax_endpoint(config.llm_base_url):
+        return sid[:64]
+    return None
+
+
+def _openrouter_extra_body(config: ModelConfig, session_id: str | None) -> dict[str, Any]:
+    """Build OpenRouter-specific top-level request fields (automatic caching & sticky routing).
+
+    Anthropic Claude models on OpenRouter require explicit ``cache_control`` to activate
+    prompt caching; passing ``session_id`` pins provider sticky routing from the first turn.
+    """
+    if not _is_openrouter_endpoint(config.llm_base_url):
+        return {}
+    extra: dict[str, Any] = {}
+    if _is_anthropic_claude_model(config.llm_model):
+        extra["cache_control"] = {"type": "ephemeral"}
+    sid = _normalize_session_id(session_id)
+    if sid is not None:
+        extra["session_id"] = sid
+    return extra
+
+
+def _extract_usage_detail_int(details: object, field: str) -> int | None:
+    """Read an integer counter from a usage details object, dict, or Pydantic ``model_extra``."""
+    if details is None:
+        return None
+    if isinstance(details, dict):
+        return _safe_int(details.get(field))
+    val = _safe_int(getattr(details, field, None))
+    if val is not None:
+        return val
+    model_extra = getattr(details, "model_extra", None)
+    if isinstance(model_extra, dict):
+        return _safe_int(model_extra.get(field))
+    return None
+
+
 def _has_invalid_json_values(obj: object) -> bool:
     """Return True if ``obj`` contains NaN/Infinity floats or lone UTF-16 surrogates."""
     if isinstance(obj, float):
@@ -254,6 +446,264 @@ def _parse_tool_arguments(raw: object) -> dict[str, Any]:
         logger.warning("Rejected non-dict or non-finite/invalid-UTF-8 tool call arguments.")
         return {}
     return parsed
+
+
+_THINK_BLOCK_RE = re.compile(r"<think>(.*?)</think>", re.DOTALL)
+_GOOGLE_THOUGHT_BLOCK_RE = re.compile(r"<thought>(.*?)</thought>", re.DOTALL)
+_TOOL_CALL_BLOCK_RE = re.compile(r"<tool_call>\s*(.*?)\s*</tool_call>", re.DOTALL)
+_XML_FUNCTION_RE = re.compile(r"<function=([^>\s]+)\s*>(.*?)</function>", re.DOTALL)
+_XML_PARAMETER_RE = re.compile(r"<parameter=([^>\s]+)\s*>(.*?)</parameter>", re.DOTALL)
+_JSON_PARSE_FAILED = object()
+
+
+def _try_parse_json_value(raw: str) -> Any:
+    """Parse any strict finite/UTF-8 JSON value, returning _JSON_PARSE_FAILED on error."""
+    try:
+        parsed = json.loads(
+            raw,
+            parse_constant=lambda c: (_ for _ in ()).throw(ValueError(f"Non-finite JSON constant: {c}")),
+        )
+    except (json.JSONDecodeError, ValueError):
+        return _JSON_PARSE_FAILED
+    if _has_invalid_json_values(parsed):
+        return _JSON_PARSE_FAILED
+    return parsed
+
+
+def _tool_property_schemas(tools: list[dict[str, Any]] | None) -> dict[str, dict[str, Any]]:
+    """Map tool name -> parameter property schemas from either canonical or OpenAI tool dicts."""
+    schemas: dict[str, dict[str, Any]] = {}
+    if not tools:
+        return schemas
+    for tool in tools:
+        if not isinstance(tool, dict):
+            continue
+        fn = tool.get("function") if tool.get("type") == "function" else tool
+        if not isinstance(fn, dict):
+            continue
+        name = fn.get("name")
+        if not isinstance(name, str) or not name:
+            continue
+        params = fn.get("parameters")
+        props = params.get("properties") if isinstance(params, dict) else None
+        schemas[name] = props if isinstance(props, dict) else {}
+    return schemas
+
+
+def _coerce_xml_parameter_value(raw_value: str, prop_schema: dict[str, Any] | None) -> Any:
+    """Coerce a raw Qwen XML `<parameter=name>...</parameter>` payload using its JSON schema."""
+    val = raw_value
+    if val.startswith("\r\n"):
+        val = val[2:]
+    elif val.startswith("\n"):
+        val = val[1:]
+    if val.endswith("\r\n"):
+        val = val[:-2]
+    elif val.endswith("\n"):
+        val = val[:-1]
+
+    raw_type = prop_schema.get("type") if isinstance(prop_schema, dict) else None
+    if isinstance(raw_type, str):
+        expected_types = {raw_type.lower()}
+    elif isinstance(raw_type, list):
+        expected_types = {t.lower() for t in raw_type if isinstance(t, str)}
+    else:
+        expected_types = set()
+
+    if expected_types == {"string"}:
+        return val
+
+    stripped = val.strip()
+    if not stripped:
+        return "" if ("string" in expected_types or not expected_types) else val
+
+    if "null" in expected_types and stripped.lower() == "null":
+        return None
+
+    if "boolean" in expected_types:
+        low = stripped.lower()
+        if low == "true":
+            return True
+        if low == "false":
+            return False
+
+    if "integer" in expected_types:
+        try:
+            return int(stripped)
+        except ValueError:
+            pass
+
+    if "number" in expected_types:
+        try:
+            num = float(stripped)
+            if not _has_invalid_json_values(num):
+                if num.is_integer() and "." not in stripped and "e" not in stripped.lower():
+                    return int(num)
+                return num
+        except ValueError:
+            pass
+
+    if (expected_types & {"array", "object"}) or not expected_types:
+        parsed = _try_parse_json_value(stripped)
+        if parsed is not _JSON_PARSE_FAILED:
+            return parsed
+        if expected_types & {"array", "object"}:
+            try:
+                lit = ast.literal_eval(stripped)
+                if isinstance(lit, (list, dict)) and not _has_invalid_json_values(lit):
+                    normalized = _try_parse_json_value(json.dumps(lit, ensure_ascii=False))
+                    if normalized is not _JSON_PARSE_FAILED:
+                        return normalized
+            except (ValueError, SyntaxError, TypeError):
+                pass
+
+    return val
+
+
+def _parse_xml_function_match(
+    fn_match: re.Match[str],
+    tool_schemas: dict[str, dict[str, Any]],
+) -> ToolCall | None:
+    fn_name = fn_match.group(1).strip().strip("\"'")
+    if not fn_name:
+        return None
+    fn_body = fn_match.group(2)
+    props_schema = tool_schemas.get(fn_name) or {}
+    args: dict[str, Any] = {}
+    for pm in _XML_PARAMETER_RE.finditer(fn_body):
+        p_name = pm.group(1).strip().strip("\"'")
+        if not p_name:
+            continue
+        p_val = _coerce_xml_parameter_value(pm.group(2), props_schema.get(p_name))
+        if _has_invalid_json_values(p_val):
+            logger.warning("Rejected inline tool parameter %r with invalid JSON value.", p_name)
+            continue
+        args[p_name] = p_val
+    return ToolCall(id=f"call_{uuid.uuid4().hex[:16]}", name=fn_name, input=args)
+
+
+def _parse_inline_tool_call_block(
+    inner: str,
+    tool_schemas: dict[str, dict[str, Any]],
+) -> list[ToolCall]:
+    """Parse one `<tool_call>...</tool_call>` block (Qwen4/Qwen3-Coder XML or Hermes/Qwen JSON)."""
+    xml_matches = list(_XML_FUNCTION_RE.finditer(inner))
+    if xml_matches:
+        calls: list[ToolCall] = []
+        for fn_match in xml_matches:
+            tc = _parse_xml_function_match(fn_match, tool_schemas)
+            if tc is not None:
+                calls.append(tc)
+        return calls
+
+    parsed = _try_parse_json_value(inner.strip())
+    if parsed is _JSON_PARSE_FAILED:
+        return []
+    items = parsed if isinstance(parsed, list) else [parsed]
+    calls = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        name = item.get("name")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        raw_args = item.get("arguments")
+        if raw_args is None and "parameters" in item:
+            raw_args = item.get("parameters")
+        calls.append(
+            ToolCall(
+                id=f"call_{uuid.uuid4().hex[:16]}",
+                name=name.strip(),
+                input=_parse_tool_arguments(raw_args),
+            )
+        )
+    return calls
+
+
+def _split_inline_thinking(text: str, existing_reasoning: str) -> tuple[str, str]:
+    """Split inline `<think>...</think>` or prefilled `...</think>` reasoning out of content."""
+    if existing_reasoning or not text or "</think>" not in text:
+        return text, existing_reasoning
+
+    stripped_left = text.lstrip()
+    if stripped_left.startswith("<think>") and text.count("<think>") == text.count("</think>"):
+        thoughts: list[str] = []
+        visible_parts: list[str] = []
+        last_end = 0
+        for m in _THINK_BLOCK_RE.finditer(text):
+            visible_parts.append(text[last_end : m.start()])
+            thought = m.group(1).strip()
+            if thought:
+                thoughts.append(thought)
+            last_end = m.end()
+        visible_parts.append(text[last_end:])
+        return "".join(visible_parts).strip(), "\n\n".join(thoughts)
+
+    body = stripped_left[len("<think>") :] if stripped_left.startswith("<think>") else text
+    thinking_part, visible_part = body.rsplit("</think>", 1)
+    return visible_part.strip(), thinking_part.strip()
+
+
+def _parse_inline_tool_calls(
+    text: str,
+    tools: list[dict[str, Any]] | None,
+) -> tuple[list[ToolCall], str]:
+    """Extract inline `<tool_call>` blocks from visible assistant text when structured calls are absent."""
+    if not text or ("<tool_call>" not in text and "<function=" not in text):
+        return [], text
+
+    tool_schemas = _tool_property_schemas(tools)
+    calls: list[ToolCall] = []
+    consumed_spans: list[tuple[int, int]] = []
+
+    if "<tool_call>" in text:
+        for block_match in _TOOL_CALL_BLOCK_RE.finditer(text):
+            block_calls = _parse_inline_tool_call_block(block_match.group(1), tool_schemas)
+            if block_calls:
+                calls.extend(block_calls)
+                consumed_spans.append((block_match.start(), block_match.end()))
+
+    if not calls and tool_schemas and "<function=" in text:
+        for fn_match in _XML_FUNCTION_RE.finditer(text):
+            fn_name = fn_match.group(1).strip().strip("\"'")
+            if fn_name not in tool_schemas:
+                continue
+            tc = _parse_xml_function_match(fn_match, tool_schemas)
+            if tc is not None:
+                calls.append(tc)
+                consumed_spans.append((fn_match.start(), fn_match.end()))
+
+    if not consumed_spans:
+        return [], text
+
+    remaining_parts: list[str] = []
+    cursor = 0
+    for start, end in consumed_spans:
+        remaining_parts.append(text[cursor:start])
+        cursor = end
+    remaining_parts.append(text[cursor:])
+    return calls, "".join(remaining_parts).strip()
+
+
+def _recover_inline_thinking_and_tool_calls(
+    text: str,
+    reasoning: str,
+    tool_calls: list[ToolCall],
+    tools: list[dict[str, Any]] | None,
+) -> tuple[str, str, list[ToolCall]]:
+    """Recover inline thinking tags and `<tool_call>` blocks when a server omits structured fields."""
+    visible_text, resolved_reasoning = _split_inline_thinking(text, reasoning)
+    if tool_calls:
+        return visible_text, resolved_reasoning, tool_calls
+
+    recovered_calls, cleaned_text = _parse_inline_tool_calls(visible_text, tools)
+    if recovered_calls:
+        logger.debug(
+            "Recovered %d inline tool call(s) from assistant content fallback.",
+            len(recovered_calls),
+        )
+        return cleaned_text, resolved_reasoning, recovered_calls
+    return visible_text, resolved_reasoning, tool_calls
 
 
 def _safe_str(val: object) -> str:
@@ -321,6 +771,77 @@ def _apply_deadline_timeout(
         if remaining <= 0:
             raise DeadlineExceededError("Level deadline exceeded")
         kwargs["timeout"] = max(1.0, remaining)
+
+
+def _abort_sdk_http_connections(sdk_client: object) -> None:
+    """Shutdown active underlying sockets on an OpenAI/Anthropic SDK client to unblock reads."""
+    http_client = getattr(sdk_client, "_client", None)
+    if http_client is None:
+        return
+    transports: list[object] = []
+    main_transport = getattr(http_client, "_transport", None)
+    if main_transport is not None:
+        transports.append(main_transport)
+    mounts = getattr(http_client, "_mounts", None)
+    if isinstance(mounts, dict):
+        transports.extend(mounts.values())
+    for tr in transports:
+        pool = getattr(tr, "_pool", None)
+        if pool is None:
+            continue
+        raw_conns = getattr(pool, "_connections", None)
+        if not raw_conns:
+            raw_conns = getattr(pool, "connections", None)
+        if not isinstance(raw_conns, (list, tuple, set)):
+            continue
+        for conn in list(raw_conns):
+            for obj in (getattr(conn, "_connection", None), conn):
+                if obj is None:
+                    continue
+                ns = getattr(obj, "_network_stream", None)
+                sock = getattr(ns, "_sock", None) if ns is not None else None
+                if isinstance(sock, socket.socket):
+                    try:
+                        sock.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+
+
+@contextmanager
+def _watch_stop_event(
+    sdk_client: object,
+    stop_event: threading.Event | None,
+) -> Iterator[None]:
+    """Abort blocking SDK HTTP reads promptly when ``stop_event`` fires."""
+    if stop_event is None:
+        yield
+        return
+    http_client = getattr(sdk_client, "_client", None)
+    if getattr(getattr(http_client, "_transport", None), "_pool", None) is None:
+        yield
+        return
+    done_event = threading.Event()
+
+    def _watcher() -> None:
+        while not done_event.is_set():
+            if stop_event.wait(0.05):
+                if not done_event.is_set():
+                    _abort_sdk_http_connections(sdk_client)
+                    close_fn = getattr(http_client, "close", None)
+                    if callable(close_fn):
+                        try:
+                            close_fn()
+                        except Exception:
+                            pass
+                    while not done_event.wait(0.05):
+                        _abort_sdk_http_connections(sdk_client)
+                return
+
+    threading.Thread(target=_watcher, name="pgb-http-abort", daemon=True).start()
+    try:
+        yield
+    finally:
+        done_event.set()
 
 
 def _collect_error_strings(
@@ -519,6 +1040,48 @@ def _extract_extra_content(obj: object) -> dict[str, Any] | None:
     return None
 
 
+def _is_google_thought_obj(obj: object) -> bool:
+    """Return True when a Gemini delta/message carries ``extra_content.google.thought == True``."""
+    ec = _extract_extra_content(obj)
+    if not isinstance(ec, dict):
+        return False
+    google_meta = ec.get("google")
+    return isinstance(google_meta, dict) and google_meta.get("thought") is True
+
+
+def _split_google_thought_content(
+    text: str,
+    *,
+    has_thought_flag: bool,
+    is_google_endpoint: bool,
+) -> tuple[str, str]:
+    """Split Gemini non-streaming ``<thought>...</thought>`` prefix into ``(visible_text, reasoning)``."""
+    if not text:
+        return text, ""
+    if not has_thought_flag and not (is_google_endpoint and text.lstrip().startswith("<thought>")):
+        return text, ""
+    thoughts: list[str] = []
+
+    def _collect(match: re.Match[str]) -> str:
+        chunk = match.group(1).strip()
+        if chunk:
+            thoughts.append(chunk)
+        return ""
+
+    cleaned = _GOOGLE_THOUGHT_BLOCK_RE.sub(_collect, text)
+    if thoughts:
+        return cleaned.lstrip("\r\n"), "\n\n".join(thoughts)
+    if has_thought_flag:
+        stripped = text
+        if stripped.startswith("<thought>"):
+            stripped = stripped[len("<thought>") :]
+        if "</thought>" in stripped:
+            before, after = stripped.split("</thought>", 1)
+            return after.lstrip("\r\n"), before.strip()
+        return "", stripped.strip()
+    return text, ""
+
+
 def _merge_extra_content(
     existing: dict[str, Any] | None,
     incoming: dict[str, Any] | None,
@@ -538,15 +1101,16 @@ def _merge_extra_content(
     return merged
 
 
-def _extract_openai_chat_usage(usage: object) -> tuple[int, int, int | None]:
-    """Return ``(input_tokens, output_tokens, cache_read_or_none)`` from OpenAI Chat usage.
+def _extract_openai_chat_usage(usage: object) -> tuple[int, int, int | None, int | None]:
+    """Return ``(input_tokens, output_tokens, cache_read_or_none, cache_write_or_none)``.
 
     Gemini's OpenAI-compatible endpoint reports hidden thinking tokens inside ``total_tokens``
     while omitting them from ``completion_tokens``; reconcile via ``total_tokens - prompt_tokens``
     whenever ``total_tokens`` exceeds ``prompt_tokens + completion_tokens``.
+    OpenRouter reports cache writes via ``prompt_tokens_details.cache_write_tokens``.
     """
     if usage is None:
-        return 0, 0, None
+        return 0, 0, None, None
     raw_in = _safe_int(getattr(usage, "prompt_tokens", None))
     input_tokens = raw_in or 0
     output_tokens = _safe_int(getattr(usage, "completion_tokens", None)) or 0
@@ -555,11 +1119,35 @@ def _extract_openai_chat_usage(usage: object) -> tuple[int, int, int | None]:
         output_tokens = total_tokens - input_tokens
     prompt_details = getattr(usage, "prompt_tokens_details", None)
     cache_read = (
-        (_safe_int(getattr(prompt_details, "cached_tokens", None)) or 0)
+        (_extract_usage_detail_int(prompt_details, "cached_tokens") or 0)
         if prompt_details is not None
         else None
     )
-    return input_tokens, output_tokens, cache_read
+    cache_write = (
+        _extract_usage_detail_int(prompt_details, "cache_write_tokens")
+        if prompt_details is not None
+        else None
+    )
+    return input_tokens, output_tokens, cache_read, cache_write
+
+
+_THINKING_DISPLAY_WORD_RE = re.compile(r"\bdisplay\b")
+
+
+def _is_unsupported_cache_control_error(exc: BaseException) -> bool:
+    """Return True when an Anthropic 400 explicitly rejects top-level ``cache_control``."""
+    combined = _collect_anthropic_error_text(exc)
+    return "cache_control" in combined and any(
+        reason in combined for reason in _UNSUPPORTED_REASON_TERMS
+    )
+
+
+def _is_unsupported_thinking_display_error(exc: BaseException) -> bool:
+    """Return True when an Anthropic 400 rejects ``thinking.display`` specifically."""
+    combined = _collect_anthropic_error_text(exc)
+    return bool(_THINKING_DISPLAY_WORD_RE.search(combined)) and any(
+        reason in combined for reason in _UNSUPPORTED_REASON_TERMS
+    )
 
 
 def _is_unsupported_effort_only_error(exc: BaseException) -> bool:
@@ -1127,15 +1715,19 @@ class LLMClient:
     """Multi-protocol LLM client supporting Anthropic, OpenAI Chat, and OpenAI Responses."""
 
     _resolved_openai_effort: tuple[str, str | None] | None = None
+    _anthropic_cache_control_unsupported: bool = False
+    _anthropic_thinking_display_unsupported: bool = False
 
     def __init__(self, config: ModelConfig) -> None:
         self.config = config
         self._resolved_openai_effort = None
+        self._anthropic_cache_control_unsupported = False
+        self._anthropic_thinking_display_unsupported = False
         if config.llm_type == "anthropic_message":
             if anthropic is None:
                 raise ImportError("anthropic package is required for llm_type='anthropic_message'")
             self._client = anthropic.Anthropic(
-                base_url=config.llm_base_url,
+                base_url=_anthropic_base_url(config.llm_base_url),
                 api_key=config.llm_auth_token,
             )
         else:
@@ -1155,40 +1747,45 @@ class LLMClient:
         on_token_counts: Callable[[int, int], None] | None = None,
         deadline_mono: float | None = None,
         stop_event: threading.Event | None = None,
+        session_id: str | None = None,
     ) -> ChatResponse:
         """Send a multi-turn conversation + tool schemas and return normalized ChatResponse."""
         _check_abort(deadline_mono, stop_event)
         effective = self.config.max_output_tokens or max_tokens or _default_max_tokens(self.config.llm_model)
-        if self.config.llm_type == "anthropic_message":
-            return self._chat_anthropic(
-                messages,
-                tools,
-                effective,
-                on_token=on_token,
-                on_token_counts=on_token_counts,
-                deadline_mono=deadline_mono,
-                stop_event=stop_event,
-            )
-        if self.config.llm_type == "openai_completion":
-            return self._chat_openai_completion(
-                messages,
-                tools,
-                effective,
-                on_token=on_token,
-                on_token_counts=on_token_counts,
-                deadline_mono=deadline_mono,
-                stop_event=stop_event,
-            )
-        if self.config.llm_type == "openai_response":
-            return self._chat_openai_response(
-                messages,
-                tools,
-                effective,
-                on_token=on_token,
-                on_token_counts=on_token_counts,
-                deadline_mono=deadline_mono,
-                stop_event=stop_event,
-            )
+        with _watch_stop_event(self._client, stop_event):
+            if self.config.llm_type == "anthropic_message":
+                return self._chat_anthropic(
+                    messages,
+                    tools,
+                    effective,
+                    on_token=on_token,
+                    on_token_counts=on_token_counts,
+                    deadline_mono=deadline_mono,
+                    stop_event=stop_event,
+                    session_id=session_id,
+                )
+            if self.config.llm_type == "openai_completion":
+                return self._chat_openai_completion(
+                    messages,
+                    tools,
+                    effective,
+                    on_token=on_token,
+                    on_token_counts=on_token_counts,
+                    deadline_mono=deadline_mono,
+                    stop_event=stop_event,
+                    session_id=session_id,
+                )
+            if self.config.llm_type == "openai_response":
+                return self._chat_openai_response(
+                    messages,
+                    tools,
+                    effective,
+                    on_token=on_token,
+                    on_token_counts=on_token_counts,
+                    deadline_mono=deadline_mono,
+                    stop_event=stop_event,
+                    session_id=session_id,
+                )
         raise ValueError(f"Unknown llm_type: {self.config.llm_type}")
 
     # ------------------------------------------------------------------
@@ -1204,6 +1801,7 @@ class LLMClient:
         on_token_counts: Callable[[int, int], None] | None = None,
         deadline_mono: float | None = None,
         stop_event: threading.Event | None = None,
+        session_id: str | None = None,
     ) -> ChatResponse:
         system = _extract_anthropic_system(messages)
         kwargs: dict[str, Any] = dict(
@@ -1215,9 +1813,23 @@ class LLMClient:
         if system:
             kwargs["system"] = system
 
+        is_openrouter = _is_openrouter_endpoint(self.config.llm_base_url)
+        if (
+            not self._anthropic_cache_control_unsupported
+            and _is_anthropic_claude_model(self.config.llm_model)
+        ):
+            kwargs["cache_control"] = {"type": "ephemeral"}
+        if is_openrouter:
+            sid = _normalize_session_id(session_id)
+            if sid is not None:
+                kwargs["extra_body"] = {"session_id": sid}
+
         effort = _active_effort(self.config.thinking)
         if effort is not None:
-            kwargs["thinking"] = {"type": "adaptive"}
+            thinking_cfg: dict[str, Any] = {"type": "adaptive"}
+            if not self._anthropic_thinking_display_unsupported:
+                thinking_cfg["display"] = "summarized"
+            kwargs["thinking"] = thinking_cfg
             kwargs["output_config"] = {"effort": effort}
             kwargs["betas"] = ["interleaved-thinking-2025-05-14"]
         else:
@@ -1253,6 +1865,31 @@ class LLMClient:
             if _classify_context_error(exc):
                 raise ContextLengthError(str(exc)) from exc
             is_bad_req = bad_req_err is not None and isinstance(exc, bad_req_err)
+            if is_bad_req and "cache_control" in kwargs and _is_unsupported_cache_control_error(exc):
+                logger.warning(
+                    "cache_control not supported for %s at %s, retrying without cache_control: %s",
+                    self.config.llm_model,
+                    self.config.llm_base_url,
+                    exc,
+                )
+                self._anthropic_cache_control_unsupported = True
+                kwargs.pop("cache_control", None)
+                return self._open_anthropic_stream(kwargs, deadline_mono, stop_event)
+            thinking_cfg = kwargs.get("thinking")
+            if (
+                is_bad_req
+                and isinstance(thinking_cfg, dict)
+                and "display" in thinking_cfg
+                and _is_unsupported_thinking_display_error(exc)
+            ):
+                logger.warning(
+                    "thinking.display not supported for %s, retrying without display: %s",
+                    self.config.llm_model,
+                    exc,
+                )
+                self._anthropic_thinking_display_unsupported = True
+                kwargs["thinking"] = {k: v for k, v in thinking_cfg.items() if k != "display"}
+                return self._open_anthropic_stream(kwargs, deadline_mono, stop_event)
             if has_thinking_param and is_bad_req and _is_unsupported_thinking_or_beta_error(exc):
                 if "output_config" in kwargs and _is_unsupported_effort_only_error(exc):
                     logger.warning(
@@ -1506,6 +2143,13 @@ class LLMClient:
     # OpenAI chat completions branch
     # ------------------------------------------------------------------
 
+    def _uses_google_thinking_config(self) -> bool:
+        """Return True when active thinking should use Google's ``thinking_config`` + ``include_thoughts``."""
+        return (
+            _is_google_gemini_endpoint(self.config.llm_base_url)
+            and _active_effort(self.config.thinking) is not None
+        )
+
     def _initial_openai_effort(self) -> tuple[str, str | None]:
         """Return ``(configured_effort, effort_to_send_or_none)`` reusing cached fallback."""
         effort = _active_effort(self.config.thinking)
@@ -1513,6 +2157,8 @@ class LLMClient:
         cached = getattr(self, "_resolved_openai_effort", None)
         if cached is not None and cached[0] == configured:
             return configured, cached[1]
+        if self._uses_google_thinking_config() and configured == "max":
+            return configured, "xhigh"
         return configured, configured
 
     def _chat_openai_completion(
@@ -1524,6 +2170,7 @@ class LLMClient:
         on_token_counts: Callable[[int, int], None] | None = None,
         deadline_mono: float | None = None,
         stop_event: threading.Event | None = None,
+        session_id: str | None = None,
     ) -> ChatResponse:
         kwargs: dict[str, Any] = dict(
             model=self.config.llm_model,
@@ -1533,8 +2180,18 @@ class LLMClient:
         if max_tokens is not None:
             kwargs["max_tokens"] = max_tokens
         configured_effort, initial_effort = self._initial_openai_effort()
+        use_google_tc = self._uses_google_thinking_config()
         if initial_effort is not None:
-            kwargs["reasoning_effort"] = initial_effort
+            if use_google_tc:
+                kwargs["extra_body"] = _google_thinking_config_extra_body(initial_effort)
+            else:
+                kwargs["reasoning_effort"] = initial_effort
+        cache_key = _openai_prompt_cache_key(self.config, session_id)
+        if cache_key is not None:
+            kwargs["prompt_cache_key"] = cache_key
+        extra_body = _openrouter_extra_body(self.config, session_id)
+        if extra_body:
+            kwargs["extra_body"] = extra_body
 
         if on_token is not None:
             return self._stream_openai_completion(
@@ -1555,7 +2212,8 @@ class LLMClient:
                 break
             except Exception as exc:
                 is_bad_req = bad_req_err is not None and isinstance(exc, bad_req_err)
-                current_effort = kwargs.get("reasoning_effort")
+                current_google_lvl = _get_google_thinking_level(kwargs)
+                current_effort = current_google_lvl if current_google_lvl is not None else kwargs.get("reasoning_effort")
                 if (
                     isinstance(current_effort, str)
                     and is_bad_req
@@ -1563,23 +2221,32 @@ class LLMClient:
                 ):
                     tried_efforts.add(current_effort)
                     next_effort = _next_openai_reasoning_effort(current_effort, exc, tried_efforts)
+                    field_label = "thinking_level" if current_google_lvl is not None else "reasoning_effort"
                     if next_effort is not None:
                         logger.warning(
-                            "reasoning_effort=%r not supported for %s, retrying with %r: %s",
+                            "%s=%r not supported for %s, retrying with %r: %s",
+                            field_label,
                             current_effort,
                             self.config.llm_model,
                             next_effort,
                             format_api_error(exc),
                         )
-                        kwargs["reasoning_effort"] = next_effort
+                        if current_google_lvl is not None:
+                            _set_or_clear_google_thinking_level(kwargs, next_effort)
+                        else:
+                            kwargs["reasoning_effort"] = next_effort
                     else:
                         logger.warning(
-                            "reasoning_effort=%r not supported for %s, retrying without: %s",
+                            "%s=%r not supported for %s, retrying without: %s",
+                            field_label,
                             current_effort,
                             self.config.llm_model,
                             format_api_error(exc),
                         )
-                        kwargs.pop("reasoning_effort", None)
+                        if current_google_lvl is not None:
+                            _set_or_clear_google_thinking_level(kwargs, None)
+                        else:
+                            kwargs.pop("reasoning_effort", None)
                     self._resolved_openai_effort = (configured_effort, next_effort)
                     continue
                 _handle_api_exception(exc, deadline_mono, stop_event)
@@ -1602,15 +2269,31 @@ class LLMClient:
                         extra_content=_extract_extra_content(tc),
                     )
                 )
-        if tool_calls and stop_reason == "end_turn":
-            stop_reason = "tool_use"
-
         text = _safe_str(getattr(msg_obj, "content", None))
         reasoning = _safe_str(getattr(msg_obj, "reasoning_content", None)) or _safe_str(
             getattr(msg_obj, "reasoning", None)
         )
-        input_tokens, output_tokens, maybe_cache = _extract_openai_chat_usage(getattr(response, "usage", None))
+        if not reasoning and text:
+            text, google_thought = _split_google_thought_content(
+                text,
+                has_thought_flag=_is_google_thought_obj(msg_obj),
+                is_google_endpoint=_is_google_gemini_endpoint(self.config.llm_base_url),
+            )
+            if google_thought:
+                reasoning = google_thought
+        text, reasoning, tool_calls = _recover_inline_thinking_and_tool_calls(
+            text,
+            reasoning,
+            tool_calls,
+            tools,
+        )
+        if tool_calls and stop_reason == "end_turn":
+            stop_reason = "tool_use"
+        input_tokens, output_tokens, maybe_cache, maybe_cache_write = _extract_openai_chat_usage(
+            getattr(response, "usage", None)
+        )
         cache_read = maybe_cache or 0
+        cache_creation = maybe_cache_write or 0
 
         return ChatResponse(
             tool_calls=tool_calls,
@@ -1620,7 +2303,7 @@ class LLMClient:
             text=text,
             reasoning_excerpt=reasoning[:_MAX_REASONING_EXCERPT],
             cache_read_tokens=cache_read,
-            cache_creation_tokens=0,
+            cache_creation_tokens=cache_creation,
             raw_assistant_message=_build_openai_chat_raw_message(text, reasoning, tool_calls),
         )
 
@@ -1653,27 +2336,41 @@ class LLMClient:
                     raise ContextLengthError(str(exc)) from exc
                 is_bad_req = bad_req_err is not None and isinstance(exc, bad_req_err)
                 if is_bad_req:
-                    current_effort = kwargs.get("reasoning_effort")
+                    current_google_lvl = _get_google_thinking_level(kwargs)
+                    current_effort = (
+                        current_google_lvl
+                        if current_google_lvl is not None
+                        else kwargs.get("reasoning_effort")
+                    )
                     if isinstance(current_effort, str) and _is_unsupported_openai_reasoning_error(exc):
                         tried_efforts.add(current_effort)
                         next_effort = _next_openai_reasoning_effort(current_effort, exc, tried_efforts)
+                        field_label = "thinking_level" if current_google_lvl is not None else "reasoning_effort"
                         if next_effort is not None:
                             logger.warning(
-                                "reasoning_effort=%r not supported for %s, retrying with %r: %s",
+                                "%s=%r not supported for %s, retrying with %r: %s",
+                                field_label,
                                 current_effort,
                                 self.config.llm_model,
                                 next_effort,
                                 format_api_error(exc),
                             )
-                            kwargs["reasoning_effort"] = next_effort
+                            if current_google_lvl is not None:
+                                _set_or_clear_google_thinking_level(kwargs, next_effort)
+                            else:
+                                kwargs["reasoning_effort"] = next_effort
                         else:
                             logger.warning(
-                                "reasoning_effort=%r not supported for %s, retrying without: %s",
+                                "%s=%r not supported for %s, retrying without: %s",
+                                field_label,
                                 current_effort,
                                 self.config.llm_model,
                                 format_api_error(exc),
                             )
-                            kwargs.pop("reasoning_effort", None)
+                            if current_google_lvl is not None:
+                                _set_or_clear_google_thinking_level(kwargs, None)
+                            else:
+                                kwargs.pop("reasoning_effort", None)
                         if configured_effort is not None:
                             self._resolved_openai_effort = (configured_effort, next_effort)
                         continue
@@ -1698,6 +2395,8 @@ class LLMClient:
     ) -> ChatResponse:
         text_parts: list[str] = []
         reasoning_parts: list[str] = []
+        in_google_thought = False
+        saw_google_thought = False
         raw_tcs: dict[int, dict[str, Any]] = {}
         id_to_idx: dict[str, int] = {}
         last_null_idx: int | None = None
@@ -1705,6 +2404,7 @@ class LLMClient:
         input_tokens = 0
         output_tokens = 0
         cache_read = 0
+        cache_creation = 0
 
         response = self._open_openai_completion_stream(
             kwargs,
@@ -1720,9 +2420,13 @@ class LLMClient:
                 usage = getattr(chunk, "usage", None)
                 if not getattr(chunk, "choices", None):
                     if usage is not None:
-                        input_tokens, output_tokens, maybe_cache = _extract_openai_chat_usage(usage)
+                        input_tokens, output_tokens, maybe_cache, maybe_cache_write = (
+                            _extract_openai_chat_usage(usage)
+                        )
                         if maybe_cache is not None:
                             cache_read = maybe_cache
+                        if maybe_cache_write is not None:
+                            cache_creation = maybe_cache_write
                         if on_token_counts:
                             on_token_counts(input_tokens, output_tokens)
                     continue
@@ -1732,8 +2436,42 @@ class LLMClient:
                 if delta is not None:
                     content_tok = _safe_str(getattr(delta, "content", None))
                     if content_tok:
-                        text_parts.append(content_tok)
-                        on_token(content_tok)
+                        if _is_google_thought_obj(delta):
+                            saw_google_thought = True
+                            tok = content_tok
+                            if not in_google_thought and tok.startswith("<thought>"):
+                                tok = tok[len("<thought>") :]
+                            if "</thought>" in tok:
+                                thought_part, visible_part = tok.split("</thought>", 1)
+                                in_google_thought = False
+                                if thought_part:
+                                    reasoning_parts.append(thought_part)
+                                    on_token(thought_part)
+                                if visible_part:
+                                    text_parts.append(visible_part)
+                                    on_token(visible_part)
+                            else:
+                                in_google_thought = True
+                                if tok:
+                                    reasoning_parts.append(tok)
+                                    on_token(tok)
+                        elif in_google_thought:
+                            if "</thought>" in content_tok:
+                                thought_tail, visible_head = content_tok.split("</thought>", 1)
+                                in_google_thought = False
+                                if thought_tail:
+                                    reasoning_parts.append(thought_tail)
+                                    on_token(thought_tail)
+                                if visible_head:
+                                    text_parts.append(visible_head)
+                                    on_token(visible_head)
+                            else:
+                                in_google_thought = False
+                                text_parts.append(content_tok)
+                                on_token(content_tok)
+                        else:
+                            text_parts.append(content_tok)
+                            on_token(content_tok)
                     reasoning_tok = _safe_str(getattr(delta, "reasoning_content", None)) or _safe_str(
                         getattr(delta, "reasoning", None)
                     )
@@ -1810,9 +2548,13 @@ class LLMClient:
                 if raw_fr:
                     finish_reason = finish_map.get(raw_fr, raw_fr)
                 if usage is not None:
-                    input_tokens, output_tokens, maybe_cache = _extract_openai_chat_usage(usage)
+                    input_tokens, output_tokens, maybe_cache, maybe_cache_write = (
+                        _extract_openai_chat_usage(usage)
+                    )
                     if maybe_cache is not None:
                         cache_read = maybe_cache
+                    if maybe_cache_write is not None:
+                        cache_creation = maybe_cache_write
                     if on_token_counts:
                         on_token_counts(input_tokens, output_tokens)
         except Exception as exc:
@@ -1831,11 +2573,18 @@ class LLMClient:
                     extra_content=tc["extra_content"],
                 )
             )
-        if tool_calls and finish_reason == "end_turn":
-            finish_reason = "tool_use"
-
         full_text = "".join(text_parts)
         full_reasoning = "".join(reasoning_parts)
+        if saw_google_thought:
+            full_reasoning = full_reasoning.strip()
+        full_text, full_reasoning, tool_calls = _recover_inline_thinking_and_tool_calls(
+            full_text,
+            full_reasoning,
+            tool_calls,
+            kwargs.get("tools"),
+        )
+        if tool_calls and finish_reason == "end_turn":
+            finish_reason = "tool_use"
         return ChatResponse(
             tool_calls=tool_calls,
             stop_reason=finish_reason,
@@ -1844,7 +2593,7 @@ class LLMClient:
             text=full_text,
             reasoning_excerpt=full_reasoning[:_MAX_REASONING_EXCERPT],
             cache_read_tokens=cache_read,
-            cache_creation_tokens=0,
+            cache_creation_tokens=cache_creation,
             raw_assistant_message=_build_openai_chat_raw_message(full_text, full_reasoning, tool_calls),
         )
 
@@ -1861,6 +2610,7 @@ class LLMClient:
         on_token_counts: Callable[[int, int], None] | None = None,
         deadline_mono: float | None = None,
         stop_event: threading.Event | None = None,
+        session_id: str | None = None,
     ) -> ChatResponse:
         kwargs: dict[str, Any] = dict(
             model=self.config.llm_model,
@@ -1873,6 +2623,12 @@ class LLMClient:
             kwargs["max_output_tokens"] = max_tokens
         effort = _active_effort(self.config.thinking)
         kwargs["reasoning"] = {"effort": effort if effort is not None else "none"}
+        cache_key = _openai_prompt_cache_key(self.config, session_id)
+        if cache_key is not None:
+            kwargs["prompt_cache_key"] = cache_key
+        extra_body = _openrouter_extra_body(self.config, session_id)
+        if extra_body:
+            kwargs["extra_body"] = extra_body
 
         if on_token is not None:
             return self._stream_openai_response(
@@ -1940,7 +2696,10 @@ class LLMClient:
         input_tokens = (_safe_int(getattr(usage, "input_tokens", None)) or 0) if usage is not None else 0
         output_tokens = (_safe_int(getattr(usage, "output_tokens", None)) or 0) if usage is not None else 0
         in_details = getattr(usage, "input_tokens_details", None) if usage is not None else None
-        cache_read = (_safe_int(getattr(in_details, "cached_tokens", None)) or 0) if in_details is not None else 0
+        cache_read = (_extract_usage_detail_int(in_details, "cached_tokens") or 0) if in_details is not None else 0
+        cache_creation = (
+            (_extract_usage_detail_int(in_details, "cache_write_tokens") or 0) if in_details is not None else 0
+        )
 
         return ChatResponse(
             tool_calls=tool_calls,
@@ -1950,7 +2709,7 @@ class LLMClient:
             text="".join(text_parts),
             reasoning_excerpt="".join(reasoning_parts)[:_MAX_REASONING_EXCERPT],
             cache_read_tokens=cache_read,
-            cache_creation_tokens=0,
+            cache_creation_tokens=cache_creation,
             raw_assistant_message={"role": "assistant", "output": output_items},
         )
 
@@ -1971,6 +2730,7 @@ class LLMClient:
         input_tokens = 0
         output_tokens = 0
         cache_read = 0
+        cache_creation = 0
         completed_output_items: list[dict[str, Any]] | None = None
         status_map = {"completed": "end_turn", "incomplete": "max_tokens"}
 
@@ -2181,7 +2941,10 @@ class LLMClient:
                             output_tokens = _safe_int(getattr(usage, "output_tokens", None)) or 0
                             in_details = getattr(usage, "input_tokens_details", None)
                             if in_details is not None:
-                                cache_read = _safe_int(getattr(in_details, "cached_tokens", None)) or 0
+                                cache_read = _extract_usage_detail_int(in_details, "cached_tokens") or 0
+                                maybe_cw = _extract_usage_detail_int(in_details, "cache_write_tokens")
+                                if maybe_cw is not None:
+                                    cache_creation = maybe_cw
                             if on_token_counts:
                                 on_token_counts(input_tokens, output_tokens)
                         status = _safe_str(getattr(resp_obj, "status", None))
@@ -2276,6 +3039,6 @@ class LLMClient:
             text="".join(text_parts),
             reasoning_excerpt="".join(reasoning_parts)[:_MAX_REASONING_EXCERPT],
             cache_read_tokens=cache_read,
-            cache_creation_tokens=0,
+            cache_creation_tokens=cache_creation,
             raw_assistant_message={"role": "assistant", "output": output_items},
         )

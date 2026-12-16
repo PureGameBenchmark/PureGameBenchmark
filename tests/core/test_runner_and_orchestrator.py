@@ -1539,6 +1539,7 @@ def test_orchestrator_uncaught_worker_exception_does_not_mark_batch_complete(
         batches = db.query_batches()
         assert len(batches) == 1
         assert batches[0]["status"] == "failed"
+        assert orch.last_batch_id == batches[0]["batch_id"]
 
         runs = db.query_all_runs(batch_id=batches[0]["batch_id"])
         assert len(runs) == 1
@@ -1900,3 +1901,414 @@ def test_orchestrator_v2_rules_version_isolates_from_v1_leaderboard(tmp_path: Pa
         assert by_rv["1.0"]["leaderboard"][0]["model"] == "v1-model"
         assert by_rv["1.0"]["leaderboard"][0]["weighted_score"] == 6.0
         assert by_rv["1.0"]["leaderboard"][0]["max_weighted_score"] == 6.0
+
+
+def test_runner_forwards_attempt_id_as_session_id_across_turns(tmp_path: Path) -> None:
+    """run_level passes a stable per-attempt session_id on every turn for OpenRouter sticky routing."""
+    data_dir, logs_dir, replays_dir, db, bus = _setup_env(tmp_path)
+    plugin = FakeGamePlugin()
+    puzzle = _make_puzzle("fake-easy-sid", tier="easy", target_steps=2)
+    seen_session_ids: list[str | None] = []
+
+    class _SessionAwareClient:
+        def __init__(self) -> None:
+            self.config = _model_cfg("anthropic/claude-opus-5.5")
+            self._turn = 0
+
+        def chat(self, messages: Any, tools: Any, **kwargs: Any) -> ChatResponse:
+            seen_session_ids.append(kwargs.get("session_id"))
+            self._turn += 1
+            return ChatResponse(
+                tool_calls=[ToolCall(id=f"tc_{self._turn}", name="move", input={"count": 1})],
+                stop_reason="tool_use",
+                input_tokens=100,
+                output_tokens=10,
+                cache_read_tokens=80 if self._turn > 1 else 0,
+                cache_creation_tokens=100 if self._turn == 1 else 0,
+            )
+
+    with db, bus:
+        db.upsert_batch("b-sid", suite_type="custom", suite_id="c-sid", games=["fake_game"], models=["anthropic/claude-opus-5.5"])
+        db.upsert_run(
+            "r-sid",
+            batch_id="b-sid",
+            game_id="fake_game",
+            model="anthropic/claude-opus-5.5",
+            llm_type="openai_completion",
+            thinking="max",
+            suite_type="custom",
+            suite_id="c-sid",
+            suite_version="1.0",
+            rules_version="2.0",
+            game_file_hash="h",
+            suite_manifest_hash="m",
+            expected_count=1,
+        )
+        res = run_level(
+            plugin=plugin,
+            puzzle=puzzle,
+            client=_SessionAwareClient(),  # type: ignore[arg-type]
+            limits=_make_limits(),
+            db=db,
+            event_bus=bus,
+            logs_dir=logs_dir,
+            replays_dir=replays_dir,
+            run_id="r-sid",
+            slot=0,
+            data_dir=data_dir,
+        )
+        assert res.passed is True
+        assert res.cache_read_tokens == 80
+        assert res.cache_creation_tokens == 100
+        assert len(seen_session_ids) == 2
+        assert seen_session_ids == [res.attempt_id, res.attempt_id]
+        assert isinstance(res.attempt_id, str) and len(res.attempt_id) > 0
+
+
+def test_runner_executes_qwen4_inline_xml_tool_calls_over_sse_wire(tmp_path: Path) -> None:
+    """End-to-end wire + runner test: SSE stream emitting raw `</think><tool_call>` XML executes moves."""
+    import httpx2
+    import openai
+    from puregamebench.core.llm_client import LLMClient
+
+    data_dir, logs_dir, replays_dir, db, bus = _setup_env(tmp_path)
+    plugin = FakeGamePlugin()
+    puzzle = _make_puzzle("fake-easy-qwen4", tier="easy", target_steps=2)
+    captured_payloads: list[dict[str, Any]] = []
+
+    def _sse_body(chunks: list[str], prompt_tokens: int, completion_tokens: int) -> bytes:
+        events: list[str] = []
+        for idx, text in enumerate(chunks):
+            is_last = idx == len(chunks) - 1
+            payload = {
+                "id": f"chatcmpl-qwen4-{len(captured_payloads)}",
+                "object": "chat.completion.chunk",
+                "created": 1,
+                "model": "RadixArk/Qwen4-35B-A3B-NVFP4",
+                "choices": [
+                    {
+                        "index": 0,
+                        "delta": {"role": "assistant", "content": text} if idx == 0 else {"content": text},
+                        "finish_reason": "stop" if is_last else None,
+                    }
+                ],
+            }
+            events.append(f"data: {json.dumps(payload)}\n\n")
+        usage_payload = {
+            "id": f"chatcmpl-qwen4-{len(captured_payloads)}",
+            "object": "chat.completion.chunk",
+            "created": 1,
+            "model": "RadixArk/Qwen4-35B-A3B-NVFP4",
+            "choices": [],
+            "usage": {
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "total_tokens": prompt_tokens + completion_tokens,
+            },
+        }
+        events.append(f"data: {json.dumps(usage_payload)}\n\n")
+        events.append("data: [DONE]\n\n")
+        return "".join(events).encode("utf-8")
+
+    def _handler(request: httpx2.Request) -> httpx2.Response:
+        payload = json.loads(request.content.decode("utf-8"))
+        captured_payloads.append(payload)
+        if len(captured_payloads) == 1:
+            body = _sse_body(
+                [
+                    "Secret thinking turn one.</think>Moving one step.",
+                    "<tool_call>\n<function=move>\n<parameter=count>\n1\n</parameter>\n</function>\n</tool_call>",
+                ],
+                prompt_tokens=300,
+                completion_tokens=40,
+            )
+        else:
+            body = _sse_body(
+                [
+                    "Second turn thought.</think>",
+                    "<tool_call>\n<function=move>\n<parameter=count>\n1\n</parameter>\n</function>\n</tool_call>",
+                ],
+                prompt_tokens=360,
+                completion_tokens=30,
+            )
+        return httpx2.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content=body,
+            request=request,
+        )
+
+    client = object.__new__(LLMClient)
+    client.config = ModelConfig(
+        llm_model="RadixArk/Qwen4-35B-A3B-NVFP4",
+        llm_base_url="http://127.0.0.1:30000/v1/",
+        llm_auth_token="local-key",
+        llm_type="openai_completion",
+        thinking="max",
+    )
+    client._client = openai.OpenAI(
+        base_url="http://127.0.0.1:30000/v1",
+        api_key="local-key",
+        http_client=httpx2.Client(transport=httpx2.MockTransport(_handler)),
+    )
+
+    with db, bus:
+        db.upsert_batch(
+            "b-qwen4",
+            suite_type="custom",
+            suite_id="c-qwen4",
+            games=["fake_game"],
+            models=["RadixArk/Qwen4-35B-A3B-NVFP4"],
+        )
+        db.upsert_run(
+            "r-qwen4",
+            batch_id="b-qwen4",
+            game_id="fake_game",
+            model="RadixArk/Qwen4-35B-A3B-NVFP4",
+            llm_type="openai_completion",
+            thinking="max",
+            suite_type="custom",
+            suite_id="c-qwen4",
+            suite_version="1.0",
+            rules_version="2.0",
+            game_file_hash="h",
+            suite_manifest_hash="m",
+            expected_count=1,
+        )
+        res = run_level(
+            plugin=plugin,
+            puzzle=puzzle,
+            client=client,
+            limits=_make_limits(),
+            db=db,
+            event_bus=bus,
+            logs_dir=logs_dir,
+            replays_dir=replays_dir,
+            run_id="r-qwen4",
+            slot=0,
+            data_dir=data_dir,
+        )
+        assert res.passed is True
+        assert res.steps == 2
+        assert res.tool_calls == 2
+        assert len(captured_payloads) == 2
+
+        turn2_msgs = captured_payloads[1]["messages"]
+        asst_msgs = [m for m in turn2_msgs if m.get("role") == "assistant"]
+        tool_msgs = [m for m in turn2_msgs if m.get("role") == "tool"]
+        assert len(asst_msgs) == 1
+        assert len(tool_msgs) == 1
+        assert asst_msgs[0]["content"] == "Moving one step."
+        assert len(asst_msgs[0]["tool_calls"]) == 1
+        tc_wire = asst_msgs[0]["tool_calls"][0]
+        assert tc_wire["function"]["name"] == "move"
+        assert json.loads(tc_wire["function"]["arguments"]) == {"count": 1}
+        assert tool_msgs[0]["tool_call_id"] == tc_wire["id"]
+
+        serialized_turn2 = json.dumps(turn2_msgs, ensure_ascii=False)
+        assert "Secret thinking turn one." not in serialized_turn2
+        assert "<tool_call>" not in serialized_turn2
+        assert "</think>" not in serialized_turn2
+
+
+def test_orchestrator_resume_seeds_live_display_progress(tmp_path: Path) -> None:
+    """Resuming a batch seeds model_started + LiveStateTracker/TUI with prior skipped levels only."""
+    from io import StringIO
+    from rich.console import Console
+    from puregamebench.display._state import LiveStateTracker
+    from puregamebench.display.tui import TUI
+
+    def _g1_handler(inst, name, arguments, budget):
+        if name == "deadlock":
+            return StepOutcome(
+                feedback="Deadlocked.",
+                steps_delta=1,
+                valid=True,
+                terminal=TerminalReason.DEADLOCK,
+                action_label="deadlock",
+            )
+        inst.steps += int(arguments.get("count", 1))
+        target = int(inst.puzzle.payload.get("target_steps", 3))
+        return StepOutcome(
+            feedback="Moved.",
+            steps_delta=int(arguments.get("count", 1)),
+            valid=True,
+            terminal=TerminalReason.SOLVED if inst.steps >= target else None,
+            action_label="move",
+        )
+
+    data_dir, logs_dir, replays_dir, db, bus = _setup_env(tmp_path)
+    g1 = FakeGamePlugin("game_one", handler=_g1_handler)
+    g2 = FakeGamePlugin("game_two")
+    p1 = [
+        _make_puzzle("g1-easy-01", game_id="game_one", tier="easy", target_steps=1),
+        _make_puzzle("g1-medium-01", game_id="game_one", tier="medium", target_steps=2),
+    ]
+    p2 = [
+        _make_puzzle("g2-easy-01", game_id="game_two", tier="easy", target_steps=1),
+        _make_puzzle("g2-hard-01", game_id="game_two", tier="hard", target_steps=1),
+    ]
+    models = [_model_cfg("m-resume")]
+
+    # Run 1: g1-easy-01 solved, g1-medium-01 deadlock (invalid/give_up -> non-pass completed),
+    # g2-easy-01 solved, g2-hard-01 api_error (must be retried on resume and NOT seeded).
+    def factory_run1(cfg: ModelConfig):
+        def chat_fn(*, messages, **kwargs):
+            user_txt = str(messages[1].get("content", ""))
+            if "g1-medium-01" in user_txt:
+                return ChatResponse(
+                    tool_calls=[ToolCall(id="c1", name="deadlock", input={})],
+                    stop_reason="tool_use",
+                    input_tokens=200,
+                    cache_read_tokens=50,
+                    cache_creation_tokens=10,
+                    output_tokens=40,
+                )
+            if "g2-hard-01" in user_txt:
+                raise RuntimeError("transient api error on g2-hard-01")
+            return ChatResponse(
+                tool_calls=[ToolCall(id="c1", name="move", input={"count": 1})],
+                stop_reason="tool_use",
+                input_tokens=100,
+                cache_read_tokens=20,
+                cache_creation_tokens=5,
+                output_tokens=25,
+            )
+
+        return ScriptedLLMClient(cfg, chat_fn=chat_fn)
+
+    with db, bus:
+        orch1 = Orchestrator(
+            db=db,
+            event_bus=bus,
+            logs_dir=logs_dir,
+            replays_dir=replays_dir,
+            client_factory=factory_run1,
+            data_dir=data_dir,
+        )
+        summary1 = orch1.run_batch(
+            models=models,
+            games_and_puzzles=[(g1, p1), (g2, p2)],
+            suite_meta=SuiteMeta(suite_type="official", suite_id="v0.1"),
+        )
+        # Seed non-zero tokens/duration on the failed g2-hard-01 attempt to prove it is excluded from resume seed.
+        g2_runs = db.query_all_runs(batch_id=summary1.batch_id, game_id="game_two")
+        assert len(g2_runs) == 1
+        db.record_attempt(
+            attempt_id="att-g2-hard-err-with-tok",
+            run_id=g2_runs[0]["run_id"],
+            game_id="game_two",
+            level_id="g2-hard-01",
+            puzzle_hash=p2[1].puzzle_hash,
+            tier="hard",
+            passed=False,
+            score=0.0,
+            terminal=TerminalReason.API_ERROR,
+            steps=3,
+            input_tokens=9999,
+            cache_read_tokens=888,
+            cache_creation_tokens=77,
+            output_tokens=555,
+            duration_ms=44444,
+            finished_at="2099-01-01T00:00:00Z",
+        )
+        db.flush()
+
+        # Run 2 (--resume): inspect live events, LiveStateTracker, and TUI mid-run (before level_finished).
+        sub = bus.subscribe(maxsize=256)
+        tracker = LiveStateTracker()
+        tui = TUI(bus, console=Console(file=StringIO(), width=120, height=40, force_terminal=False))
+
+        def factory_run2(cfg: ModelConfig):
+            def chat_fn(*, messages, **kwargs):
+                return ChatResponse(
+                    tool_calls=[ToolCall(id="c1", name="move", input={"count": 1})],
+                    stop_reason="tool_use",
+                    input_tokens=300,
+                    cache_read_tokens=120,
+                    cache_creation_tokens=30,
+                    output_tokens=60,
+                )
+
+            return ScriptedLLMClient(cfg, chat_fn=chat_fn)
+
+        orch2 = Orchestrator(
+            db=db,
+            event_bus=bus,
+            logs_dir=logs_dir,
+            replays_dir=replays_dir,
+            client_factory=factory_run2,
+            data_dir=data_dir,
+        )
+        summary2 = orch2.run_batch(
+            models=models,
+            games_and_puzzles=[(g1, p1), (g2, p2)],
+            suite_meta=SuiteMeta(suite_type="official", suite_id="v0.1"),
+            resume_batch_id=summary1.batch_id,
+        )
+
+        # Replay recorded events step-by-step into tracker + TUI and verify mid-run and post-level states.
+        events = []
+        while True:
+            ev = sub.get(timeout=0.01)
+            if ev is None:
+                break
+            events.append(ev)
+        sub.close()
+
+        snap_after_model_started = None
+        snap_during_level = None
+        tui_during_level = ""
+        snap_after_level_finished = None
+        for ev in events:
+            tracker.apply(ev.type, ev.payload, seq=ev.seq)
+            tui.handle_event(ev)
+            if ev.type == "model_started":
+                snap_after_model_started = tracker.snapshot_slot(0)
+            elif ev.type == "level_started":
+                snap_during_level = tracker.snapshot_slot(0)
+                buf = StringIO()
+                Console(file=buf, width=120, height=40, force_terminal=False).print(tui.render())
+                tui_during_level = buf.getvalue()
+            elif ev.type == "level_finished":
+                snap_after_level_finished = tracker.snapshot_slot(0)
+
+        snap_final = tracker.snapshot_slot(0)
+        m_stats = summary2.models[0]
+
+        # Prior 3 completed levels: g1-easy-01 (1.25, 100/20/5/25), g1-medium-01 (0.0, 200/50/10/40), g2-easy-01 (1.25, 100/20/5/25)
+        assert snap_after_model_started is not None
+        assert snap_after_model_started["passed_levels"] == 2
+        assert snap_after_model_started["completed_levels"] == 3
+        assert snap_after_model_started["weighted_score"] == pytest.approx(2.5)
+        assert snap_after_model_started["max_weighted_score"] == pytest.approx(8.75)
+        assert snap_after_model_started["model_input_tokens"] == 400
+        assert snap_after_model_started["model_cache_read_tokens"] == 90
+        assert snap_after_model_started["model_cache_creation_tokens"] == 20
+        assert snap_after_model_started["model_output_tokens"] == 90
+
+        # During the retried g2-hard-01 level (before level_finished), TUI must already show Pass 2/3 Score 2.50.
+        assert snap_during_level is not None
+        assert snap_during_level["current_level"]["level_id"] == "g2-hard-01"
+        assert "Pass 2/3 Score 2.50" in tui_during_level
+
+        # Right after level_finished (BEFORE model_finished!), totals must match final stats with zero double-counting.
+        assert snap_after_level_finished is not None
+        assert snap_after_level_finished["passed_levels"] == m_stats.passed_count == 3
+        assert snap_after_level_finished["completed_levels"] == m_stats.completed_count == 4
+        assert snap_after_level_finished["weighted_score"] == pytest.approx(m_stats.weighted_score)
+        assert snap_after_level_finished["model_input_tokens"] == m_stats.total_input_tokens == 700
+        assert snap_after_level_finished["model_cache_read_tokens"] == m_stats.cache_read_tokens == 210
+        assert snap_after_level_finished["model_cache_creation_tokens"] == m_stats.cache_creation_tokens == 50
+        assert snap_after_level_finished["model_output_tokens"] == m_stats.total_output_tokens == 150
+        assert snap_after_level_finished["model_duration_ms"] == m_stats.total_duration_ms
+        assert snap_after_level_finished["model_steps"] == m_stats.total_steps
+
+        # Final snapshot after model_finished stays identical.
+        assert snap_final["passed_levels"] == m_stats.passed_count
+        assert snap_final["completed_levels"] == m_stats.completed_count
+        assert snap_final["weighted_score"] == pytest.approx(m_stats.weighted_score)
+        assert snap_final["model_input_tokens"] == m_stats.total_input_tokens
+        assert snap_final["model_cache_read_tokens"] == m_stats.cache_read_tokens
+        assert snap_final["model_cache_creation_tokens"] == m_stats.cache_creation_tokens
+        assert snap_final["model_output_tokens"] == m_stats.total_output_tokens

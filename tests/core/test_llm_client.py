@@ -70,11 +70,12 @@ def _make_client(
     model: str = "test-model",
     thinking: str = "none",
     max_output_tokens: int | None = None,
+    base_url: str = "https://api.example.com",
 ) -> tuple[LLMClient, MagicMock]:
     client = object.__new__(LLMClient)
     client.config = ModelConfig(
         llm_model=model,
-        llm_base_url="https://api.example.com",
+        llm_base_url=base_url,
         llm_auth_token="sk-test",
         llm_type=llm_type,
         thinking=thinking,
@@ -463,7 +464,7 @@ class TestMultiTurnReasoningContinuation:
             {"type": "tool_use", "id": "tu_ant_1", "name": "move", "input": {"moves": "R"}},
         ]
         turn1_kwargs = mock_sdk.beta.messages.create.call_args_list[0].kwargs
-        assert turn1_kwargs["thinking"] == {"type": "adaptive"}
+        assert turn1_kwargs["thinking"] == {"type": "adaptive", "display": "summarized"}
         assert turn1_kwargs["output_config"] == {"effort": "max"}
 
         turn2_sent_msgs = mock_sdk.beta.messages.create.call_args_list[1].kwargs["messages"]
@@ -1331,7 +1332,7 @@ def test_anthropic_unsupported_effort_only_falls_back_preserving_thinking() -> N
     assert mock_sdk.beta.messages.create.call_args_list[0].kwargs["output_config"] == {"effort": "max"}
     second_kwargs = mock_sdk.beta.messages.create.call_args_list[1].kwargs
     assert "output_config" not in second_kwargs
-    assert second_kwargs["thinking"] == {"type": "adaptive"}
+    assert second_kwargs["thinking"] == {"type": "adaptive", "display": "summarized"}
 
 
 def test_effort_levels_and_no_thinking_across_protocols_and_cli() -> None:
@@ -1709,3 +1710,1523 @@ class TestGeminiOpenAICompat:
         assert resp.stop_reason == "tool_use"
         assert resp.tool_calls[0].extra_content == sig
         assert resp.output_tokens == 15
+
+
+class TestOpenRouterAndAnthropicPromptCaching:
+    def test_openrouter_claude_chat_completion_sends_cache_control_session_id_and_tracks_cache_writes(
+        self,
+    ) -> None:
+        client, mock_sdk = _make_client(
+            "openai_completion",
+            model="anthropic/claude-opus-5.5",
+            thinking="max",
+            base_url="https://openrouter.ai/api/v1/",
+        )
+        # Streaming turn 1: cache write via model_extra fallback
+        turn1_chunks = [
+            SimpleNamespace(
+                choices=[SimpleNamespace(delta=SimpleNamespace(content="ok", tool_calls=None), finish_reason="stop")],
+                usage=None,
+            ),
+            SimpleNamespace(
+                choices=[],
+                usage=SimpleNamespace(
+                    prompt_tokens=2210,
+                    completion_tokens=40,
+                    total_tokens=2250,
+                    prompt_tokens_details=SimpleNamespace(
+                        cached_tokens=0,
+                        model_extra={"cache_write_tokens": 2100},
+                    ),
+                ),
+            ),
+        ]
+        mock_sdk.chat.completions.create.return_value = _ClosingStream(turn1_chunks)
+        resp1 = client.chat(
+            [{"role": "system", "content": "rules"}, {"role": "user", "content": "go"}],
+            [],
+            on_token=lambda _: None,
+            session_id="attempt-abc-123",
+        )
+        assert resp1.input_tokens == 2210
+        assert resp1.cache_read_tokens == 0
+        assert resp1.cache_creation_tokens == 2100
+        sent_stream_kwargs = mock_sdk.chat.completions.create.call_args.kwargs
+        assert sent_stream_kwargs["extra_body"] == {
+            "cache_control": {"type": "ephemeral"},
+            "session_id": "attempt-abc-123",
+        }
+
+        # Non-streaming turn 2: cache read + direct attribute cache_write_tokens
+        mock_sdk.chat.completions.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(finish_reason="stop", message=SimpleNamespace(content="done", tool_calls=None))],
+            usage=SimpleNamespace(
+                prompt_tokens=3000,
+                completion_tokens=25,
+                total_tokens=3025,
+                prompt_tokens_details=SimpleNamespace(cached_tokens=2100, cache_write_tokens=800),
+            ),
+        )
+        resp2 = client.chat(
+            [{"role": "system", "content": "rules"}, {"role": "user", "content": "next"}],
+            [],
+            session_id="attempt-abc-123",
+        )
+        assert resp2.input_tokens == 3000
+        assert resp2.cache_read_tokens == 2100
+        assert resp2.cache_creation_tokens == 800
+        sent_ns_kwargs = mock_sdk.chat.completions.create.call_args.kwargs
+        assert sent_ns_kwargs["extra_body"] == {
+            "cache_control": {"type": "ephemeral"},
+            "session_id": "attempt-abc-123",
+        }
+
+    def test_openrouter_non_claude_and_non_openrouter_extra_body_boundaries(self) -> None:
+        # OpenRouter non-Claude: session_id only, no cache_control
+        or_ds, mock_or_ds = _make_client(
+            "openai_completion",
+            model="deepseek/deepseek-v4.1-flash",
+            base_url="https://openrouter.ai/api/v1/",
+        )
+        mock_or_ds.chat.completions.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(finish_reason="stop", message=SimpleNamespace(content="hi", tool_calls=None))],
+            usage=SimpleNamespace(prompt_tokens=10, completion_tokens=2),
+        )
+        or_ds.chat([{"role": "user", "content": "hi"}], [], session_id="sess-ds")
+        assert mock_or_ds.chat.completions.create.call_args.kwargs["extra_body"] == {"session_id": "sess-ds"}
+
+        # Blank or missing session_id on non-Claude OpenRouter omits extra_body entirely
+        or_ds.chat([{"role": "user", "content": "hi"}], [], session_id="   ")
+        assert "extra_body" not in mock_or_ds.chat.completions.create.call_args.kwargs
+
+        # Non-OpenRouter endpoint never receives OpenRouter extra_body even for Claude model IDs
+        proxy, mock_proxy = _make_client(
+            "openai_completion",
+            model="anthropic/claude-opus-5.5",
+            base_url="https://www.sudocode.vip",
+        )
+        mock_proxy.chat.completions.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(finish_reason="stop", message=SimpleNamespace(content="hi", tool_calls=None))],
+            usage=SimpleNamespace(prompt_tokens=10, completion_tokens=2),
+        )
+        proxy.chat([{"role": "user", "content": "hi"}], [], session_id="sess-proxy")
+        assert "extra_body" not in mock_proxy.chat.completions.create.call_args.kwargs
+
+    def test_openrouter_responses_api_sends_cache_control_and_tracks_cache_writes(self) -> None:
+        client, mock_sdk = _make_client(
+            "openai_response",
+            model="anthropic/claude-opus-5.5",
+            thinking="max",
+            base_url="https://openrouter.ai/api/v1/",
+        )
+        long_sid = "s" * 300
+        # Non-streaming
+        mock_sdk.responses.create.return_value = SimpleNamespace(
+            status="completed",
+            output=[SimpleNamespace(type="message", role="assistant", content=[SimpleNamespace(type="output_text", text="ok")])],
+            usage=SimpleNamespace(
+                input_tokens=1500,
+                output_tokens=20,
+                input_tokens_details=SimpleNamespace(cached_tokens=1000, cache_write_tokens=450),
+            ),
+        )
+        resp = client.chat([{"role": "user", "content": "hi"}], [], session_id=long_sid)
+        assert resp.input_tokens == 1500
+        assert resp.cache_read_tokens == 1000
+        assert resp.cache_creation_tokens == 450
+        assert mock_sdk.responses.create.call_args.kwargs["extra_body"] == {
+            "cache_control": {"type": "ephemeral"},
+            "session_id": "s" * 256,
+        }
+
+        # Streaming
+        stream_events = [
+            SimpleNamespace(
+                type="response.completed",
+                response=SimpleNamespace(
+                    status="completed",
+                    output=[SimpleNamespace(type="message", role="assistant", content=[SimpleNamespace(type="output_text", text="ok")])],
+                    usage=SimpleNamespace(
+                        input_tokens=1800,
+                        output_tokens=30,
+                        input_tokens_details=SimpleNamespace(cached_tokens=1200, cache_write_tokens=500),
+                    ),
+                ),
+            )
+        ]
+        mock_sdk.responses.create.return_value = _ClosingStream(stream_events)
+        resp_s = client.chat(
+            [{"role": "user", "content": "hi"}],
+            [],
+            on_token=lambda _: None,
+            session_id="resp-sess",
+        )
+        assert resp_s.cache_read_tokens == 1200
+        assert resp_s.cache_creation_tokens == 500
+        assert mock_sdk.responses.create.call_args.kwargs["extra_body"] == {
+            "cache_control": {"type": "ephemeral"},
+            "session_id": "resp-sess",
+        }
+
+    def test_anthropic_message_cache_control_scope(self) -> None:
+        stream_ok = lambda: _ClosingStream(
+            [
+                SimpleNamespace(
+                    type="message_start",
+                    message=SimpleNamespace(
+                        usage=SimpleNamespace(input_tokens=10, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+                    ),
+                ),
+                SimpleNamespace(type="message_delta", delta=SimpleNamespace(stop_reason="end_turn"), usage=SimpleNamespace(output_tokens=2)),
+            ]
+        )
+
+        # OpenRouter anthropic_message: top-level cache_control + extra_body.session_id
+        or_ant, mock_or_ant = _make_client(
+            "anthropic_message",
+            model="anthropic/claude-opus-5.5",
+            base_url="https://openrouter.ai/api",
+        )
+        mock_or_ant.messages.create.return_value = stream_ok()
+        or_ant.chat([{"role": "user", "content": "hi"}], [], session_id="ant-or-1")
+        kw = mock_or_ant.messages.create.call_args.kwargs
+        assert kw["cache_control"] == {"type": "ephemeral"}
+        assert kw["extra_body"] == {"session_id": "ant-or-1"}
+
+        # Direct api.anthropic.com: top-level cache_control, no OpenRouter session_id
+        direct_ant, mock_direct = _make_client(
+            "anthropic_message",
+            model="claude-opus-5-5",
+            base_url="https://api.anthropic.com",
+        )
+        mock_direct.messages.create.return_value = stream_ok()
+        direct_ant.chat([{"role": "user", "content": "hi"}], [], session_id="ant-direct-1")
+        kw_direct = mock_direct.messages.create.call_args.kwargs
+        assert kw_direct["cache_control"] == {"type": "ephemeral"}
+        assert "extra_body" not in kw_direct
+
+        # Third-party Anthropic-compatible proxy serving Claude: top-level cache_control, no OpenRouter session_id
+        generic_ant, mock_generic = _make_client(
+            "anthropic_message",
+            model="claude-opus-5-5",
+            base_url="https://www.sudocode.us",
+        )
+        mock_generic.messages.create.return_value = stream_ok()
+        generic_ant.chat([{"role": "user", "content": "hi"}], [], session_id="ant-generic-1")
+        kw_generic = mock_generic.messages.create.call_args.kwargs
+        assert kw_generic["cache_control"] == {"type": "ephemeral"}
+        assert "extra_body" not in kw_generic
+
+        # Non-Claude model on anthropic_message proxy: neither cache_control nor session_id
+        non_claude_ant, mock_non_claude = _make_client(
+            "anthropic_message",
+            model="deepseek-v4-flash",
+            base_url="https://www.sudocode.us",
+        )
+        mock_non_claude.messages.create.return_value = stream_ok()
+        non_claude_ant.chat([{"role": "user", "content": "hi"}], [], session_id="ant-non-claude-1")
+        kw_non_claude = mock_non_claude.messages.create.call_args.kwargs
+        assert "cache_control" not in kw_non_claude
+        assert "extra_body" not in kw_non_claude
+
+    def test_openrouter_wire_payload_serializes_top_level_cache_control_and_session_id(self) -> None:
+        captured: list[tuple[str, dict[str, object]]] = []
+
+        def _handler(request: httpx2.Request) -> httpx2.Response:
+            payload = json.loads(request.content.decode("utf-8"))
+            captured.append((str(request.url), payload))
+            if str(request.url).endswith("/messages"):
+                sse = (
+                    "event: message_start\n"
+                    'data: {"type":"message_start","message":{"id":"msg_wire_1","type":"message",'
+                    '"role":"assistant","content":[],"model":"anthropic/claude-opus-5.5",'
+                    '"stop_reason":null,"stop_sequence":null,'
+                    '"usage":{"input_tokens":100,"output_tokens":0,'
+                    '"cache_creation_input_tokens":600,"cache_read_input_tokens":0}}}\n\n'
+                    "event: content_block_start\n"
+                    'data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}\n\n'
+                    "event: content_block_delta\n"
+                    'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ok"}}\n\n'
+                    "event: content_block_stop\n"
+                    'data: {"type":"content_block_stop","index":0}\n\n'
+                    "event: message_delta\n"
+                    'data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},'
+                    '"usage":{"output_tokens":10}}\n\n'
+                    "event: message_stop\n"
+                    'data: {"type":"message_stop"}\n\n'
+                )
+                return httpx2.Response(
+                    200,
+                    content=sse.encode("utf-8"),
+                    headers={"content-type": "text/event-stream"},
+                    request=request,
+                )
+            body = {
+                "id": "chatcmpl-wire-1",
+                "object": "chat.completion",
+                "created": 1,
+                "model": "anthropic/claude-opus-5.5",
+                "choices": [
+                    {
+                        "index": 0,
+                        "finish_reason": "stop",
+                        "message": {"role": "assistant", "content": "ok"},
+                    }
+                ],
+                "usage": {
+                    "prompt_tokens": 700,
+                    "completion_tokens": 10,
+                    "total_tokens": 710,
+                    "prompt_tokens_details": {
+                        "cached_tokens": 500,
+                        "cache_write_tokens": 200,
+                    },
+                },
+            }
+            return httpx2.Response(200, json=body, request=request)
+
+        http_client = httpx2.Client(transport=httpx2.MockTransport(_handler))
+
+        # OpenRouter OpenAI Chat Completions wire verification
+        oai_client = object.__new__(LLMClient)
+        oai_client.config = ModelConfig(
+            llm_model="anthropic/claude-opus-5.5",
+            llm_base_url="https://openrouter.ai/api/v1/",
+            llm_auth_token="sk-or-test",
+            llm_type="openai_completion",
+            thinking="none",
+        )
+        oai_client._client = openai.OpenAI(
+            base_url="https://openrouter.ai/api/v1",
+            api_key="sk-or-test",
+            http_client=http_client,
+        )
+        oai_resp = oai_client.chat(
+            [{"role": "system", "content": "sys"}, {"role": "user", "content": "hi"}],
+            [],
+            session_id="wire-sess-1",
+        )
+        assert oai_resp.input_tokens == 700
+        assert oai_resp.cache_read_tokens == 500
+        assert oai_resp.cache_creation_tokens == 200
+
+        # OpenRouter Anthropic Messages wire verification
+        ant_client = object.__new__(LLMClient)
+        ant_client.config = ModelConfig(
+            llm_model="anthropic/claude-opus-5.5",
+            llm_base_url="https://openrouter.ai/api",
+            llm_auth_token="sk-or-test",
+            llm_type="anthropic_message",
+            thinking="none",
+        )
+        ant_client._client = anthropic.Anthropic(
+            base_url="https://openrouter.ai/api",
+            api_key="sk-or-test",
+            http_client=http_client,
+        )
+        ant_resp = ant_client.chat(
+            [{"role": "system", "content": "sys"}, {"role": "user", "content": "hi"}],
+            [],
+            session_id="wire-sess-2",
+        )
+        assert ant_resp.input_tokens == 700
+        assert ant_resp.cache_creation_tokens == 600
+
+        assert len(captured) == 2
+        assert captured[0][1]["cache_control"] == {"type": "ephemeral"}
+        assert captured[0][1]["session_id"] == "wire-sess-1"
+        assert captured[1][1]["cache_control"] == {"type": "ephemeral"}
+        assert captured[1][1]["session_id"] == "wire-sess-2"
+
+    def test_openrouter_and_direct_openai_gpt_sends_prompt_cache_key_within_64_chars(self) -> None:
+        long_sid = "k" * 100
+
+        # OpenRouter openai/gpt-6.2-sol (Chat Completions): prompt_cache_key (<=64) + session_id (no cache_control)
+        or_gpt, mock_or_gpt = _make_client(
+            "openai_completion",
+            model="openai/gpt-6.2-sol",
+            thinking="max",
+            base_url="https://openrouter.ai/api/v1/",
+        )
+        mock_or_gpt.chat.completions.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(finish_reason="stop", message=SimpleNamespace(content="ok", tool_calls=None))],
+            usage=SimpleNamespace(
+                prompt_tokens=1800,
+                completion_tokens=40,
+                total_tokens=1840,
+                prompt_tokens_details=SimpleNamespace(cached_tokens=1200, cache_write_tokens=600),
+            ),
+        )
+        resp = or_gpt.chat([{"role": "user", "content": "hi"}], [], session_id=long_sid)
+        assert resp.cache_read_tokens == 1200
+        assert resp.cache_creation_tokens == 600
+        kw = mock_or_gpt.chat.completions.create.call_args.kwargs
+        assert kw["prompt_cache_key"] == "k" * 64
+        assert kw["extra_body"] == {"session_id": long_sid}
+
+        # OpenRouter openai/gpt-6.2-sol (Responses API)
+        or_resp, mock_or_resp = _make_client(
+            "openai_response",
+            model="openai/gpt-6.2-sol",
+            thinking="max",
+            base_url="https://openrouter.ai/api/v1/",
+        )
+        mock_or_resp.responses.create.return_value = SimpleNamespace(
+            status="completed",
+            output=[SimpleNamespace(type="message", role="assistant", content=[SimpleNamespace(type="output_text", text="ok")])],
+            usage=SimpleNamespace(
+                input_tokens=1800,
+                output_tokens=20,
+                input_tokens_details=SimpleNamespace(cached_tokens=1100, cache_write_tokens=700),
+            ),
+        )
+        or_resp.chat([{"role": "user", "content": "hi"}], [], session_id="attempt-sol-1")
+        rkw = mock_or_resp.responses.create.call_args.kwargs
+        assert rkw["prompt_cache_key"] == "attempt-sol-1"
+        assert rkw["extra_body"] == {"session_id": "attempt-sol-1"}
+
+        # Direct api.openai.com: prompt_cache_key only, no OpenRouter extra_body
+        direct_gpt, mock_direct_gpt = _make_client(
+            "openai_completion",
+            model="gpt-6.2-sol",
+            base_url="https://api.openai.com/v1",
+        )
+        mock_direct_gpt.chat.completions.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(finish_reason="stop", message=SimpleNamespace(content="ok", tool_calls=None))],
+            usage=SimpleNamespace(prompt_tokens=100, completion_tokens=5),
+        )
+        direct_gpt.chat([{"role": "user", "content": "hi"}], [], session_id="attempt-direct-1")
+        dkw = mock_direct_gpt.chat.completions.create.call_args.kwargs
+        assert dkw["prompt_cache_key"] == "attempt-direct-1"
+        assert "extra_body" not in dkw
+
+        # Third-party proxy: neither prompt_cache_key nor extra_body
+        proxy_gpt, mock_proxy_gpt = _make_client(
+            "openai_completion",
+            model="gpt-6.2-sol",
+            base_url="https://www.sudocode.vip",
+        )
+        mock_proxy_gpt.chat.completions.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(finish_reason="stop", message=SimpleNamespace(content="ok", tool_calls=None))],
+            usage=SimpleNamespace(prompt_tokens=100, completion_tokens=5),
+        )
+        proxy_gpt.chat([{"role": "user", "content": "hi"}], [], session_id="attempt-proxy-1")
+        pkw = mock_proxy_gpt.chat.completions.create.call_args.kwargs
+        assert "prompt_cache_key" not in pkw
+        assert "extra_body" not in pkw
+
+    def test_openrouter_gpt_wire_payload_serializes_prompt_cache_key_and_session_id(self) -> None:
+        captured: list[tuple[str, dict[str, object]]] = []
+
+        def _handler(request: httpx2.Request) -> httpx2.Response:
+            payload = json.loads(request.content.decode("utf-8"))
+            captured.append((str(request.url), payload))
+            if str(request.url).endswith("/responses"):
+                body = {
+                    "id": "resp_wire_gpt",
+                    "object": "response",
+                    "status": "completed",
+                    "model": "openai/gpt-6.2-sol",
+                    "output": [
+                        {
+                            "id": "msg_1",
+                            "type": "message",
+                            "role": "assistant",
+                            "status": "completed",
+                            "content": [{"type": "output_text", "text": "ok", "annotations": []}],
+                        }
+                    ],
+                    "usage": {
+                        "input_tokens": 1600,
+                        "output_tokens": 10,
+                        "total_tokens": 1610,
+                        "input_tokens_details": {"cached_tokens": 1200, "cache_write_tokens": 400},
+                        "output_tokens_details": {"reasoning_tokens": 0},
+                    },
+                }
+            else:
+                body = {
+                    "id": "chatcmpl-wire-gpt",
+                    "object": "chat.completion",
+                    "created": 1,
+                    "model": "openai/gpt-6.2-sol",
+                    "choices": [
+                        {
+                            "index": 0,
+                            "finish_reason": "stop",
+                            "message": {"role": "assistant", "content": "ok"},
+                        }
+                    ],
+                    "usage": {
+                        "prompt_tokens": 1600,
+                        "completion_tokens": 10,
+                        "total_tokens": 1610,
+                        "prompt_tokens_details": {"cached_tokens": 1200, "cache_write_tokens": 400},
+                    },
+                }
+            return httpx2.Response(200, json=body, request=request)
+
+        http_client = httpx2.Client(transport=httpx2.MockTransport(_handler))
+        for llm_type in ("openai_completion", "openai_response"):
+            client = object.__new__(LLMClient)
+            client.config = ModelConfig(
+                llm_model="openai/gpt-6.2-sol",
+                llm_base_url="https://openrouter.ai/api/v1/",
+                llm_auth_token="sk-or-test",
+                llm_type=llm_type,
+                thinking="none",
+            )
+            client._client = openai.OpenAI(
+                base_url="https://openrouter.ai/api/v1",
+                api_key="sk-or-test",
+                http_client=http_client,
+            )
+            resp = client.chat([{"role": "user", "content": "hi"}], [], session_id="sol-attempt-42")
+            assert resp.input_tokens == 1600
+            assert resp.cache_read_tokens == 1200
+            assert resp.cache_creation_tokens == 400
+
+        assert len(captured) == 2
+        for _, payload in captured:
+            assert payload["prompt_cache_key"] == "sol-attempt-42"
+            assert payload["session_id"] == "sol-attempt-42"
+            assert "cache_control" not in payload
+
+    def test_minimax_official_endpoints_send_prompt_cache_key_and_parse_cached_tokens(self) -> None:
+        # Official MiniMax domains (cn / io / minimaxi.com) send prompt_cache_key (<=64) without extra_body
+        long_sid = "m" * 90
+        for base_url in (
+            "https://api.minimax.cn/v1",
+            "https://api.minimax.io/v1/",
+            "https://api.minimaxi.com/v1",
+        ):
+            client, mock_sdk = _make_client(
+                "openai_completion",
+                model="MiniMax-M4",
+                thinking="max",
+                base_url=base_url,
+            )
+            mock_sdk.chat.completions.create.return_value = iter(
+                [
+                    SimpleNamespace(
+                        choices=[
+                            SimpleNamespace(
+                                delta=SimpleNamespace(
+                                    content=None,
+                                    reasoning_content="think",
+                                    tool_calls=[
+                                        SimpleNamespace(
+                                            index=0,
+                                            id="call_mm_1",
+                                            function=SimpleNamespace(name="fire", arguments='{"ports":["T0"]}'),
+                                        )
+                                    ],
+                                ),
+                                finish_reason="tool_calls",
+                            )
+                        ],
+                        usage=None,
+                    ),
+                    SimpleNamespace(
+                        choices=[],
+                        usage=SimpleNamespace(
+                            prompt_tokens=1992,
+                            completion_tokens=130,
+                            total_tokens=2122,
+                            prompt_tokens_details=SimpleNamespace(cached_tokens=1612),
+                        ),
+                    ),
+                ]
+            )
+            tokens: list[str] = []
+            resp = client.chat(
+                [{"role": "system", "content": "sys"}, {"role": "user", "content": "hi"}],
+                [{"name": "fire", "description": "fire", "parameters": {"type": "object"}}],
+                on_token=tokens.append,
+                session_id=long_sid,
+            )
+            assert resp.input_tokens == 1992
+            assert resp.output_tokens == 130
+            assert resp.cache_read_tokens == 1612
+            assert resp.cache_creation_tokens == 0
+            kw = mock_sdk.chat.completions.create.call_args.kwargs
+            assert kw["prompt_cache_key"] == "m" * 64
+            assert kw["stream"] is True
+            assert kw["stream_options"] == {"include_usage": True}
+            assert kw["reasoning_effort"] == "max"
+            assert "extra_body" not in kw
+
+        # Lookalike host must NOT receive prompt_cache_key
+        fake_client, mock_fake = _make_client(
+            "openai_completion",
+            model="MiniMax-M4",
+            base_url="https://api.notminimax.cn/v1",
+        )
+        mock_fake.chat.completions.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(finish_reason="stop", message=SimpleNamespace(content="ok", tool_calls=None))],
+            usage=SimpleNamespace(prompt_tokens=100, completion_tokens=5),
+        )
+        fake_client.chat([{"role": "user", "content": "hi"}], [], session_id="attempt-mm-fake")
+        assert "prompt_cache_key" not in mock_fake.chat.completions.create.call_args.kwargs
+
+    def test_minimax_wire_payload_serializes_prompt_cache_key_for_chat_and_responses(self) -> None:
+        captured: list[tuple[str, dict[str, object]]] = []
+
+        def _handler(request: httpx2.Request) -> httpx2.Response:
+            payload = json.loads(request.content.decode("utf-8"))
+            captured.append((str(request.url), payload))
+            if str(request.url).endswith("/responses"):
+                body = {
+                    "id": "resp_mm_1",
+                    "object": "response",
+                    "status": "completed",
+                    "model": "MiniMax-M4",
+                    "output": [
+                        {
+                            "id": "msg_1",
+                            "type": "message",
+                            "role": "assistant",
+                            "status": "completed",
+                            "content": [{"type": "output_text", "text": "ok", "annotations": []}],
+                        }
+                    ],
+                    "usage": {
+                        "input_tokens": 1580,
+                        "output_tokens": 149,
+                        "total_tokens": 1729,
+                        "input_tokens_details": {"cached_tokens": 1536},
+                    },
+                }
+            else:
+                body = {
+                    "id": "chatcmpl-mm-1",
+                    "object": "chat.completion",
+                    "created": 1,
+                    "model": "MiniMax-M4",
+                    "choices": [
+                        {
+                            "index": 0,
+                            "finish_reason": "stop",
+                            "message": {"role": "assistant", "content": "ok"},
+                        }
+                    ],
+                    "usage": {
+                        "prompt_tokens": 1606,
+                        "completion_tokens": 60,
+                        "total_tokens": 1666,
+                        "prompt_tokens_details": {"cached_tokens": 1604},
+                    },
+                }
+            return httpx2.Response(200, json=body, request=request)
+
+        http_client = httpx2.Client(transport=httpx2.MockTransport(_handler))
+        for llm_type in ("openai_completion", "openai_response"):
+            client = object.__new__(LLMClient)
+            client.config = ModelConfig(
+                llm_model="MiniMax-M4",
+                llm_base_url="https://api.minimax.cn/v1",
+                llm_auth_token="sk-mm-test",
+                llm_type=llm_type,
+                thinking="max",
+            )
+            client._client = openai.OpenAI(
+                base_url="https://api.minimax.cn/v1",
+                api_key="sk-mm-test",
+                http_client=http_client,
+            )
+            resp = client.chat([{"role": "user", "content": "hi"}], [], session_id="mm-attempt-7")
+            assert resp.cache_read_tokens in (1536, 1604)
+
+        assert len(captured) == 2
+        for _, payload in captured:
+            assert payload["prompt_cache_key"] == "mm-attempt-7"
+            assert "session_id" not in payload
+            assert "cache_control" not in payload
+
+
+class TestInlineThinkAndToolCallFallback:
+    """Fallback parsing for local OpenAI-compatible servers (e.g. Qwen4 on SGLang/vLLM)
+    that emit raw `</think>` and `<tool_call>` XML/JSON blocks inside `content` instead
+    of structured `reasoning_content` / `tool_calls`.
+    """
+
+    def test_streaming_qwen4_unopened_think_and_parallel_xml_tool_calls(self) -> None:
+        tools = [
+            {
+                "name": "fire",
+                "description": "Fire laser beams",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"ports": {"type": "array", "items": {"type": "string"}}},
+                    "required": ["ports"],
+                },
+            }
+        ]
+        # Exact pattern observed from RadixArk/Qwen4-35B-A3B-NVFP4 on http://127.0.0.1:30000/v1/
+        chunks_text = [
+            "We need to solve a 7x7 puzzle. Let's fire all 28 rays in two batches.",
+            "</think>Starting with the full port set.",
+            '<tool_call>\n<function=fire>\n<parameter=ports>\n["T0", "T1", "T2"]\n</parameter>\n</function>\n</tool_call>',
+            '<tool_call>\n<function=fire>\n<parameter=ports>\n["R0", "R1"]\n</parameter>\n</function>\n</tool_call>',
+        ]
+
+        def _make_chunk(content: str, finish_reason: str | None = None) -> SimpleNamespace:
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(content=content, reasoning_content=None, tool_calls=None),
+                        finish_reason=finish_reason,
+                    )
+                ],
+                usage=None,
+            )
+
+        stream = _ClosingStream(
+            [
+                *[_make_chunk(part) for part in chunks_text[:-1]],
+                _make_chunk(chunks_text[-1], finish_reason="stop"),
+                SimpleNamespace(
+                    choices=[],
+                    usage=SimpleNamespace(prompt_tokens=1475, completion_tokens=1827),
+                ),
+            ]
+        )
+        client, mock_sdk = _make_client(
+            "openai_completion",
+            model="RadixArk/Qwen4-35B-A3B-NVFP4",
+            base_url="http://127.0.0.1:30000/v1/",
+        )
+        mock_sdk.chat.completions.create.return_value = stream
+
+        tokens: list[str] = []
+        resp = client.chat(
+            [{"role": "user", "content": "start"}],
+            tools,
+            on_token=tokens.append,
+        )
+
+        assert resp.stop_reason == "tool_use"
+        assert len(resp.tool_calls) == 2
+        assert resp.tool_calls[0].name == "fire"
+        assert resp.tool_calls[0].input == {"ports": ["T0", "T1", "T2"]}
+        assert resp.tool_calls[1].name == "fire"
+        assert resp.tool_calls[1].input == {"ports": ["R0", "R1"]}
+        assert resp.tool_calls[0].id and resp.tool_calls[1].id
+        assert resp.tool_calls[0].id != resp.tool_calls[1].id
+        assert resp.text == "Starting with the full port set."
+        assert "We need to solve a 7x7 puzzle" in resp.reasoning_excerpt
+        assert "</think>" not in resp.text
+        assert "<tool_call>" not in resp.text
+        assert resp.raw_assistant_message is not None
+        assert "We need to solve a 7x7 puzzle" in resp.raw_assistant_message["reasoning_content"]
+        assert len(resp.raw_assistant_message["tool_calls"]) == 2
+
+        # Next turn history built from ChatResponse must NOT leak prior thinking or raw XML.
+        next_turn_msgs = _convert_messages_to_openai_chat(
+            [
+                {"role": "user", "content": "start"},
+                {
+                    "role": "assistant",
+                    "content": [
+                        {"type": "text", "text": resp.text},
+                        *[
+                            {"type": "tool_use", "id": tc.id, "name": tc.name, "input": tc.input}
+                            for tc in resp.tool_calls
+                        ],
+                    ],
+                },
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "tool_result", "tool_use_id": tc.id, "content": "ok"}
+                        for tc in resp.tool_calls
+                    ],
+                },
+            ]
+        )
+        asst = next_turn_msgs[1]
+        assert asst["role"] == "assistant"
+        assert asst["content"] == "Starting with the full port set."
+        assert "reasoning_content" not in asst
+        assert len(asst["tool_calls"]) == 2
+        assert next_turn_msgs[2]["role"] == "tool"
+        assert next_turn_msgs[2]["tool_call_id"] == resp.tool_calls[0].id
+
+    def test_ignores_example_tool_calls_and_literal_closing_tag_inside_thinking(self) -> None:
+        tools = [
+            {
+                "name": "fire",
+                "description": "Fire laser beams",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"ports": {"type": "array", "items": {"type": "string"}}},
+                    "required": ["ports"],
+                },
+            }
+        ]
+        # Reproduces log 2d62899f Turn 3 where thinking discusses malformed <tool_call> examples
+        # and even mentions </think> literally before emitting the real closing </think> + call.
+        content = (
+            "Earlier I wrote something like:\n"
+            "<tool_call>\n<function=fire.fire>\n<parameter=ports>[\"BAD\"]</parameter>\n</function>\n</tool_call>\n"
+            "Also I should finish with </think> before calling:\n"
+            "<tool_call>\n<function=fire>\n<parameter=ports>[\"FAKE\"]\n"
+            "Okay, let's actually call fire now.</think>"
+            '<tool_call>\n<function=fire>\n<parameter=ports>\n["T0", "B4"]\n</parameter>\n</function>\n</tool_call>'
+        )
+        fake_resp = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    finish_reason="stop",
+                    message=SimpleNamespace(content=content, reasoning_content=None, tool_calls=None),
+                )
+            ],
+            usage=SimpleNamespace(prompt_tokens=500, completion_tokens=100),
+        )
+        client, mock_sdk = _make_client("openai_completion", model="RadixArk/Qwen4-35B-A3B-NVFP4")
+        mock_sdk.chat.completions.create.return_value = fake_resp
+
+        resp = client.chat([{"role": "user", "content": "continue"}], tools)
+        assert resp.stop_reason == "tool_use"
+        assert len(resp.tool_calls) == 1
+        assert resp.tool_calls[0].name == "fire"
+        assert resp.tool_calls[0].input == {"ports": ["T0", "B4"]}
+        assert resp.text == ""
+        assert "fire.fire" in resp.reasoning_excerpt
+
+    def test_xml_parameter_type_coercion_all_game_schema_types_and_zero_args(self) -> None:
+        tools = [
+            {
+                "name": "toggle_guess",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"r": {"type": "integer"}, "c": {"type": "integer"}},
+                },
+            },
+            {
+                "name": "submit",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "design": {"type": "object"},
+                        "explanation": {"type": "string"},
+                        "force": {"type": "boolean"},
+                        "weight": {"type": "number"},
+                    },
+                },
+            },
+            {
+                "name": "apply_moves",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"moves": {"type": "string"}},
+                },
+            },
+            {
+                "name": "restart",
+                "parameters": {"type": "object", "properties": {}},
+            },
+        ]
+        content = (
+            "<think>\nCheck every parameter type carefully.\n</think>\n"
+            "<tool_call>\n<function=toggle_guess>\n<parameter=r>\n2\n</parameter>\n<parameter=c>\n4\n</parameter>\n</function>\n</tool_call>\n"
+            "<tool_call>\n<function=submit>\n"
+            '<parameter=design>\n{"nodes": [[0, 0], [1, 0]], "edges": [[0, 1]]}\n</parameter>\n'
+            "<parameter=explanation>\n123\nLine two with a < b\n</parameter>\n"
+            "<parameter=force>\ntrue\n</parameter>\n"
+            "<parameter=weight>\n3.5\n</parameter>\n"
+            "</function>\n</tool_call>\n"
+            "<tool_call>\n<function=apply_moves>\n<parameter=moves>\ntrue\n</parameter>\n</function>\n</tool_call>\n"
+            "<tool_call>\n<function=restart>\n</function>\n</tool_call>"
+        )
+        fake_resp = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    finish_reason="stop",
+                    message=SimpleNamespace(content=content, reasoning_content=None, tool_calls=None),
+                )
+            ],
+            usage=SimpleNamespace(prompt_tokens=200, completion_tokens=80),
+        )
+        client, mock_sdk = _make_client("openai_completion", model="RadixArk/Qwen4-35B-A3B-NVFP4")
+        mock_sdk.chat.completions.create.return_value = fake_resp
+
+        resp = client.chat([{"role": "user", "content": "play"}], tools)
+        assert resp.stop_reason == "tool_use"
+        assert resp.reasoning_excerpt == "Check every parameter type carefully."
+        assert resp.text == ""
+        assert [tc.name for tc in resp.tool_calls] == ["toggle_guess", "submit", "apply_moves", "restart"]
+        assert resp.tool_calls[0].input == {"r": 2, "c": 4}
+        assert resp.tool_calls[1].input == {
+            "design": {"nodes": [[0, 0], [1, 0]], "edges": [[0, 1]]},
+            "explanation": "123\nLine two with a < b",
+            "force": True,
+            "weight": 3.5,
+        }
+        # Explicit string schema must NOT coerce "true" into bool True
+        assert resp.tool_calls[2].input == {"moves": "true"}
+        assert isinstance(resp.tool_calls[2].input["moves"], str)
+        assert resp.tool_calls[3].input == {}
+
+    def test_hermes_json_tool_call_fallback_and_structured_tool_calls_untouched(self) -> None:
+        tools = [
+            {
+                "name": "fire",
+                "parameters": {"type": "object", "properties": {"ports": {"type": "array"}}},
+            }
+        ]
+        # 1. Hermes / Qwen2.5-3 JSON inside <tool_call>...</tool_call>
+        json_content = (
+            'Reasoning here.</think><tool_call>\n'
+            '{"name": "fire", "arguments": {"ports": ["L0", "L1"]}}\n'
+            "</tool_call>"
+        )
+        fake_resp_json = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    finish_reason="stop",
+                    message=SimpleNamespace(content=json_content, reasoning_content=None, tool_calls=None),
+                )
+            ],
+            usage=SimpleNamespace(prompt_tokens=100, completion_tokens=40),
+        )
+        client, mock_sdk = _make_client("openai_completion", model="Qwen3-32B")
+        mock_sdk.chat.completions.create.return_value = fake_resp_json
+        resp = client.chat([{"role": "user", "content": "go"}], tools)
+        assert resp.stop_reason == "tool_use"
+        assert len(resp.tool_calls) == 1
+        assert resp.tool_calls[0].name == "fire"
+        assert resp.tool_calls[0].input == {"ports": ["L0", "L1"]}
+        assert resp.reasoning_excerpt == "Reasoning here."
+        assert resp.text == ""
+
+        # 2. When server already returns structured tool_calls + reasoning_content, do NOT re-parse content
+        structured_tc = SimpleNamespace(
+            id="call_native_1",
+            function=SimpleNamespace(name="fire", arguments='{"ports": ["T0"]}'),
+        )
+        fake_resp_native = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    finish_reason="tool_calls",
+                    message=SimpleNamespace(
+                        content='Note: <tool_call>\n<function=fire>\n<parameter=ports>["BAD"]</parameter>\n</function>\n</tool_call>',
+                        reasoning_content="native thinking",
+                        tool_calls=[structured_tc],
+                    ),
+                )
+            ],
+            usage=SimpleNamespace(prompt_tokens=100, completion_tokens=40),
+        )
+        mock_sdk.chat.completions.create.return_value = fake_resp_native
+        resp_native = client.chat([{"role": "user", "content": "go"}], tools)
+        assert len(resp_native.tool_calls) == 1
+        assert resp_native.tool_calls[0].id == "call_native_1"
+        assert resp_native.tool_calls[0].input == {"ports": ["T0"]}
+        assert resp_native.reasoning_excerpt == "native thinking"
+
+    def test_rejects_non_finite_json_and_strips_think_even_without_tool_call(self) -> None:
+        tools = [
+            {
+                "name": "fire",
+                "parameters": {"type": "object", "properties": {"ports": {"type": "array"}}},
+            }
+        ]
+        # 1. Thinking-only + plain text response (no tool call): still strips thinking from text
+        text_only_resp = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    finish_reason="stop",
+                    message=SimpleNamespace(
+                        content="Long internal monologue...</think>I need to think more.",
+                        reasoning_content=None,
+                        tool_calls=None,
+                    ),
+                )
+            ],
+            usage=SimpleNamespace(prompt_tokens=100, completion_tokens=40),
+        )
+        client, mock_sdk = _make_client("openai_completion", model="RadixArk/Qwen4-35B-A3B-NVFP4")
+        mock_sdk.chat.completions.create.return_value = text_only_resp
+        resp = client.chat([{"role": "user", "content": "hi"}], tools)
+        assert resp.tool_calls == []
+        assert resp.stop_reason == "end_turn"
+        assert resp.text == "I need to think more."
+        assert resp.reasoning_excerpt == "Long internal monologue..."
+
+        # 2. Truncated / unclosed <tool_call> is not emitted as garbage, and NaN is rejected
+        nan_resp = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    finish_reason="length",
+                    message=SimpleNamespace(
+                        content=(
+                            'plan</think><tool_call>\n<function=fire>\n<parameter=ports>\n[NaN]\n</parameter>\n</function>\n</tool_call>'
+                            '<tool_call>\n<function=fire>\n<parameter=ports>\n["T0"'
+                        ),
+                        reasoning_content=None,
+                        tool_calls=None,
+                    ),
+                )
+            ],
+            usage=SimpleNamespace(prompt_tokens=100, completion_tokens=40),
+        )
+        mock_sdk.chat.completions.create.return_value = nan_resp
+        resp2 = client.chat([{"role": "user", "content": "hi"}], tools)
+        # First call had [NaN] (not valid JSON; kept as raw string rather than NaN float); second unclosed call skipped.
+        assert len(resp2.tool_calls) == 1
+        assert resp2.tool_calls[0].input["ports"] == "[NaN]"
+        assert resp2.stop_reason == "max_tokens"
+
+
+class TestGoogleGeminiThinkingConfigAndAbort:
+    _GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+
+    def test_google_gemini_sends_thinking_config_with_include_thoughts_and_maps_max_to_xhigh(
+        self,
+    ) -> None:
+        ok_chunk = SimpleNamespace(
+            choices=[SimpleNamespace(delta=SimpleNamespace(content="ok", tool_calls=None), finish_reason="stop")],
+            usage=SimpleNamespace(prompt_tokens=10, completion_tokens=2, total_tokens=12),
+        )
+        # 1. thinking="max" on Google Gemini endpoint -> thinking_level="xhigh" + include_thoughts=True, no reasoning_effort
+        client, mock_sdk = _make_client(
+            "openai_completion",
+            model="gemini-4-hydrogen",
+            thinking="max",
+            base_url=self._GEMINI_URL,
+        )
+        mock_sdk.chat.completions.create.return_value = _ClosingStream([ok_chunk])
+        client.chat([{"role": "user", "content": "hi"}], [], on_token=lambda _: None)
+        sent = mock_sdk.chat.completions.create.call_args.kwargs
+        assert "reasoning_effort" not in sent
+        assert sent["extra_body"] == {
+            "extra_body": {
+                "google": {
+                    "thinking_config": {
+                        "thinking_level": "xhigh",
+                        "include_thoughts": True,
+                    }
+                }
+            }
+        }
+
+        # 2. thinking="high" -> thinking_level="high" + include_thoughts=True
+        c_high, sdk_high = _make_client(
+            "openai_completion",
+            model="gemini-4-hydrogen",
+            thinking="high",
+            base_url=self._GEMINI_URL,
+        )
+        sdk_high.chat.completions.create.return_value = _ClosingStream([ok_chunk])
+        c_high.chat([{"role": "user", "content": "hi"}], [], on_token=lambda _: None)
+        sent_high = sdk_high.chat.completions.create.call_args.kwargs
+        assert "reasoning_effort" not in sent_high
+        assert sent_high["extra_body"]["extra_body"]["google"]["thinking_config"] == {
+            "thinking_level": "high",
+            "include_thoughts": True,
+        }
+
+        # 3. thinking="none" -> keeps reasoning_effort="none", no invalid thinking_level="none"
+        c_none, sdk_none = _make_client(
+            "openai_completion",
+            model="gemini-4-hydrogen",
+            thinking="none",
+            base_url=self._GEMINI_URL,
+        )
+        sdk_none.chat.completions.create.return_value = _ClosingStream([ok_chunk])
+        c_none.chat([{"role": "user", "content": "hi"}], [], on_token=lambda _: None)
+        sent_none = sdk_none.chat.completions.create.call_args.kwargs
+        assert sent_none.get("reasoning_effort") == "none"
+        assert "extra_body" not in sent_none
+
+        # 4. OpenRouter Gemini model does NOT inject Google's double-nested extra_body
+        c_or, sdk_or = _make_client(
+            "openai_completion",
+            model="google/gemini-4-hydrogen",
+            thinking="max",
+            base_url="https://openrouter.ai/api/v1/",
+        )
+        sdk_or.chat.completions.create.return_value = _ClosingStream([ok_chunk])
+        c_or.chat([{"role": "user", "content": "hi"}], [], on_token=lambda _: None, session_id="sid-1")
+        sent_or = sdk_or.chat.completions.create.call_args.kwargs
+        assert sent_or.get("reasoning_effort") == "max"
+        assert sent_or.get("extra_body") == {"session_id": "sid-1"}
+
+    def test_google_gemini_thinking_config_step_down_and_caching(self) -> None:
+        ok_chunk = SimpleNamespace(
+            choices=[SimpleNamespace(delta=SimpleNamespace(content="ok", tool_calls=None), finish_reason="stop")],
+            usage=SimpleNamespace(prompt_tokens=10, completion_tokens=2, total_tokens=12),
+        )
+        err_xhigh = _oai_bad_request(
+            "Error code: 400",
+            body=[
+                {
+                    "error": {
+                        "code": 400,
+                        "message": "Thinking level XHIGH is not supported for this model. Please retry with other thinking level.",
+                        "status": "INVALID_ARGUMENT",
+                    }
+                }
+            ],
+        )
+        client, mock_sdk = _make_client(
+            "openai_completion",
+            model="gemini-4-carbon",
+            thinking="max",
+            base_url=self._GEMINI_URL,
+        )
+        mock_sdk.chat.completions.create.side_effect = [
+            err_xhigh,
+            _ClosingStream([ok_chunk]),
+            _ClosingStream([ok_chunk]),
+        ]
+        client.chat([{"role": "user", "content": "t1"}], [], on_token=lambda _: None)
+        client.chat([{"role": "user", "content": "t2"}], [], on_token=lambda _: None)
+        levels = [
+            c.kwargs["extra_body"]["extra_body"]["google"]["thinking_config"]["thinking_level"]
+            for c in mock_sdk.chat.completions.create.call_args_list
+        ]
+        assert levels == ["xhigh", "high", "high"]
+        assert all("reasoning_effort" not in c.kwargs for c in mock_sdk.chat.completions.create.call_args_list)
+
+        # Non-streaming: minimal -> low step-down inside thinking_config
+        err_min = _oai_bad_request(
+            "Error code: 400",
+            body=[
+                {
+                    "error": {
+                        "code": 400,
+                        "message": "Thinking level MINIMAL is not supported for this model. Please retry with other thinking level.",
+                        "status": "INVALID_ARGUMENT",
+                    }
+                }
+            ],
+        )
+        non_stream_resp = SimpleNamespace(
+            choices=[SimpleNamespace(finish_reason="stop", message=SimpleNamespace(content="ok", tool_calls=None))],
+            usage=SimpleNamespace(prompt_tokens=10, completion_tokens=2, total_tokens=12),
+        )
+        c2, sdk2 = _make_client(
+            "openai_completion",
+            model="gemini-4-hydrogen",
+            thinking="minimal",
+            base_url=self._GEMINI_URL,
+        )
+        sdk2.chat.completions.create.side_effect = [err_min, non_stream_resp]
+        c2.chat([{"role": "user", "content": "hi"}], [])
+        levels2 = [
+            c.kwargs["extra_body"]["extra_body"]["google"]["thinking_config"]["thinking_level"]
+            for c in sdk2.chat.completions.create.call_args_list
+        ]
+        assert levels2 == ["minimal", "low"]
+
+        # If thinking_config field itself is rejected on an older endpoint, fall back to omitting thinking_config
+        err_field = _oai_bad_request(
+            "Error code: 400",
+            body=[{"error": {"code": 400, "message": 'Unknown name "thinking_config": Cannot find field.'}}],
+        )
+        c3, sdk3 = _make_client(
+            "openai_completion",
+            model="gemini-legacy",
+            thinking="high",
+            base_url=self._GEMINI_URL,
+        )
+        sdk3.chat.completions.create.side_effect = [err_field, _ClosingStream([ok_chunk])]
+        c3.chat([{"role": "user", "content": "hi"}], [], on_token=lambda _: None)
+        assert "extra_body" not in sdk3.chat.completions.create.call_args_list[1].kwargs
+
+    def test_google_gemini_streaming_thought_deltas_closing_tag_and_live_usage(self) -> None:
+        client, mock_sdk = _make_client(
+            "openai_completion",
+            model="gemini-4-hydrogen",
+            thinking="max",
+            base_url=self._GEMINI_URL,
+        )
+        sig = {"google": {"thought_signature": "SIG_HYDROGEN_1"}}
+        chunks = [
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(
+                            content="<thought>**Analyzing the board**\n\nChecking ports.\n\n",
+                            tool_calls=None,
+                            model_extra={"extra_content": {"google": {"thought": True}}},
+                        ),
+                        finish_reason=None,
+                    )
+                ],
+                usage=SimpleNamespace(prompt_tokens=1229, completion_tokens=0, total_tokens=6360),
+            ),
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(
+                            content="**Planning firings**\n\nFiring T1 and T3.\n\n",
+                            tool_calls=None,
+                            model_extra={"extra_content": {"google": {"thought": True}}},
+                        ),
+                        finish_reason=None,
+                    )
+                ],
+                usage=SimpleNamespace(prompt_tokens=1229, completion_tokens=0, total_tokens=9255),
+            ),
+            # Closing </thought> arrives on the tool-call chunk WITHOUT google.thought=True
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(
+                            content="</thought>",
+                            tool_calls=[
+                                SimpleNamespace(
+                                    index=None,
+                                    id="call_1",
+                                    function=SimpleNamespace(name="fire", arguments='{"ports":["T1","T3"]}'),
+                                    model_extra={"extra_content": sig},
+                                )
+                            ],
+                            model_extra={},
+                        ),
+                        finish_reason=None,
+                    )
+                ],
+                usage=None,
+            ),
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(content=None, tool_calls=None, model_extra={}),
+                        finish_reason="stop",
+                    )
+                ],
+                usage=SimpleNamespace(prompt_tokens=1229, completion_tokens=38, total_tokens=9293),
+            ),
+        ]
+        mock_sdk.chat.completions.create.return_value = _ClosingStream(chunks)
+
+        streamed_tokens: list[str] = []
+        token_counts: list[tuple[int, int]] = []
+        resp = client.chat(
+            [{"role": "user", "content": "start"}],
+            [{"name": "fire", "parameters": {"type": "object", "properties": {"ports": {"type": "array"}}}}],
+            on_token=streamed_tokens.append,
+            on_token_counts=lambda i, o: token_counts.append((i, o)),
+        )
+        assert resp.stop_reason == "tool_use"
+        assert resp.text == ""
+        assert "<thought>" not in resp.reasoning_excerpt
+        assert "</thought>" not in resp.reasoning_excerpt
+        assert resp.reasoning_excerpt.startswith("**Analyzing the board**")
+        assert "**Planning firings**" in resp.reasoning_excerpt
+        assert len(resp.tool_calls) == 1
+        assert resp.tool_calls[0].name == "fire"
+        assert resp.tool_calls[0].input == {"ports": ["T1", "T3"]}
+        assert resp.tool_calls[0].extra_content == sig
+        # Live streamed tokens included thoughts without raw wrapper tags
+        joined_stream = "".join(streamed_tokens)
+        assert "**Analyzing the board**" in joined_stream
+        assert "<thought>" not in joined_stream
+        assert "</thought>" not in joined_stream
+        # Live token counts progressed during thinking
+        assert token_counts == [(1229, 5131), (1229, 8026), (1229, 8064)]
+        # Raw message keeps reasoning_content for local audit log, content=None so Turn 2 never leaks </thought>
+        assert resp.raw_assistant_message is not None
+        assert resp.raw_assistant_message["content"] is None
+        assert "reasoning_content" in resp.raw_assistant_message
+        next_turn_msgs = _convert_messages_to_openai_chat([resp.raw_assistant_message])
+        assert next_turn_msgs[0]["content"] is None
+        assert "reasoning_content" not in next_turn_msgs[0]
+        assert next_turn_msgs[0]["tool_calls"][0]["extra_content"] == sig
+
+        # Streaming text-after-</thought> cleanly splits thought vs visible text
+        text_chunks = [
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(
+                            content="<thought>**Calc**\n\n17 * 23 = 391.\n\n",
+                            tool_calls=None,
+                            model_extra={"extra_content": {"google": {"thought": True}}},
+                        ),
+                        finish_reason=None,
+                    )
+                ],
+                usage=None,
+            ),
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        delta=SimpleNamespace(
+                            content="</thought>391",
+                            tool_calls=None,
+                            model_extra={},
+                        ),
+                        finish_reason="stop",
+                    )
+                ],
+                usage=SimpleNamespace(prompt_tokens=50, completion_tokens=4, total_tokens=112),
+            ),
+        ]
+        mock_sdk.chat.completions.create.return_value = _ClosingStream(text_chunks)
+        streamed2: list[str] = []
+        resp2 = client.chat([{"role": "user", "content": "17*23"}], [], on_token=streamed2.append)
+        assert resp2.text == "391"
+        assert resp2.reasoning_excerpt == "**Calc**\n\n17 * 23 = 391."
+        assert "<thought>" not in "".join(streamed2)
+        assert "</thought>" not in "".join(streamed2)
+        assert "391" in "".join(streamed2)
+
+    def test_google_gemini_non_streaming_thought_block_extraction(self) -> None:
+        client, mock_sdk = _make_client(
+            "openai_completion",
+            model="gemini-4-hydrogen",
+            thinking="low",
+            base_url=self._GEMINI_URL,
+        )
+        # 1. Text-only response with <thought>...</thought>391
+        mock_sdk.chat.completions.create.return_value = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    finish_reason="stop",
+                    message=SimpleNamespace(
+                        content="<thought>**Product Calculation**\n\n340 + 51 = 391.\n\n</thought>391",
+                        tool_calls=None,
+                        model_extra={"extra_content": {"google": {"thought": True}}},
+                    ),
+                )
+            ],
+            usage=SimpleNamespace(prompt_tokens=50, completion_tokens=4, total_tokens=113),
+        )
+        resp = client.chat([{"role": "user", "content": "17*23"}], [])
+        assert resp.text == "391"
+        assert resp.reasoning_excerpt == "**Product Calculation**\n\n340 + 51 = 391."
+        assert resp.output_tokens == 63
+
+        # 2. Tool-call response with <thought>...</thought> and empty visible text
+        sig = {"google": {"thought_signature": "SIG_NS"}}
+        mock_sdk.chat.completions.create.return_value = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    finish_reason="tool_calls",
+                    message=SimpleNamespace(
+                        content="<thought>**Calling ping**\n\nProceeding.\n\n</thought>",
+                        tool_calls=[
+                            SimpleNamespace(
+                                id="call_ns",
+                                function=SimpleNamespace(name="ping", arguments='{"msg":"hi"}'),
+                                model_extra={"extra_content": sig},
+                            )
+                        ],
+                        model_extra={"extra_content": {"google": {"thought": True}}},
+                    ),
+                )
+            ],
+            usage=SimpleNamespace(prompt_tokens=87, completion_tokens=17, total_tokens=127),
+        )
+        resp2 = client.chat([{"role": "user", "content": "ping"}], [])
+        assert resp2.text == ""
+        assert resp2.reasoning_excerpt == "**Calling ping**\n\nProceeding."
+        assert resp2.tool_calls[0].extra_content == sig
+        assert resp2.raw_assistant_message is not None
+        assert resp2.raw_assistant_message["content"] is None
+
+    def test_stop_event_aborts_blocking_http_request_promptly(self) -> None:
+        import socket
+
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+        port = srv.getsockname()[1]
+        accepted = threading.Event()
+        release = threading.Event()
+
+        def _hang_server() -> None:
+            try:
+                conn, _ = srv.accept()
+                accepted.set()
+                release.wait(timeout=5.0)
+                conn.close()
+            except OSError:
+                pass
+
+        server_thread = threading.Thread(target=_hang_server, daemon=True)
+        server_thread.start()
+
+        cfg = ModelConfig(
+            llm_model="gemini-4-hydrogen",
+            llm_base_url=f"http://127.0.0.1:{port}/v1",
+            llm_auth_token="test-key",
+            llm_type="openai_completion",
+            thinking="high",
+        )
+        client = LLMClient(cfg)
+        stop_event = threading.Event()
+
+        def _trigger_cancel() -> None:
+            accepted.wait(timeout=2.0)
+            time.sleep(0.15)
+            stop_event.set()
+
+        cancel_thread = threading.Thread(target=_trigger_cancel, daemon=True)
+        cancel_thread.start()
+
+        t0 = time.monotonic()
+        try:
+            with pytest.raises(RunCancelledError):
+                client.chat(
+                    [{"role": "user", "content": "hi"}],
+                    [],
+                    on_token=lambda _: None,
+                    deadline_mono=time.monotonic() + 10.0,
+                    stop_event=stop_event,
+                )
+            elapsed = time.monotonic() - t0
+            assert elapsed < 2.0, f"Expected prompt cancellation, took {elapsed:.2f}s"
+        finally:
+            release.set()
+            srv.close()
+            client._client.close()
+
+
+class TestAnthropicMessageRelayCompatibility:
+    def test_anthropic_base_url_strips_trailing_v1(self) -> None:
+        from puregamebench.core.llm_client import _anthropic_base_url
+
+        assert _anthropic_base_url("https://www.sudocode.us") == "https://www.sudocode.us"
+        assert _anthropic_base_url("https://www.sudocode.us/") == "https://www.sudocode.us"
+        assert _anthropic_base_url("https://www.sudocode.us/v1") == "https://www.sudocode.us"
+        assert _anthropic_base_url("https://www.sudocode.us/v1/") == "https://www.sudocode.us"
+        assert _anthropic_base_url("https://openrouter.ai/api") == "https://openrouter.ai/api"
+        assert _anthropic_base_url("https://openrouter.ai/api/v1/") == "https://openrouter.ai/api"
+        assert _anthropic_base_url("https://proxy.example/anthropic/") == "https://proxy.example/anthropic"
+
+    def test_anthropic_unsupported_cache_control_falls_back_and_caches(self) -> None:
+        client, mock_sdk = _make_client(
+            "anthropic_message",
+            model="claude-opus-5-5",
+            thinking="max",
+            base_url="https://proxy.example",
+        )
+        ok_stream = lambda: _ClosingStream(
+            [
+                SimpleNamespace(
+                    type="message_start",
+                    message=SimpleNamespace(
+                        usage=SimpleNamespace(input_tokens=20, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+                    ),
+                ),
+                SimpleNamespace(
+                    type="message_delta",
+                    delta=SimpleNamespace(stop_reason="end_turn"),
+                    usage=SimpleNamespace(output_tokens=5),
+                ),
+            ]
+        )
+        err = _ant_bad_request(
+            "cache_control: extra inputs are not permitted",
+            body={"error": {"type": "invalid_request_error", "message": "cache_control: extra inputs are not permitted"}},
+        )
+        mock_sdk.beta.messages.create.side_effect = [err, ok_stream(), ok_stream()]
+
+        r1 = client.chat([{"role": "user", "content": "turn1"}], [])
+        assert r1.output_tokens == 5
+        assert mock_sdk.beta.messages.create.call_count == 2
+        first_kw = mock_sdk.beta.messages.create.call_args_list[0].kwargs
+        second_kw = mock_sdk.beta.messages.create.call_args_list[1].kwargs
+        assert first_kw["cache_control"] == {"type": "ephemeral"}
+        assert "cache_control" not in second_kw
+        assert second_kw["thinking"] == {"type": "adaptive", "display": "summarized"}
+        assert second_kw["output_config"] == {"effort": "max"}
+
+        # Turn 2 skips cache_control directly without another 400
+        r2 = client.chat([{"role": "user", "content": "turn2"}], [])
+        assert r2.output_tokens == 5
+        assert mock_sdk.beta.messages.create.call_count == 3
+        third_kw = mock_sdk.beta.messages.create.call_args_list[2].kwargs
+        assert "cache_control" not in third_kw
+
+    def test_anthropic_unsupported_thinking_display_falls_back_and_caches(self) -> None:
+        client, mock_sdk = _make_client(
+            "anthropic_message",
+            model="claude-opus-4-6",
+            thinking="max",
+            base_url="https://www.sudocode.us",
+        )
+        ok_stream = lambda: _ClosingStream(
+            [
+                SimpleNamespace(
+                    type="message_start",
+                    message=SimpleNamespace(
+                        usage=SimpleNamespace(input_tokens=20, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+                    ),
+                ),
+                SimpleNamespace(
+                    type="message_delta",
+                    delta=SimpleNamespace(stop_reason="end_turn"),
+                    usage=SimpleNamespace(output_tokens=7),
+                ),
+            ]
+        )
+        err = _ant_bad_request(
+            "thinking.display: extra inputs are not permitted",
+            body={"error": {"type": "invalid_request_error", "message": "thinking.display: extra inputs are not permitted"}},
+        )
+        mock_sdk.beta.messages.create.side_effect = [err, ok_stream(), ok_stream()]
+
+        r1 = client.chat([{"role": "user", "content": "turn1"}], [])
+        assert r1.output_tokens == 7
+        assert mock_sdk.beta.messages.create.call_count == 2
+        first_kw = mock_sdk.beta.messages.create.call_args_list[0].kwargs
+        second_kw = mock_sdk.beta.messages.create.call_args_list[1].kwargs
+        assert first_kw["thinking"] == {"type": "adaptive", "display": "summarized"}
+        assert second_kw["thinking"] == {"type": "adaptive"}
+        assert second_kw["output_config"] == {"effort": "max"}
+        assert second_kw["cache_control"] == {"type": "ephemeral"}
+
+        # Turn 2 remembers display is unsupported and omits it up front
+        r2 = client.chat([{"role": "user", "content": "turn2"}], [])
+        assert r2.output_tokens == 7
+        assert mock_sdk.beta.messages.create.call_count == 3
+        third_kw = mock_sdk.beta.messages.create.call_args_list[2].kwargs
+        assert third_kw["thinking"] == {"type": "adaptive"}
+
+    def test_anthropic_cache_control_and_display_step_down_sequentially(self) -> None:
+        client, mock_sdk = _make_client(
+            "anthropic_message",
+            model="claude-opus-5-5",
+            thinking="max",
+            base_url="https://proxy.example",
+        )
+        ok_stream = _ClosingStream(
+            [
+                SimpleNamespace(
+                    type="message_start",
+                    message=SimpleNamespace(
+                        usage=SimpleNamespace(input_tokens=15, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+                    ),
+                ),
+                SimpleNamespace(
+                    type="message_delta",
+                    delta=SimpleNamespace(stop_reason="end_turn"),
+                    usage=SimpleNamespace(output_tokens=4),
+                ),
+            ]
+        )
+        err_cc = _ant_bad_request(
+            "unknown field cache_control",
+            body={"error": {"type": "invalid_request_error", "message": "unknown field: cache_control"}},
+        )
+        err_disp = _ant_bad_request(
+            "thinking.display is not supported",
+            body={"error": {"type": "invalid_request_error", "message": "thinking.display is not supported"}},
+        )
+        mock_sdk.beta.messages.create.side_effect = [err_cc, err_disp, ok_stream]
+
+        resp = client.chat([{"role": "user", "content": "hi"}], [])
+        assert resp.output_tokens == 4
+        assert mock_sdk.beta.messages.create.call_count == 3
+        final_kw = mock_sdk.beta.messages.create.call_args_list[2].kwargs
+        assert "cache_control" not in final_kw
+        assert final_kw["thinking"] == {"type": "adaptive"}
+        assert final_kw["output_config"] == {"effort": "max"}

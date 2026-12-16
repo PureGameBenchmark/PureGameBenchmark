@@ -4,11 +4,14 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import closing
 from datetime import datetime, timezone
+import gzip
 import hashlib
 import json
+import os
 from pathlib import Path
 import queue
 import sqlite3
+from tempfile import NamedTemporaryFile
 import threading
 from typing import Any
 
@@ -26,6 +29,14 @@ _LEGACY_TIER_WEIGHTS = {
     "medium": 2.0,
     "hard": 3.0,
 }
+
+_RENAMED_MODEL_PRICES_SQL = """
+CREATE TABLE IF NOT EXISTS renamed_model_prices (
+    model TEXT PRIMARY KEY NOT NULL,
+    input_price_per_1m REAL NOT NULL,
+    output_price_per_1m REAL NOT NULL
+);
+"""
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS batches (
@@ -111,7 +122,7 @@ CREATE INDEX IF NOT EXISTS idx_attempts_run
     ON level_attempts(run_id);
 CREATE INDEX IF NOT EXISTS idx_attempts_lookup
     ON level_attempts(game_id, level_id, puzzle_hash);
-"""
+""" + _RENAMED_MODEL_PRICES_SQL
 
 
 def _utc_now_iso() -> str:
@@ -473,6 +484,90 @@ def _rank_leaderboard_entries(entries: list[dict[str, Any]], *, by_coverage: boo
             entry["rank"] = idx
             prev_rank = idx
             prev_key = score_key
+
+
+def _rename_model_entries(raw: str | None, old: str, new: str) -> str | None:
+    entries = json.loads(raw) if raw else None
+    if not isinstance(entries, list):
+        return raw
+
+    changed = False
+    for index, entry in enumerate(entries):
+        name = entry.get("model") if isinstance(entry, dict) else entry
+        if name == new:
+            raise ValueError(f"Model already exists: {new!r}")
+        if name == old:
+            if isinstance(entry, dict):
+                entry["model"] = new
+            else:
+                entries[index] = new
+            changed = True
+    return json.dumps(entries, ensure_ascii=False) if changed else raw
+
+
+def rename_model(
+    db_path: Path, old: str, new: str, *, price: tuple[float, float] | None = None
+) -> int:
+    """Rename an exact model identity throughout an existing benchmark database."""
+    if not old.strip() or not new.strip() or old == new:
+        raise ValueError("The old and new model names must be non-empty and different.")
+
+    uri = f"{db_path.resolve().as_uri()}?mode=rw"
+    with closing(sqlite3.connect(uri, uri=True)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("SELECT 1 FROM runs WHERE model = ? LIMIT 1", (new,)).fetchone():
+            raise ValueError(f"Model already exists: {new!r}")
+        run_count = conn.execute(
+            "UPDATE runs SET model = ? WHERE model = ?", (new, old)
+        ).rowcount
+
+        batch_count = 0
+        batches = conn.execute("SELECT batch_id, models_json, ranking_json FROM batches").fetchall()
+        for batch_id, models, ranking in batches:
+            updated_models = _rename_model_entries(models, old, new)
+            updated_ranking = _rename_model_entries(ranking, old, new)
+            if (updated_models, updated_ranking) != (models, ranking):
+                conn.execute(
+                    "UPDATE batches SET models_json = ?, ranking_json = ? WHERE batch_id = ?",
+                    (updated_models, updated_ranking, batch_id),
+                )
+                batch_count += 1
+        if not (run_count or batch_count):
+            raise ValueError(f"Model not found: {old!r}")
+
+        conn.execute(_RENAMED_MODEL_PRICES_SQL)
+        moved_price = conn.execute(
+            "UPDATE renamed_model_prices SET model = ? WHERE model = ?", (new, old)
+        ).rowcount
+        if not moved_price and price is not None:
+            conn.execute(
+                "INSERT INTO renamed_model_prices VALUES (?, ?, ?)", (new, *price)
+            )
+    return run_count
+
+
+def backup_database(db_path: Path, output: Path) -> None:
+    """Write a gzip-compressed SQLite SQL dump from one read snapshot."""
+    if not output.name.endswith(".sql.gz"):
+        raise ValueError("Backup output must end in .sql.gz.")
+
+    uri = f"{db_path.resolve().as_uri()}?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as conn:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        temporary = NamedTemporaryFile(dir=output.parent, delete=False)
+        temp_path = Path(temporary.name)
+        try:
+            with temporary:
+                conn.execute("BEGIN")
+                with gzip.GzipFile(filename="", fileobj=temporary, mode="wb") as dump:
+                    for statement in conn.iterdump():
+                        dump.write(f"{statement}\n".encode("utf-8"))
+                temporary.flush()
+                os.fsync(temporary.fileno())
+            # Publish the completed dump atomically and fail if the destination exists.
+            output.hardlink_to(temp_path)
+        finally:
+            temp_path.unlink()
 
 
 class BenchmarkDB:
@@ -1126,6 +1221,14 @@ class BenchmarkDB:
                 "SELECT * FROM batches ORDER BY started_at DESC, rowid DESC;"
             ).fetchall()
             return [dict(r) for r in rows]
+
+    def query_renamed_model_prices(self) -> dict[str, tuple[float, float]]:
+        self.flush()
+        with closing(self._open_read_conn()) as conn:
+            rows = conn.execute(
+                "SELECT model, input_price_per_1m, output_price_per_1m FROM renamed_model_prices"
+            )
+            return {model: (input_price, output_price) for model, input_price, output_price in rows}
 
     def get_completed_levels(self, batch_id: str) -> set[tuple[str, str, str, str]]:
         """Return (game_id, model, thinking, level_id) for resumable completed levels.

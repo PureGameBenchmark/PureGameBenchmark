@@ -412,6 +412,7 @@ class Orchestrator:
         self._replays_dir = Path(replays_dir)
         self._client_factory = client_factory
         self._data_dir = Path(data_dir) if data_dir is not None else None
+        self.last_batch_id: str | None = None
 
     def _run_model_worker(
         self,
@@ -428,6 +429,62 @@ class Orchestrator:
         total_levels = sum(len(puzzles) for _, puzzles in game_items)
         game_ids = [plugin.meta.id for plugin, _ in game_items]
 
+        preloaded_games: list[
+            tuple[str | None, list[dict[str, Any]], dict[str, LevelAttemptResult], float]
+        ] = []
+        seed_attempts: list[LevelAttemptResult] = []
+        seed_max_score = 0.0
+        for plugin, puzzles in game_items:
+            game_id = plugin.meta.id
+            pre_run_id: str | None = None
+            pre_existing_runs: list[dict[str, Any]] = []
+            pre_latest_by_level_id: dict[str, LevelAttemptResult] = {}
+            if is_resume:
+                pre_existing_runs = self._db.query_all_runs(
+                    batch_id=batch_id,
+                    game_id=game_id,
+                    model=model_cfg.llm_model,
+                    thinking=model_cfg.thinking,
+                )
+                if pre_existing_runs:
+                    pre_run_id = str(pre_existing_runs[0]["run_id"])
+                    prior_rows = self._db.query_attempts(run_id=pre_run_id)
+                    for row in prior_rows:
+                        att = _attempt_from_db_row(row)
+                        pre_latest_by_level_id[att.level_id] = att
+
+            tier_weight_by_level: dict[str, float] = {
+                p.id: float(TIER_MAX_SCORES[p.tier]) for p in puzzles
+            }
+            for lid, att in pre_latest_by_level_id.items():
+                tier_weight_by_level.setdefault(
+                    lid, max(float(TIER_MAX_SCORES.get(att.tier, 0.0)), float(att.score))
+                )
+            pre_game_max_score = round(float(sum(tier_weight_by_level.values())), 4)
+            if pre_existing_runs:
+                pre_game_max_score = max(
+                    pre_game_max_score,
+                    float(pre_existing_runs[0].get("max_weighted_score") or 0.0),
+                )
+            seed_max_score += pre_game_max_score
+            preloaded_games.append(
+                (pre_run_id, pre_existing_runs, pre_latest_by_level_id, pre_game_max_score)
+            )
+
+            if is_resume and pre_latest_by_level_id:
+                planned_ids = {p.id for p in puzzles}
+                for att in pre_latest_by_level_id.values():
+                    resume_key = (
+                        game_id,
+                        model_cfg.llm_model,
+                        model_cfg.thinking,
+                        att.level_id,
+                    )
+                    if att.level_id not in planned_ids or resume_key in completed_levels:
+                        seed_attempts.append(att)
+
+        seed_agg = _summarize_attempts(seed_attempts, seed_max_score)
+
         self._event_bus.publish(
             "slot_assigned",
             {
@@ -438,62 +495,50 @@ class Orchestrator:
                 "llm_type": model_cfg.llm_type,
             },
         )
-        self._event_bus.publish(
-            "model_started",
-            {
-                "batch_id": batch_id,
-                "slot": slot,
-                "model": model_cfg.llm_model,
-                "thinking": model_cfg.thinking,
-                "llm_type": model_cfg.llm_type,
-                "games": game_ids,
-                "total_levels": total_levels,
-            },
-        )
+        model_started_payload: dict[str, Any] = {
+            "batch_id": batch_id,
+            "slot": slot,
+            "model": model_cfg.llm_model,
+            "thinking": model_cfg.thinking,
+            "llm_type": model_cfg.llm_type,
+            "games": game_ids,
+            "total_levels": total_levels,
+            "max_weighted_score": seed_agg["max_weighted_score"],
+        }
+        if is_resume and seed_attempts:
+            model_started_payload.update(
+                {
+                    "passed_count": seed_agg["passed_count"],
+                    "completed_count": seed_agg["completed_count"],
+                    "weighted_score": seed_agg["weighted_score"],
+                    "total_input_tokens": seed_agg["total_input_tokens"],
+                    "cache_read_tokens": seed_agg["cache_read_tokens"],
+                    "cache_creation_tokens": seed_agg["cache_creation_tokens"],
+                    "total_output_tokens": seed_agg["total_output_tokens"],
+                    "total_duration_ms": seed_agg["total_duration_ms"],
+                    "total_steps": seed_agg["total_steps"],
+                }
+            )
+        self._event_bus.publish("model_started", model_started_payload)
 
         client = self._client_factory(model_cfg)
         all_attempts: list[LevelAttemptResult] = []
         total_max_score = 0.0
         model_interrupted = False
 
-        for plugin, puzzles in game_items:
+        for (plugin, puzzles), (
+            run_id,
+            existing_runs,
+            latest_by_level_id,
+            game_max_score,
+        ) in zip(game_items, preloaded_games):
             game_id = plugin.meta.id
             # planned_count: levels selected for this invocation (may be a --tier/--levels subset).
             # expected_count: the game's FULL suite size; a run is only is_complete when it covers all.
             planned_count = len(puzzles)
             expected_count = max(meta.expected_counts.get(game_id, 0), planned_count)
 
-            run_id: str | None = None
-            existing_runs: list[dict[str, Any]] = []
-            latest_by_level_id: dict[str, LevelAttemptResult] = {}
-            if is_resume:
-                existing_runs = self._db.query_all_runs(
-                    batch_id=batch_id,
-                    game_id=game_id,
-                    model=model_cfg.llm_model,
-                    thinking=model_cfg.thinking,
-                )
-                if existing_runs:
-                    run_id = str(existing_runs[0]["run_id"])
-                    prior_rows = self._db.query_attempts(run_id=run_id)
-                    for row in prior_rows:
-                        att = _attempt_from_db_row(row)
-                        latest_by_level_id[att.level_id] = att
-
             run_rules_version = effective_rules_version(plugin.meta.rules_version)
-            tier_weight_by_level: dict[str, float] = {
-                p.id: float(TIER_MAX_SCORES[p.tier]) for p in puzzles
-            }
-            for lid, att in latest_by_level_id.items():
-                tier_weight_by_level.setdefault(
-                    lid, max(float(TIER_MAX_SCORES.get(att.tier, 0.0)), float(att.score))
-                )
-            game_max_score = round(float(sum(tier_weight_by_level.values())), 4)
-            if existing_runs:
-                game_max_score = max(
-                    game_max_score,
-                    float(existing_runs[0].get("max_weighted_score") or 0.0),
-                )
             total_max_score += game_max_score
 
             if model_interrupted:
@@ -745,6 +790,8 @@ class Orchestrator:
                 "weighted_score": stats.weighted_score,
                 "max_weighted_score": stats.max_weighted_score,
                 "total_input_tokens": stats.total_input_tokens,
+                "cache_read_tokens": stats.cache_read_tokens,
+                "cache_creation_tokens": stats.cache_creation_tokens,
                 "total_output_tokens": stats.total_output_tokens,
                 "total_tokens": stats.total_tokens,
                 "total_duration_ms": stats.total_duration_ms,
@@ -776,6 +823,7 @@ class Orchestrator:
 
         is_resume = resume_batch_id is not None
         batch_id = resume_batch_id or uuid.uuid4().hex[:16]
+        self.last_batch_id = batch_id
         existing_batch = self._db.get_batch(batch_id) if is_resume else None
         started_at = (
             str(existing_batch["started_at"])

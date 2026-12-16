@@ -278,6 +278,36 @@ export class LiveSocketClient {
       slot.llm_type = String(payload.llm_type ?? slot.llm_type);
       slot.games = Array.isArray(payload.games) ? (payload.games as string[]) : slot.games;
       slot.total_levels = Number(payload.total_levels ?? slot.total_levels);
+      if (payload.passed_count !== undefined && payload.passed_count !== null) {
+        slot.passed_levels = Number(payload.passed_count);
+      }
+      if (payload.completed_count !== undefined && payload.completed_count !== null) {
+        slot.completed_levels = Number(payload.completed_count);
+      }
+      if (payload.weighted_score !== undefined && payload.weighted_score !== null) {
+        slot.weighted_score = Number(payload.weighted_score);
+      }
+      if (payload.max_weighted_score !== undefined && payload.max_weighted_score !== null) {
+        slot.max_weighted_score = Number(payload.max_weighted_score);
+      }
+      if (payload.total_input_tokens !== undefined && payload.total_input_tokens !== null) {
+        slot.model_input_tokens = Number(payload.total_input_tokens);
+      }
+      if (payload.cache_read_tokens !== undefined && payload.cache_read_tokens !== null) {
+        slot.model_cache_read_tokens = Number(payload.cache_read_tokens);
+      }
+      if (payload.cache_creation_tokens !== undefined && payload.cache_creation_tokens !== null) {
+        slot.model_cache_creation_tokens = Number(payload.cache_creation_tokens);
+      }
+      if (payload.total_output_tokens !== undefined && payload.total_output_tokens !== null) {
+        slot.model_output_tokens = Number(payload.total_output_tokens);
+      }
+      if (payload.total_duration_ms !== undefined && payload.total_duration_ms !== null) {
+        slot.model_duration_ms = Number(payload.total_duration_ms);
+      }
+      if (payload.total_steps !== undefined && payload.total_steps !== null) {
+        slot.model_steps = Number(payload.total_steps);
+      }
       slot.status = "running";
       return;
     }
@@ -435,8 +465,8 @@ export class LiveSocketClient {
         lvl.truncated_turns = Number(payload.truncated_turns ?? lvl.truncated_turns);
         if (payload.snapshot && typeof payload.snapshot === "object") {
           lvl.snapshot = payload.snapshot as Snapshot;
-          this.callbacks.onFramesQueued?.(slotId, [lvl.snapshot]);
         }
+        this.callbacks.onFramesQueued?.(slotId, lvl.snapshot ? [lvl.snapshot] : [], true);
       }
       slot.last_finished_level = {
         game_id: String(payload.game_id ?? lvl?.game_id ?? ""),
@@ -461,6 +491,12 @@ export class LiveSocketClient {
       if (payload.weighted_score !== undefined) slot.weighted_score = Number(payload.weighted_score);
       if (payload.max_weighted_score !== undefined) slot.max_weighted_score = Number(payload.max_weighted_score);
       if (payload.total_input_tokens !== undefined) slot.model_input_tokens = Number(payload.total_input_tokens);
+      if (payload.cache_read_tokens !== undefined && payload.cache_read_tokens !== null) {
+        slot.model_cache_read_tokens = Number(payload.cache_read_tokens);
+      }
+      if (payload.cache_creation_tokens !== undefined && payload.cache_creation_tokens !== null) {
+        slot.model_cache_creation_tokens = Number(payload.cache_creation_tokens);
+      }
       if (payload.total_output_tokens !== undefined) slot.model_output_tokens = Number(payload.total_output_tokens);
       if (payload.total_duration_ms !== undefined) slot.model_duration_ms = Number(payload.total_duration_ms);
       if (payload.total_steps !== undefined) slot.model_steps = Number(payload.total_steps);

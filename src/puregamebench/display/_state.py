@@ -208,6 +208,26 @@ class LiveStateTracker:
                 slot.llm_type = str(payload.get("llm_type") or slot.llm_type)
                 slot.games = list(payload.get("games") or slot.games)
                 slot.total_levels = int(payload.get("total_levels") or slot.total_levels)
+                if payload.get("passed_count") is not None:
+                    slot.passed_levels = int(payload["passed_count"])
+                if payload.get("completed_count") is not None:
+                    slot.completed_levels = int(payload["completed_count"])
+                if payload.get("weighted_score") is not None:
+                    slot.weighted_score = float(payload["weighted_score"])
+                if payload.get("max_weighted_score") is not None:
+                    slot.max_weighted_score = float(payload["max_weighted_score"])
+                if payload.get("total_input_tokens") is not None:
+                    slot.model_input_tokens = int(payload["total_input_tokens"])
+                if payload.get("cache_read_tokens") is not None:
+                    slot.model_cache_read_tokens = int(payload["cache_read_tokens"])
+                if payload.get("cache_creation_tokens") is not None:
+                    slot.model_cache_creation_tokens = int(payload["cache_creation_tokens"])
+                if payload.get("total_output_tokens") is not None:
+                    slot.model_output_tokens = int(payload["total_output_tokens"])
+                if payload.get("total_duration_ms") is not None:
+                    slot.model_duration_ms = int(payload["total_duration_ms"])
+                if payload.get("total_steps") is not None:
+                    slot.model_steps = int(payload["total_steps"])
                 slot.status = "running"
                 return
 
@@ -420,6 +440,10 @@ class LiveStateTracker:
                     slot.max_weighted_score = float(payload["max_weighted_score"])
                 if payload.get("total_input_tokens") is not None:
                     slot.model_input_tokens = int(payload["total_input_tokens"])
+                if payload.get("cache_read_tokens") is not None:
+                    slot.model_cache_read_tokens = int(payload["cache_read_tokens"])
+                if payload.get("cache_creation_tokens") is not None:
+                    slot.model_cache_creation_tokens = int(payload["cache_creation_tokens"])
                 if payload.get("total_output_tokens") is not None:
                     slot.model_output_tokens = int(payload["total_output_tokens"])
                 if payload.get("total_duration_ms") is not None:

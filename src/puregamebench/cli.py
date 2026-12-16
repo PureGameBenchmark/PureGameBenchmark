@@ -7,12 +7,16 @@ from contextlib import ExitStack
 import copy
 from dataclasses import asdict
 import json
+from math import inf
 from pathlib import Path
 import signal
+import sqlite3
 import sys
 import threading
 from typing import Any
 import webbrowser
+
+from yaml import YAMLError
 
 from puregamebench.core.config import (
     EFFORT_LEVELS,
@@ -36,6 +40,7 @@ from puregamebench.core.protocol import (
     SCORING_RULES_VERSION,
     GamePlugin,
     PuzzleSpec,
+    TerminalReason,
 )
 from puregamebench.core.registry import GameRegistry
 from puregamebench.display import (
@@ -46,7 +51,7 @@ from puregamebench.display import (
     parse_display_modes,
     render_podium_ascii,
 )
-from puregamebench.storage.db import BenchmarkDB
+from puregamebench.storage.db import BenchmarkDB, backup_database, rename_model
 from puregamebench.storage.exporter import export_static_site, serve_static_site
 from puregamebench.suites.generator import generate_suite
 from puregamebench.suites.loader import load_suite, verify_suite
@@ -621,6 +626,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         event_bus = EventBus()
         web_server: WebLiveServer | None = None
         tui_active = "tui" in display_modes
+        orchestrator: Orchestrator | None = None
         summary: BatchSummary | None = None
         run_error: BaseException | None = None
 
@@ -721,6 +727,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
             if is_main and prev_sigint is not None:
                 signal.signal(signal.SIGINT, prev_sigint)
 
+        session_id: str | None = (
+            summary.batch_id
+            if summary is not None and summary.batch_id
+            else getattr(orchestrator, "last_batch_id", None) or args.resume
+        )
+
         if summary is not None:
             if web_server is not None and tui_active and not args.quiet:
                 print(f"Web live server closed ({web_server.url}).")
@@ -728,15 +740,50 @@ def _cmd_run(args: argparse.Namespace) -> int:
             if args.export_json:
                 _write_summary_json(Path(args.export_json), summary)
 
+            api_err_count = sum(
+                1
+                for m in summary.models
+                for att in getattr(m, "attempts", ())
+                if getattr(att, "terminal", None) == TerminalReason.API_ERROR
+            )
+
             if summary.interrupted or stop_event.is_set():
+                if session_id:
+                    print(f"Interrupted. Session ID: {session_id}", file=sys.stderr)
+                    if summary.interrupted or api_err_count > 0:
+                        print(f"Resume with: pgb run --resume {session_id}", file=sys.stderr)
                 return 130
             if summary.status == "failed":
+                if session_id:
+                    print(
+                        f"Benchmark failed. Session ID: {session_id}\n"
+                        f"Resume with: pgb run --resume {session_id}",
+                        file=sys.stderr,
+                    )
                 return 1
+            if api_err_count > 0 and session_id:
+                print(
+                    f"Warning: {api_err_count} level(s) ended with api_error. Session ID: {session_id}\n"
+                    f"Resume with: pgb run --resume {session_id}",
+                    file=sys.stderr,
+                )
             return 0
 
         if run_error is not None:
             print(f"Error during benchmark run: {run_error}", file=sys.stderr)
+            if session_id:
+                print(
+                    f"Session ID: {session_id}\n"
+                    f"Resume with: pgb run --resume {session_id}",
+                    file=sys.stderr,
+                )
             return 1
+        if session_id:
+            print(
+                f"Interrupted. Session ID: {session_id}\n"
+                f"Resume with: pgb run --resume {session_id}",
+                file=sys.stderr,
+            )
         return 130 if stop_event.is_set() else 1
 
 
@@ -915,8 +962,34 @@ def _load_optional_price_map(config_path: Path) -> dict[str, tuple[float, float]
         return {}
     try:
         return build_model_price_map(load_models(config_path))
-    except (OSError, ValueError):
+    except (OSError, ValueError, KeyError, YAMLError):
         return {}
+
+
+def _fill_saved_batch_prices(
+    db: BenchmarkDB, price_map: dict[str, tuple[float, float]]
+) -> None:
+    # Batches are newest first, so the first valid historical price wins.
+    for batch in db.query_batches():
+        try:
+            ranking = json.loads(batch["ranking_json"] or "[]")
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(ranking, list):
+            continue
+        for entry in ranking:
+            if not isinstance(entry, dict):
+                continue
+            model = entry.get("model")
+            if not isinstance(model, str) or model in price_map:
+                continue
+            try:
+                in_price = float(entry.get("input_price_per_1m"))
+                out_price = float(entry.get("output_price_per_1m"))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if 0 <= in_price < inf and 0 <= out_price < inf:
+                price_map[model] = (in_price, out_price)
 
 
 def _attach_cost_fields(
@@ -947,6 +1020,8 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
     paths = resolve_paths(config=getattr(args, "config", None), data_dir=args.data_dir)
     price_map = _load_optional_price_map(paths.config_path)
     with BenchmarkDB(paths.db_path) as db:
+        price_map.update(db.query_renamed_model_prices())
+        _fill_saved_batch_prices(db, price_map)
         if args.suite == "official" and not args.include_incomplete:
             manifest_games = _load_official_manifest_games(paths)
             active_sv = _load_active_official_suite_version(paths)
@@ -1166,6 +1241,30 @@ def _cmd_leaderboard_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_leaderboard_rename(args: argparse.Namespace) -> int:
+    paths = resolve_paths(config=args.config, data_dir=args.data_dir)
+    price = _load_optional_price_map(paths.config_path).get(args.old)
+    try:
+        run_count = rename_model(paths.db_path, args.old, args.new, price=price)
+    except (OSError, sqlite3.Error, ValueError) as exc:
+        print(f"Error renaming model in {paths.db_path}: {exc}", file=sys.stderr)
+        return 1
+    print(f"Renamed {args.old!r} to {args.new!r} ({run_count} runs updated)")
+    return 0
+
+
+def _cmd_leaderboard_backup(args: argparse.Namespace) -> int:
+    paths = resolve_paths(data_dir=args.data_dir)
+    output = Path(args.output).expanduser()
+    try:
+        backup_database(paths.db_path, output)
+    except (OSError, sqlite3.Error, ValueError) as exc:
+        print(f"Error backing up {paths.db_path}: {exc}", file=sys.stderr)
+        return 1
+    print(f"Backed up {paths.db_path} to {output}")
+    return 0
+
+
 def _cmd_db_import_legacy(args: argparse.Namespace) -> int:
     paths = resolve_paths(data_dir=args.data_dir)
     results_dir = Path(args.dir).expanduser().resolve()
@@ -1287,7 +1386,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver.set_defaults(handler=_cmd_verify_suite)
 
     # leaderboard
-    p_lb = sub.add_parser("leaderboard", help="Query, build, or serve the static leaderboard")
+    p_lb = sub.add_parser("leaderboard", help="View, publish, or manage leaderboard data")
     lb_sub = p_lb.add_subparsers(dest="lb_command", required=True)
 
     p_lb_show = lb_sub.add_parser("show", help="Show leaderboard rankings in terminal")
@@ -1314,6 +1413,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_lb_serve.add_argument("--port", type=int, default=8080)
     p_lb_serve.add_argument("--data-dir", default=None)
     p_lb_serve.set_defaults(handler=_cmd_leaderboard_serve)
+
+    p_lb_rename = lb_sub.add_parser("rename", help="Rename a model in saved benchmark results")
+    p_lb_rename.add_argument("old", metavar="OLD", help="Exact model name in the database")
+    p_lb_rename.add_argument("new", metavar="NEW", help="New model name")
+    p_lb_rename.add_argument("--config", default=None, help="Path to config.yaml for the original llm_price")
+    p_lb_rename.add_argument("--data-dir", default=None, help="Path to data directory")
+    p_lb_rename.set_defaults(handler=_cmd_leaderboard_rename)
+
+    p_lb_backup = lb_sub.add_parser("backup", help="Export the full benchmark database as SQL.gz")
+    p_lb_backup.add_argument("output", metavar="OUTPUT.sql.gz", help="New backup file")
+    p_lb_backup.add_argument("--data-dir", default=None, help="Path to data directory")
+    p_lb_backup.set_defaults(handler=_cmd_leaderboard_backup)
 
     # db
     p_db = sub.add_parser("db", help="Database maintenance and legacy import utilities")

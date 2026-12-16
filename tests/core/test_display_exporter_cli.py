@@ -1,12 +1,15 @@
 """Tests for display backends (headless, TUI, WebLiveServer), static exporter, CLI, and run.py."""
 from __future__ import annotations
 
+from contextlib import closing
+import gzip
 import importlib.util
 from io import StringIO
 import json
 from pathlib import Path
 import random
 import signal
+import sqlite3
 import stat
 import subprocess
 import sys
@@ -1292,7 +1295,7 @@ def test_cli_run_missing_websockets_exits_with_install_hint(
 
 
 def test_cli_run_sigint_sets_stop_event_and_returns_130(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     from puregamebench import cli
 
@@ -1354,6 +1357,9 @@ def test_cli_run_sigint_sets_stop_event_and_returns_130(
     )
     assert observed_stop["set"] is True
     assert rc == 130
+    err = capsys.readouterr().err
+    assert "b_int" in err
+    assert "pgb run --resume b_int" in err
 
 
 def test_cli_leaderboard_show_build_serve(
@@ -1402,6 +1408,120 @@ def test_cli_leaderboard_show_build_serve(
     )
     assert rc_serve == 0
     assert served_calls == [(out_site, "127.0.0.1", 9123)]
+
+
+def test_cli_leaderboard_rename_updates_runs_and_batch_metadata(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from puregamebench import cli
+
+    data_dir = tmp_path / "data"
+    data_args = ["--data-dir", str(data_dir)]
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        "- llm_model: claude-opus\n"
+        "  llm_base_url: https://example.invalid/v1\n"
+        "  llm_type: anthropic_message\n"
+        "  llm_price: 2/10\n",
+        encoding="utf-8",
+    )
+    rename = ["leaderboard", "rename", "--config", str(config), "claude-opus"]
+    new_model = "provider/新模型's"
+    with BenchmarkDB(data_dir / "benchmark.db") as db:
+        _seed_sample_db(db, data_dir / "replays", data_dir / "logs")
+        db.upsert_batch(
+            "batch_off_1", status="complete",
+            ranking=[{"model": "claude-opus", "note": "claude-opus", "weighted_score": 1.0}],
+        )
+        db.upsert_batch("batch_pending", models=[{"model": "pending-model"}])
+        before_runs = db.query_all_runs()
+        before_attempts = db.query_attempts()
+
+        assert cli.main([*rename, "gpt-4o", *data_args]) == 1
+        assert cli.main([*rename, "pending-model", *data_args]) == 1
+        assert db.query_all_runs() == before_runs
+
+        assert cli.main([*rename, new_model, *data_args]) == 0
+        assert db.query_all_runs() == [
+            {**run, "model": new_model} if run["model"] == "claude-opus" else run
+            for run in before_runs
+        ]
+        assert db.query_attempts() == before_attempts
+        batch = db.get_batch("batch_off_1")
+        assert batch is not None
+        assert {entry["model"] for entry in json.loads(batch["models_json"])} == {new_model}
+        assert json.loads(batch["ranking_json"]) == [
+            {"model": new_model, "note": "claude-opus", "weighted_score": 1.0}
+        ]
+        assert cli.main([*rename, "another-model", *data_args]) == 1
+        assert db.query_official_leaderboard()["leaderboard"][0]["model"] == new_model
+
+        assert cli.main([
+            "leaderboard", "rename", new_model, "final-name", *data_args,
+            "--config", str(tmp_path / "missing.yaml"),
+        ]) == 0
+
+    capsys.readouterr()
+    assert cli.main([
+        "leaderboard", "show", "--json", *data_args, "--config", str(tmp_path / "missing.yaml"),
+    ]) == 0
+    board = json.loads(capsys.readouterr().out)["leaderboard"]
+    assert board[0]["model"] == "final-name"
+    assert board[0]["input_price_per_1m"] == 2
+    assert board[0]["output_price_per_1m"] == 10
+    assert board[0]["total_cost_usd"] == pytest.approx(0.002)
+
+
+def test_cli_leaderboard_show_uses_saved_price_after_earlier_rename(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from puregamebench import cli
+
+    data_dir = tmp_path / "data"
+    with BenchmarkDB(data_dir / "benchmark.db") as db:
+        _seed_sample_db(db, data_dir / "replays", data_dir / "logs")
+        db.upsert_batch(
+            "batch_custom_1", status="complete",
+            ranking=[{"model": "gpt-4o", "input_price_per_1m": 0.15, "output_price_per_1m": 0.60}],
+        )
+
+    assert cli.main([
+        "leaderboard", "show", "--suite", "custom", "--json",
+        "--data-dir", str(data_dir), "--config", str(tmp_path / "missing.yaml"),
+    ]) == 0
+    entry = json.loads(capsys.readouterr().out)["leaderboard"][0]
+    assert entry["input_price_per_1m"] == 0.15
+    assert entry["output_price_per_1m"] == 0.60
+    assert entry["total_cost_usd"] == pytest.approx(0.000093)
+
+
+def test_cli_leaderboard_backup_restores_full_database(tmp_path: Path) -> None:
+    from puregamebench import cli
+
+    data_dir = tmp_path / "data"
+    output = tmp_path / "backups" / "b1.sql.gz"
+    backup = ["leaderboard", "backup", str(output), "--data-dir", str(data_dir)]
+    assert cli.main(backup) == 1
+    assert not data_dir.exists()
+    assert not output.exists()
+
+    db_path = data_dir / "benchmark.db"
+    with BenchmarkDB(db_path) as db:
+        _seed_sample_db(db, data_dir / "replays", data_dir / "logs")
+        assert db_path.with_name("benchmark.db-wal").stat().st_size > 0
+        assert cli.main(backup) == 0
+
+    dump = gzip.open(output, "rt", encoding="utf-8")
+    with dump, closing(sqlite3.connect(":memory:")) as restored:
+        restored.executescript(dump.read())
+        with closing(sqlite3.connect(db_path)) as source:
+            assert list(restored.iterdump()) == list(source.iterdump())
+        assert restored.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    original_backup = output.read_bytes()
+    assert cli.main(backup) == 1
+    assert output.read_bytes() == original_backup
+    assert list(output.parent.iterdir()) == [output]
 
 
 def test_python_m_puregamebench_runs_help() -> None:
@@ -2913,3 +3033,160 @@ def test_cli_run_default_and_all_exclude_opt_in_games_and_allow_explicit(
     assert cli.main(["list-games"]) == 0
     table_out = capsys.readouterr().out
     assert "opt-in" in table_out
+
+
+def test_cli_run_prints_session_id_on_error_keyboard_interrupt_and_api_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from puregamebench import cli
+    from puregamebench.core.orchestrator import ModelBatchStats
+    from puregamebench.core.runner import LevelAttemptResult
+
+    reg = _make_fake_registry()
+    monkeypatch.setattr(cli, "_build_registry", lambda: reg)
+    custom_dir = tmp_path / "custom"
+    generate_suite(reg, custom_dir, "custom", ["fake"], per_tier=1, seed=11, max_workers=1)
+
+    cfg_path = tmp_path / "config.yaml"
+    cfg_path.write_text(
+        "- llm_model: mock-m1\n"
+        "  llm_base_url: https://example.invalid/v1\n"
+        "  llm_auth_token: tok\n"
+        "  llm_type: openai_completion\n",
+        encoding="utf-8",
+    )
+    base_args = [
+        "run",
+        "--games",
+        "fake",
+        "--models",
+        "mock-m1",
+        "--suite",
+        "custom",
+        "--display",
+        "none",
+        "--quiet",
+        "--config",
+        str(cfg_path),
+        "--data-dir",
+        str(tmp_path / "data"),
+        "--custom-dir",
+        str(custom_dir),
+    ]
+
+    # 1. Uncaught worker exception (summary is None; session ID read from orchestrator.last_batch_id)
+    class _CrashOrchestrator:
+        def __init__(self, *args, **kwargs):
+            self.last_batch_id = None
+
+        def run_batch(self, models, games_and_puzzles, suite_meta=None, display_concurrency=3, resume_batch_id=None, stop_event=None):
+            self.last_batch_id = "b_crash_01"
+            raise RuntimeError("boom disk full")
+
+    monkeypatch.setattr(cli, "Orchestrator", _CrashOrchestrator)
+    capsys.readouterr()
+    rc_err = cli.main(base_args)
+    assert rc_err == 1
+    err_crash = capsys.readouterr().err
+    assert "boom disk full" in err_crash
+    assert "Session ID: b_crash_01" in err_crash
+    assert "pgb run --resume b_crash_01" in err_crash
+
+    # 2. Direct KeyboardInterrupt escaping run_batch (summary is None)
+    class _KbdIntOrchestrator:
+        def __init__(self, *args, **kwargs):
+            self.last_batch_id = None
+
+        def run_batch(self, models, games_and_puzzles, suite_meta=None, display_concurrency=3, resume_batch_id=None, stop_event=None):
+            self.last_batch_id = "b_kbd_02"
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "Orchestrator", _KbdIntOrchestrator)
+    capsys.readouterr()
+    rc_kbd = cli.main(base_args)
+    assert rc_kbd == 130
+    err_kbd = capsys.readouterr().err
+    assert "Session ID: b_kbd_02" in err_kbd
+    assert "pgb run --resume b_kbd_02" in err_kbd
+
+    # 3. Completed batch with failed status
+    class _FailedStatusOrchestrator:
+        def __init__(self, *args, **kwargs):
+            self.last_batch_id = None
+
+        def run_batch(self, models, games_and_puzzles, suite_meta=None, display_concurrency=3, resume_batch_id=None, stop_event=None):
+            self.last_batch_id = "b_fail_03"
+            return BatchSummary(
+                batch_id="b_fail_03",
+                status="failed",
+                interrupted=False,
+                suite_type="custom",
+                suite_id=suite_meta.suite_id,
+                games=["fake"],
+                models=[],
+                ranking=[],
+            )
+
+    monkeypatch.setattr(cli, "Orchestrator", _FailedStatusOrchestrator)
+    capsys.readouterr()
+    rc_fail = cli.main(base_args)
+    assert rc_fail == 1
+    err_fail = capsys.readouterr().err
+    assert "Session ID: b_fail_03" in err_fail
+    assert "pgb run --resume b_fail_03" in err_fail
+
+    # 4. Completed batch with api_error level attempt prints warning + session ID
+    class _ApiErrOrchestrator:
+        def __init__(self, *args, **kwargs):
+            self.last_batch_id = None
+
+        def run_batch(self, models, games_and_puzzles, suite_meta=None, display_concurrency=3, resume_batch_id=None, stop_event=None):
+            self.last_batch_id = "b_apierr_04"
+            return BatchSummary(
+                batch_id="b_apierr_04",
+                status="complete",
+                interrupted=False,
+                suite_type="custom",
+                suite_id=suite_meta.suite_id,
+                games=["fake"],
+                models=[
+                    ModelBatchStats(
+                        model="mock-m1",
+                        thinking="max",
+                        attempts=[
+                            LevelAttemptResult(
+                                attempt_id="a1",
+                                run_id="r1",
+                                game_id="fake",
+                                level_id="fake-easy-01",
+                                puzzle_hash="ph",
+                                tier="easy",
+                                passed=False,
+                                score=0.0,
+                                terminal=TerminalReason.API_ERROR,
+                                steps=0,
+                                tool_calls=0,
+                                chances_used=1,
+                                input_tokens=0,
+                                cache_read_tokens=0,
+                                cache_creation_tokens=0,
+                                output_tokens=0,
+                                duration_ms=0,
+                                truncated_turns=0,
+                                replay_relpath=None,
+                                raw_log_relpath=None,
+                            )
+                        ],
+                    )
+                ],
+                ranking=[],
+            )
+
+    monkeypatch.setattr(cli, "Orchestrator", _ApiErrOrchestrator)
+    capsys.readouterr()
+    rc_api = cli.main(base_args)
+    assert rc_api == 0
+    err_api = capsys.readouterr().err
+    assert "1 level(s) ended with api_error" in err_api
+    assert "Session ID: b_apierr_04" in err_api
+    assert "pgb run --resume b_apierr_04" in err_api
