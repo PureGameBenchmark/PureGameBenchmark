@@ -258,6 +258,7 @@ def run_cli_level(
             repo_root=resolved_repo_root,
             meta_json=meta_json,
             python_executable=sys.executable,
+            allowed_tools=tuple(sorted(allowed_tools)),
         )
 
         effective_cwd = backend.prepare_sandbox(sandbox, target)

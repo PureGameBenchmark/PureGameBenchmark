@@ -144,7 +144,11 @@ def test_codex_build_command_flags_and_effort_mapping(tmp_path: Path) -> None:
     assert backend.backend_name == "codex"
     assert backend.llm_type == LLM_TYPE_CODEX
     assert backend.agent == AGENT_CODEX
-    assert len(CODEX_DISABLED_FEATURES) == 27
+    assert len(CODEX_DISABLED_FEATURES) == 26
+    assert "code_mode_host" not in CODEX_DISABLED_FEATURES
+
+    # Verify allowed_tools emits enabled_tools + per-tool approval_mode="approve"
+    sandbox.allowed_tools = ("guess", "restart")
 
     target_max = parse_target_spec("codex:gpt-6.2-sol@max")
     eff_work = backend.prepare_sandbox(sandbox, target_max)
@@ -191,6 +195,9 @@ def test_codex_build_command_flags_and_effort_mapping(tmp_path: Path) -> None:
         "puregamebench_cli.mcp_server",
     ]
     assert parsed_toml["mcp_servers"]["game"]["env"]["PGB_CLI_META_JSON"] == sandbox.meta_json
+    assert parsed_toml["mcp_servers"]["game"]["enabled_tools"] == ["guess", "restart"]
+    assert parsed_toml["mcp_servers"]["game"]["tools"]["guess"]["approval_mode"] == "approve"
+    assert parsed_toml["mcp_servers"]["game"]["tools"]["restart"]["approval_mode"] == "approve"
 
     assert "--ignore-user-config" in post_exec
     assert "--ignore-rules" in post_exec
@@ -1099,6 +1106,68 @@ def test_doctor_check_offline_missing_and_fake_binaries(tmp_path: Path) -> None:
     assert rep_codex["installed"] is True
     assert rep_codex["ok"] is True
     assert rep_codex["version"] == "codex-cli 0.178.0"
-    assert rep_codex["disabled_features_total"] == 27
-    assert rep_codex["known_features_matched"] == 27
+    assert rep_codex["disabled_features_total"] == len(CODEX_DISABLED_FEATURES)
+    assert rep_codex["known_features_matched"] == len(CODEX_DISABLED_FEATURES)
     assert rep_codex["missing_features"] == []
+
+
+def test_codex_code_mode_only_exec_transport_audit_and_warnings(tmp_path: Path) -> None:
+    """Codex 0.178.0 code_mode_only wraps MCP calls in exec + event_msg/McpToolCall."""
+    def _dump(path: Path, rows: list[dict]) -> None:
+        path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+
+    backend = CodexBackend(codex_home=tmp_path / ".codex")
+
+    # 1. Authorized exec calling only tools.mcp__game__guess + warning item ignored
+    rollout_ok = tmp_path / "rollout_ok.jsonl"
+    _dump(
+        rollout_ok,
+        [
+            {"timestamp": "2026-12-16T17:19:10.000Z", "type": "session_meta", "payload": {"id": "thr-cm-1", "cli_version": "0.178.0"}},
+            {"timestamp": "2026-12-16T17:19:11.000Z", "type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec", "call_id": "c_disc", "input": 'text(ALL_TOOLS.filter(x => x.name.includes("game")))'}},
+            {"timestamp": "2026-12-16T17:19:11.100Z", "type": "response_item", "payload": {"type": "custom_tool_call_output", "call_id": "c_disc", "output": "ok"}},
+            {"timestamp": "2026-12-16T17:19:12.000Z", "type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec", "call_id": "c_play", "input": 'await tools.mcp__game__guess({code: ["R","G","B","Y"]})'}},
+            {"timestamp": "2026-12-16T17:19:12.050Z", "type": "event_msg", "payload": {"type": "item_completed", "item": {"type": "McpToolCall", "id": "exec-1", "server": "game", "tool": "guess", "arguments": {"code": ["R", "G", "B", "Y"]}, "status": "completed", "result": {"content": [{"type": "text", "text": "B:4 W:0"}]}}}},
+            {"timestamp": "2026-12-16T17:19:12.100Z", "type": "response_item", "payload": {"type": "custom_tool_call_output", "call_id": "c_play", "output": "done"}},
+            {"timestamp": "2026-12-16T17:19:12.200Z", "type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": {"input_tokens": 2000, "cached_input_tokens": 1200, "output_tokens": 60}}}},
+        ],
+    )
+    stdout_ok = tmp_path / "stdout_ok.jsonl"
+    _dump(
+        stdout_ok,
+        [
+            {"type": "thread.started", "thread_id": "thr-cm-1"},
+            {"type": "item.completed", "item": {"id": "w0", "type": "error", "severity": "warning", "message": "Non-fatal feature warning"}},
+            {"type": "item.completed", "item": {"id": "i0", "type": "tool_call", "tool": "exec"}},
+            {"type": "item.completed", "item": {"id": "i1", "type": "mcp_tool_call", "server": "game", "tool": "guess", "arguments": {"code": ["R", "G", "B", "Y"]}}},
+            {"type": "turn.completed", "usage": {"input_tokens": 2000, "cached_input_tokens": 1200, "output_tokens": 60}},
+        ],
+    )
+    stderr_empty = tmp_path / "stderr_ok.log"
+    stderr_empty.write_text("", encoding="utf-8")
+
+    sess_ok = backend.parse_session(
+        rollout_ok, stdout_ok, stderr_empty, allowed_tools={"guess"}, exit_code=0
+    )
+    assert sess_ok.disallowed_tools == []
+    assert sess_ok.error_kind == "none"
+    game_calls = [tc for t in sess_ok.turns for tc in t.tool_calls]
+    assert len(game_calls) == 1
+    assert game_calls[0].tool_name == "guess"
+    assert game_calls[0].is_game_tool is True
+    assert game_calls[0].input == {"code": ["R", "G", "B", "Y"]}
+
+    # 2. Unauthorized exec calling non-game tools.exec_command or collaboration.spawn_agent MUST hard-fail
+    rollout_bad = tmp_path / "rollout_bad.jsonl"
+    _dump(
+        rollout_bad,
+        [
+            {"timestamp": "2026-12-16T17:20:00.000Z", "type": "session_meta", "payload": {"id": "thr-cm-2"}},
+            {"timestamp": "2026-12-16T17:20:01.000Z", "type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec", "call_id": "c_bad", "input": 'await tools.exec_command({cmd:"ls"}); await collaboration.spawn_agent({});'}},
+        ],
+    )
+    sess_bad = backend.parse_session(
+        rollout_bad, stdout_ok, stderr_empty, allowed_tools={"guess"}, exit_code=0
+    )
+    assert "exec:exec_command" in sess_bad.disallowed_tools
+    assert "exec:collaboration.spawn_agent" in sess_bad.disallowed_tools

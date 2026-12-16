@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import tempfile
 from typing import Any
@@ -63,7 +64,6 @@ CODEX_DISABLED_FEATURES: tuple[str, ...] = (
     "sleep_tool",
     "goals",
     "view_image",
-    "code_mode_host",
     "mcp_connection_sharing",
     "skill_mcp_dependency_install",
 )
@@ -99,6 +99,61 @@ _CODEX_ALWAYS_DISALLOWED_ITEM_TYPES: frozenset[str] = frozenset(
         "collab_tool_call",
     }
 )
+
+
+_CODEX_CODE_MODE_TOOL_DOT_RE = re.compile(r"\btools\s*\.\s*([A-Za-z_][A-Za-z0-9_]*)")
+_CODEX_CODE_MODE_TOOL_BRACKET_RE = re.compile(r"""\btools\s*\[\s*['"]([^'"]+)['"]\s*\]""")
+_CODEX_CODE_MODE_COLLAB_RE = re.compile(r"\bcollaboration\s*\.\s*([A-Za-z_][A-Za-z0-9_]*)")
+_CODEX_ROLLOUT_DISALLOWED_ITEM_TYPES: frozenset[str] = frozenset(
+    {
+        "WebSearch",
+        "WebSearchCall",
+        "LocalShellCall",
+        "ShellCall",
+        "CommandExecution",
+        "ComputerCall",
+        "FileSearch",
+        "FileSearchCall",
+        "FileChange",
+        "CodeInterpreter",
+        "CodeInterpreterCall",
+        "ImageGeneration",
+        "ImageGenerationCall",
+        "ApplyPatchCall",
+        "CollabToolCall",
+    }
+)
+
+
+def _audit_codex_code_mode_exec(
+    script: str,
+    *,
+    server_name: str,
+    allowed_tools: Collection[str] | None,
+) -> list[str]:
+    """Audit JS code inside Codex ``code_mode_only`` ``exec`` transport calls.
+
+    In Codex 0.178.0+, all catalog models have ``tool_mode == "code_mode_only"``
+    and MUST invoke MCP tools through the built-in ``exec`` V8 host. Any
+    referenced ``tools.<name>`` or ``collaboration.<name>`` outside the game
+    MCP whitelist is flagged as a policy violation.
+    """
+    violations: list[str] = []
+    for match in _CODEX_CODE_MODE_COLLAB_RE.finditer(script):
+        append_unique(violations, f"exec:collaboration.{match.group(1)}")
+    for pattern in (_CODEX_CODE_MODE_TOOL_DOT_RE, _CODEX_CODE_MODE_TOOL_BRACKET_RE):
+        for match in pattern.finditer(script):
+            ident = match.group(1).strip()
+            if not ident:
+                continue
+            is_game, _ = normalize_tool_name(
+                ident,
+                server_name=server_name,
+                allowed_tools=allowed_tools,
+            )
+            if not is_game:
+                append_unique(violations, f"exec:{ident}")
+    return violations
 
 
 def _toml_str(value: str) -> str:
@@ -362,6 +417,14 @@ class CodexBackend:
                 f"mcp_servers.{srv}.tool_timeout_sec={self.tool_timeout_sec}",
             ]
         )
+        if sandbox.allowed_tools:
+            config_overrides.append(
+                f"mcp_servers.{srv}.enabled_tools={_toml_str_list(sandbox.allowed_tools)}"
+            )
+            for tool_name in sandbox.allowed_tools:
+                config_overrides.append(
+                    f"mcp_servers.{srv}.tools.{tool_name}.approval_mode=\"approve\""
+                )
 
         cmd: list[str] = [self.executable]
         for override in config_overrides:
@@ -468,6 +531,8 @@ class CodexBackend:
             return None
 
         if item_type == "error":
+            if str(item.get("severity") or "").strip().lower() == "warning":
+                return None
             return extract_error_text(item)
 
         if item_type == "mcp_tool_call":
@@ -479,8 +544,15 @@ class CodexBackend:
             )
             return None
 
-        if item_type in ("function_call", "custom_tool_call"):
-            raw_name = str(item.get("name") or item_type).strip()
+        if item_type in ("function_call", "custom_tool_call", "tool_call"):
+            if isinstance(item.get("server"), str) and str(item.get("server")).strip():
+                raw_name = _combine_mcp_tool_name(item)
+            else:
+                raw_name = str(item.get("tool") or item.get("name") or item_type).strip()
+            if item_type == "tool_call" and raw_name == "exec":
+                # Codex 0.178.0 code_mode_only MCP transport wrapper; nested
+                # mcp_tool_call/non-game items and rollout JS body are audited directly.
+                return None
             self._audit_named_tool(
                 raw_name,
                 allowed_tools=allowed_tools,
@@ -638,9 +710,52 @@ class CodexBackend:
                         fallback_rollout_deltas.append(
                             (target_idx, _extract_openai_usage(usage_obj))
                         )
+                elif ev_type == "item_completed":
+                    ev_item = payload_map.get("item")
+                    if isinstance(ev_item, Mapping):
+                        ev_itype = str(ev_item.get("type") or "").strip()
+                        if ev_itype in ("McpToolCall", "mcp_tool_call"):
+                            acc = current_turn if current_turn is not None else _ensure_turn(ts_ms)
+                            acc.observe_timestamp(ts_ms)
+                            raw_name = _combine_mcp_tool_name(ev_item)
+                            call_id = str(ev_item.get("call_id") or ev_item.get("id") or "")
+                            tool_input = coerce_tool_input(
+                                ev_item.get("arguments")
+                                if "arguments" in ev_item
+                                else ev_item.get("input")
+                            )
+                            is_game, norm_name = self._audit_named_tool(
+                                raw_name,
+                                allowed_tools=allowed_tools,
+                                disallowed_tools=disallowed_tools,
+                            )
+                            inline_res: str | None = None
+                            if ev_item.get("result") is not None:
+                                inline_res = extract_text_from_value(ev_item.get("result"))
+                            elif ev_item.get("output") is not None:
+                                inline_res = extract_text_from_value(ev_item.get("output"))
+                            tc = acc.add_tool_call(
+                                ParsedToolCall(
+                                    call_id=call_id,
+                                    raw_name=raw_name,
+                                    tool_name=norm_name,
+                                    is_game_tool=is_game,
+                                    input=tool_input,
+                                    result=inline_res,
+                                )
+                            )
+                            acc.raw_items.append(dict(ev_item))
+                            if call_id:
+                                tool_calls_by_id[call_id] = tc
+                        elif (
+                            ev_itype in _CODEX_ROLLOUT_DISALLOWED_ITEM_TYPES
+                            or ev_itype.lower() in _CODEX_ALWAYS_DISALLOWED_ITEM_TYPES
+                        ):
+                            append_unique(disallowed_tools, ev_itype)
                 elif ev_type in ("error", "stream_error"):
-                    err_text = extract_error_text(payload_map)
-                    _record_structured_error(err_text)
+                    if str(payload_map.get("severity") or "").strip().lower() != "warning":
+                        err_text = extract_error_text(payload_map)
+                        _record_structured_error(err_text)
                 continue
 
             if rec_type != "response_item" or not payload_map:
@@ -725,28 +840,57 @@ class CodexBackend:
                 acc = _ensure_turn(ts_ms)
                 raw_name = str(payload_map.get("name") or "custom_tool_call").strip()
                 call_id = str(payload_map.get("call_id") or payload_map.get("id") or "")
-                tool_input = coerce_tool_input(
+                raw_payload_input = (
                     payload_map.get("input")
                     if "input" in payload_map
                     else payload_map.get("arguments")
                 )
-                is_game, norm_name = self._audit_named_tool(
-                    raw_name,
-                    allowed_tools=allowed_tools,
-                    disallowed_tools=disallowed_tools,
-                )
-                tc = acc.add_tool_call(
-                    ParsedToolCall(
-                        call_id=call_id,
-                        raw_name=raw_name,
-                        tool_name=norm_name,
-                        is_game_tool=is_game,
-                        input=tool_input,
-                    )
-                )
+                tool_input = coerce_tool_input(raw_payload_input)
                 acc.raw_items.append(dict(payload_map))
-                if call_id:
-                    tool_calls_by_id[call_id] = tc
+                if raw_name == "exec":
+                    script_text = (
+                        raw_payload_input
+                        if isinstance(raw_payload_input, str)
+                        else json.dumps(raw_payload_input, ensure_ascii=False)
+                        if raw_payload_input is not None
+                        else ""
+                    )
+                    violations = _audit_codex_code_mode_exec(
+                        script_text,
+                        server_name=self.server_name,
+                        allowed_tools=allowed_tools,
+                    )
+                    if violations:
+                        for v in violations:
+                            append_unique(disallowed_tools, v)
+                        tc = acc.add_tool_call(
+                            ParsedToolCall(
+                                call_id=call_id,
+                                raw_name=raw_name,
+                                tool_name=violations[0],
+                                is_game_tool=False,
+                                input=tool_input,
+                            )
+                        )
+                        if call_id:
+                            tool_calls_by_id[call_id] = tc
+                else:
+                    is_game, norm_name = self._audit_named_tool(
+                        raw_name,
+                        allowed_tools=allowed_tools,
+                        disallowed_tools=disallowed_tools,
+                    )
+                    tc = acc.add_tool_call(
+                        ParsedToolCall(
+                            call_id=call_id,
+                            raw_name=raw_name,
+                            tool_name=norm_name,
+                            is_game_tool=is_game,
+                            input=tool_input,
+                        )
+                    )
+                    if call_id:
+                        tool_calls_by_id[call_id] = tc
 
             elif item_type in (
                 "function_call_output",

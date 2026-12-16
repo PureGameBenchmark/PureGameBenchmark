@@ -170,6 +170,7 @@ class SandboxConfig:
     repo_root: Path
     meta_json: str
     python_executable: str
+    allowed_tools: tuple[str, ...] = ()
 
 
 @runtime_checkable

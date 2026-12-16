@@ -136,6 +136,30 @@ pgb leaderboard serve --port 8080
 
 ---
 
+## 官方 CLI 评测模式（`cli/run_cli.py`：Claude Code & Codex）
+
+`cli/` 目录提供零新增第三方依赖的 `PureGameBenchmarkCli`，可将全部 19 款内置游戏引擎与验证器封装为单关独享的纯 Python Stdio MCP Server，交由官方 **Claude Code**（`claude`）与 **Codex**（`codex`）CLI 原生 Agent Loop 自主解题，并将结果、3D 回放与审计日志写入相同的 `data/benchmark.db`、`data/replays/` 与 `data/logs/`，在终端与静态 Web 榜单中通过 **`Agent` 维度**（`PGB` / `Claude` / `Codex`）与原版 API 评测并列共存。
+
+```bash
+# 零 Token 环境与官方 CLI 体检
+.venv/bin/python cli/run_cli.py doctor
+
+# 运行 Claude Code / Codex 官方 CLI 评测（严格全局单实例逐关串行，无并发）
+.venv/bin/python cli/run_cli.py run --targets claude:claude-opus-5-5@max --games sokoban --display tui
+.venv/bin/python cli/run_cli.py run --targets codex:gpt-6.2-sol@max --games guess --levels guess-easy-01 --display none
+
+# 中断或触发配额/鉴权/连续异常熔断后，按终端打印的 Session ID 断点续跑（可省略 --targets）
+.venv/bin/python cli/run_cli.py run --resume <BATCH_ID>
+```
+
+- **严格隔离与反作弊**：每关在系统临时目录创建独立空工作目录 `work/` 与 `0o700` `private/` 目录，使用极简 `benchmark.md` 系统提示词（Codex 额外显式禁止搜索与非游戏工具），关闭无关内置工具、Skills、Plugins、MCP 与规则；原生会话日志与 stdout 均执行工具白名单审计，任何非 `game` 工具调用直接硬判作废（`FAILED_FINAL_ATTEMPT`、`score = 0.0`）。
+- **单实例串行与熔断**：不提供 `--concurrency` / `--level-workers`，任意时刻至多运行 1 个官方 CLI 子进程；遇到 `quota_exhausted`、`auth_failed` 或达到 `--max-consecutive-errors`（默认 `3`，`0` 禁用）即刻熔断当前目标并输出精确 `--resume` 命令。
+- **计时、Effort 与日志融合**：以 MCP `init` 为 `t = 0`、以侧车终态 `terminal` 截断耗时与 `replay.turns[]`（剥离终态后总结轮次，保留全量 Token 至总计与 `data/logs/*.jsonl`）；按后端自动映射不支持的 `--effort`（如 Codex `max -> xhigh`、Claude `minimal -> low` / `none` 省略），榜单中仍保留逻辑 `thinking` 档位并在 `extra_metrics.cli_applied_effort` 记录实际下发档位。
+- **Codex `0.178.0` 说明**：`codex 0.178.0` 全部内置模型均固化 `tool_mode = code_mode_only`，MCP 游戏工具需经内置 `code_mode_host`（`exec` V8 沙箱）并配合 `-c mcp_servers.game.enabled_tools` / `approval_mode="approve"` 转发；解析器会审计 `exec` 脚本文本及嵌套 `McpToolCall` 事件，禁止任何非 `game` 工具调用，同时完整保留原始 `exec` 载荷至 `data/logs/*.jsonl` 供审计。
+- **榜单共存与向后兼容**：数据库不改写 `runs.model` 与 `runs.thinking`，仅通过 `runs.llm_type`（`claude_code_cli` -> `Claude`、`codex_cli` -> `Codex`、其余 API 协议及历史记录 -> `PGB`）区分；榜单按 `(model, thinking, agent, game_id)` 聚合去重，Web 榜单与 3D 回放支持 `Agent` 筛选与标识。
+
+---
+
 ## 计分与排名规则
 
 - **统一限时（`rules_version = "2.0"`）**：全部 19 款游戏的 `easy / medium / hard` 默认单关限时统一为 **`600s`（10 分钟）**；题目插件哈希保持 `puzzle rules_version = "1.0"`，同时运行记录自动写入 `rules_version = "2.0"` 与 `suite_version = "v1.2"`，按 `(suite_version, rules_version, game_file_hash)` 严格隔离历史队列。
