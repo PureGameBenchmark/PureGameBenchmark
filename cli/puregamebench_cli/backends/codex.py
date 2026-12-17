@@ -38,6 +38,11 @@ from puregamebench_cli.models import (
     normalize_tool_name,
 )
 from puregamebench_cli.prompt import system_prompt_for_backend
+from puregamebench_cli.rate_limit import (
+    extract_structured_reset_fields,
+    parse_reset_epoch_value,
+    parse_retry_after_value,
+)
 
 CODEX_DISABLED_FEATURES: tuple[str, ...] = (
     "shell_tool",
@@ -348,6 +353,50 @@ def _has_openai_usage(usage: Any) -> bool:
             "cache_creation_input_tokens",
         )
     )
+
+
+def _extract_exhausted_codex_rate_limits(
+    rate_limits: Any,
+) -> tuple[float | None, float | None]:
+    """Return ``(max_resets_at, max_resets_in_sec)`` across exhausted Codex quota tiers."""
+    if not isinstance(rate_limits, Mapping):
+        return None, None
+    max_reset_at: float | None = None
+    max_retry_after: float | None = None
+    for tier_obj in rate_limits.values():
+        if not isinstance(tier_obj, Mapping):
+            continue
+        used_pct = tier_obj.get("used_percent")
+        remaining = tier_obj.get("remaining")
+        limit = tier_obj.get("limit")
+        exhausted = False
+        if isinstance(used_pct, (int, float)) and not isinstance(used_pct, bool):
+            exhausted = float(used_pct) >= 100.0
+        elif (
+            isinstance(remaining, (int, float))
+            and not isinstance(remaining, bool)
+            and isinstance(limit, (int, float))
+            and not isinstance(limit, bool)
+            and float(limit) > 0
+        ):
+            exhausted = float(remaining) <= 0.0
+        if not exhausted:
+            continue
+        ts = parse_reset_epoch_value(
+            tier_obj.get("resets_at")
+            if tier_obj.get("resets_at") is not None
+            else tier_obj.get("resetsAt")
+        )
+        if ts is not None and (max_reset_at is None or ts > max_reset_at):
+            max_reset_at = ts
+        sec = parse_retry_after_value(
+            tier_obj.get("resets_in_seconds")
+            if tier_obj.get("resets_in_seconds") is not None
+            else tier_obj.get("resetsInSeconds")
+        )
+        if sec is not None and (max_retry_after is None or sec > max_retry_after):
+            max_retry_after = sec
+    return max_reset_at, max_retry_after
 
 
 def _extract_openai_usage(usage: Mapping[str, Any]) -> tuple[int, int, int, int]:
@@ -769,7 +818,19 @@ class CodexBackend:
         cli_version: str | None = None
         error_kind: ErrorKind = "none"
         error_message: str = ""
+        error_reset_at: float | None = None
+        error_retry_after: float | None = None
+        passive_reset_at: float | None = None
+        passive_retry_after: float | None = None
         saw_fatal_turn_failed = False
+
+        def _record_reset_hints(obj: Any) -> None:
+            nonlocal error_reset_at, error_retry_after
+            r_at, r_after = extract_structured_reset_fields(obj)
+            if r_at is not None and (error_reset_at is None or r_at > error_reset_at):
+                error_reset_at = r_at
+            if r_after is not None and (error_retry_after is None or r_after > error_retry_after):
+                error_retry_after = r_after
 
         def _record_structured_error(text: str, *, fatal: bool = False) -> None:
             nonlocal error_kind, error_message, saw_fatal_turn_failed
@@ -863,7 +924,15 @@ class CodexBackend:
             if rec_type == "event_msg":
                 ev_type = str(payload_map.get("type") or "")
                 if ev_type == "token_count":
+                    rl_obj = payload_map.get("rate_limits")
                     info = payload_map.get("info")
+                    if rl_obj is None and isinstance(info, Mapping):
+                        rl_obj = info.get("rate_limits")
+                    p_at, p_after = _extract_exhausted_codex_rate_limits(rl_obj)
+                    if p_at is not None:
+                        passive_reset_at = p_at
+                    if p_after is not None:
+                        passive_retry_after = p_after
                     if isinstance(info, Mapping):
                         total_usage = info.get("total_token_usage")
                         if _has_openai_usage(total_usage):
@@ -943,6 +1012,7 @@ class CodexBackend:
                     if str(payload_map.get("severity") or "").strip().lower() != "warning":
                         err_text = extract_error_text(payload_map)
                         _record_structured_error(err_text)
+                        _record_reset_hints(payload_map)
                 continue
 
             if rec_type != "response_item" or not payload_map:
@@ -1141,6 +1211,7 @@ class CodexBackend:
                     )
                     if err_txt:
                         _record_structured_error(err_txt)
+                        _record_reset_hints(item)
 
             elif rec_type == "turn.completed":
                 saw_turn_completed = True
@@ -1155,10 +1226,12 @@ class CodexBackend:
             elif rec_type == "turn.failed":
                 err_text = extract_error_text(rec.get("error"), rec.get("message")) or extract_error_text(rec)
                 _record_structured_error(err_text, fatal=True)
+                _record_reset_hints(rec)
 
             elif rec_type == "error":
                 err_text = extract_error_text(rec.get("error"), rec.get("message"), rec.get("code")) or extract_error_text(rec)
                 _record_structured_error(err_text)
+                _record_reset_hints(rec)
 
         # Clear pure transient "reconnecting..." notice if a subsequent turn.completed succeeded cleanly
         if (
@@ -1214,6 +1287,14 @@ class CodexBackend:
             error_kind = classify_error_text(combined)
             error_message = combined[:2000]
 
+        final_reset_at: float | None = None
+        final_retry_after: float | None = None
+        if error_kind in ("quota_exhausted", "rate_limited"):
+            final_reset_at = error_reset_at if error_reset_at is not None else passive_reset_at
+            final_retry_after = (
+                error_retry_after if error_retry_after is not None else passive_retry_after
+            )
+
         return ParsedCliSession(
             backend=self.backend_name,
             session_id=session_id,
@@ -1223,6 +1304,8 @@ class CodexBackend:
             disallowed_tools=disallowed_tools,
             error_kind=error_kind,
             error_message=error_message,
+            reset_at_epoch_sec=final_reset_at,
+            retry_after_sec=final_retry_after,
             fallback_input_tokens=fb_in,
             fallback_cache_read_tokens=fb_cache_r,
             fallback_cache_creation_tokens=fb_cache_c,

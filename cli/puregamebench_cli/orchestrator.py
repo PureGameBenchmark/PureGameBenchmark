@@ -1,12 +1,13 @@
 """Strictly single-instance sequential batch orchestrator for official CLI agents."""
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict
 from datetime import datetime, timezone
 import json
 from pathlib import Path
 import threading
+import time
 from typing import Any
 import uuid
 
@@ -34,6 +35,11 @@ from puregamebench_cli.models import (
     BackendName,
     CliTarget,
     agent_label_for_llm_type,
+)
+from puregamebench_cli.rate_limit import (
+    LimitWaitPlan,
+    compute_limit_wait_plan,
+    format_wait_duration,
 )
 from puregamebench_cli.runner import run_cli_level
 
@@ -357,6 +363,15 @@ class CliOrchestrator:
         model_price_map: Mapping[str, tuple[float, float]] | None = None,
         cold_start_timeout_sec: float = 45.0,
         post_terminal_grace_sec: float = 15.0,
+        wait_on_limit: bool = True,
+        max_limit_wait_sec: float = 21600.0,
+        max_limit_retries: int = 5,
+        reset_buffer_sec: float = 5.0,
+        rate_limit_fallback_wait_sec: float = 30.0,
+        quota_fallback_wait_sec: float = 0.0,
+        on_wait_status: Callable[[str], None] | None = None,
+        now_fn: Callable[[], datetime] | None = None,
+        wait_fn: Callable[[float, threading.Event | None], bool] | None = None,
     ) -> None:
         self._db = db
         self._event_bus = event_bus
@@ -372,6 +387,15 @@ class CliOrchestrator:
         )
         self._cold_start_timeout_sec = float(cold_start_timeout_sec)
         self._post_terminal_grace_sec = float(post_terminal_grace_sec)
+        self._wait_on_limit = bool(wait_on_limit)
+        self._max_limit_wait_sec = max(0.0, float(max_limit_wait_sec))
+        self._max_limit_retries = max(0, int(max_limit_retries))
+        self._reset_buffer_sec = max(0.0, float(reset_buffer_sec))
+        self._rate_limit_fallback_wait_sec = max(0.0, float(rate_limit_fallback_wait_sec))
+        self._quota_fallback_wait_sec = max(0.0, float(quota_fallback_wait_sec))
+        self._on_wait_status = on_wait_status
+        self._now_fn = now_fn
+        self._wait_fn = wait_fn
         self._last_batch_id: str | None = None
         self._halted_targets: dict[str, str] = {}
 
@@ -387,6 +411,138 @@ class CliOrchestrator:
         if name not in self._backends:
             self._backends[name] = get_backend(name)
         return self._backends[name]
+
+    def _sleep_for_limit(
+        self,
+        *,
+        batch_id: str,
+        slot: int,
+        run_id: str,
+        target: CliTarget,
+        game_id: str,
+        level_id: str,
+        error_kind: str,
+        plan: LimitWaitPlan,
+        retry_num: int,
+        stop_event: threading.Event | None,
+    ) -> tuple[bool, int]:
+        """Interruptibly wait out a quota/rate-limit reset without counting benchmark time."""
+        reset_at_iso = (
+            plan.reset_at.astimezone(timezone.utc)
+            .isoformat(timespec="seconds")
+            .replace("+00:00", "Z")
+            if plan.reset_at is not None
+            else ""
+        )
+        reset_at_local = (
+            plan.reset_at.astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
+            if plan.reset_at is not None
+            else "unknown"
+        )
+        wait_label = format_wait_duration(plan.wait_sec)
+
+        def _publish_wait(phase: str, remaining_sec: float) -> None:
+            rem_label = format_wait_duration(remaining_sec)
+            self._event_bus.publish(
+                "rate_limit_wait",
+                {
+                    "batch_id": batch_id,
+                    "slot": slot,
+                    "run_id": run_id,
+                    "game_id": game_id,
+                    "level_id": level_id,
+                    "model": target.model,
+                    "thinking": target.effort,
+                    "llm_type": target.llm_type,
+                    "agent": target.agent,
+                    "error_kind": error_kind,
+                    "attempt_retry": retry_num,
+                    "max_retries": self._max_limit_retries,
+                    "wait_sec": round(plan.wait_sec, 3),
+                    "remaining_sec": round(max(0.0, remaining_sec), 3),
+                    "reset_at": reset_at_iso,
+                    "source": plan.source,
+                    "phase": phase,
+                },
+            )
+            if phase == "waiting":
+                self._event_bus.publish(
+                    "turn_completed",
+                    {
+                        "slot": slot,
+                        "action_label": f"WAIT ({error_kind})",
+                        "result_summary": (
+                            f"Waiting {rem_label} until {reset_at_local} "
+                            f"(retry {retry_num}/{self._max_limit_retries}, timer paused)"
+                        ),
+                    },
+                )
+
+        _publish_wait("waiting", plan.wait_sec)
+        if self._on_wait_status is not None:
+            self._on_wait_status(
+                f"[slot {slot}] WAIT {target.backend}:{target.model} {game_id}/{level_id} "
+                f"({error_kind}): sleeping {wait_label} until {reset_at_local} "
+                f"(source={plan.source}, retry {retry_num}/{self._max_limit_retries}; timer paused)"
+            )
+
+        if self._wait_fn is not None:
+            completed = bool(self._wait_fn(plan.wait_sec, stop_event))
+            waited_ms = int(round(plan.wait_sec * 1000.0)) if completed else 0
+        else:
+            t_start = time.monotonic()
+            deadline = t_start + plan.wait_sec
+            last_ui_ping = t_start
+            last_log_ping = t_start
+            completed = True
+            while True:
+                now_mono = time.monotonic()
+                remaining = deadline - now_mono
+                if remaining <= 0.0:
+                    break
+                if stop_event is not None and stop_event.is_set():
+                    completed = False
+                    break
+                chunk = min(remaining, 1.0 if remaining <= 10.0 else 5.0)
+                if stop_event is not None:
+                    if stop_event.wait(chunk):
+                        completed = False
+                        break
+                else:
+                    time.sleep(chunk)
+                after_mono = time.monotonic()
+                rem_after = max(0.0, deadline - after_mono)
+                if rem_after > 0.0 and after_mono - last_ui_ping >= 30.0:
+                    _publish_wait("waiting", rem_after)
+                    last_ui_ping = after_mono
+                if (
+                    self._on_wait_status is not None
+                    and rem_after > 0.0
+                    and after_mono - last_log_ping >= 300.0
+                ):
+                    self._on_wait_status(
+                        f"[slot {slot}] WAIT {target.backend}:{target.model} {game_id}/{level_id}: "
+                        f"{format_wait_duration(rem_after)} remaining until {reset_at_local} (timer paused)"
+                    )
+                    last_log_ping = after_mono
+            waited_ms = max(0, int(round((time.monotonic() - t_start) * 1000.0)))
+
+        if completed:
+            _publish_wait("resuming", 0.0)
+            if self._on_wait_status is not None:
+                self._on_wait_status(
+                    f"[slot {slot}] RESUME {target.backend}:{target.model} {game_id}/{level_id} "
+                    f"after waiting {format_wait_duration(waited_ms / 1000.0)} "
+                    f"(retry {retry_num}/{self._max_limit_retries}; fresh timer)"
+                )
+        else:
+            _publish_wait("interrupted", 0.0)
+            if self._on_wait_status is not None:
+                self._on_wait_status(
+                    f"[slot {slot}] WAIT interrupted for {target.backend}:{target.model} "
+                    f"{game_id}/{level_id}"
+                )
+        return completed, waited_ms
 
     def _load_resumed_target_stats(
         self,
@@ -672,29 +828,102 @@ class CliOrchestrator:
                         break
 
                     limits = _resolve_limits(game_id, puzzle, plugin, limits_by_game)
-                    outcome = run_cli_level(
-                        target=target,
-                        backend=backend,
-                        plugin=plugin,
-                        puzzle=puzzle,
-                        limits=limits,
-                        run_id=run_id,
-                        batch_id=batch_id,
-                        slot=slot,
-                        db=self._db,
-                        event_bus=self._event_bus,
-                        replays_dir=self._replays_dir,
-                        logs_dir=self._logs_dir,
-                        data_root=self._data_root,
-                        repo_root=self._repo_root,
-                        stop_event=stop_event,
-                        level_index=idx,
-                        levels_total=planned_count,
-                        keep_sandbox=self._keep_sandbox,
-                        cold_start_timeout_sec=self._cold_start_timeout_sec,
-                        post_terminal_grace_sec=self._post_terminal_grace_sec,
-                    )
-                    res = outcome.result
+                    limit_retries_done = 0
+                    fallback_backoff_count = 0
+                    limit_wait_ms_total = 0
+                    wait_skip_reason = ""
+                    interrupted_during_wait = False
+                    allow_wait = self._wait_on_limit and self._max_limit_retries > 0
+
+                    while True:
+                        if stop_event is not None and stop_event.is_set():
+                            interrupted_during_wait = True
+                            break
+
+                        outcome = run_cli_level(
+                            target=target,
+                            backend=backend,
+                            plugin=plugin,
+                            puzzle=puzzle,
+                            limits=limits,
+                            run_id=run_id,
+                            batch_id=batch_id,
+                            slot=slot,
+                            db=self._db,
+                            event_bus=self._event_bus,
+                            replays_dir=self._replays_dir,
+                            logs_dir=self._logs_dir,
+                            data_root=self._data_root,
+                            repo_root=self._repo_root,
+                            stop_event=stop_event,
+                            level_index=idx,
+                            levels_total=planned_count,
+                            keep_sandbox=self._keep_sandbox,
+                            cold_start_timeout_sec=self._cold_start_timeout_sec,
+                            post_terminal_grace_sec=self._post_terminal_grace_sec,
+                            defer_persist_on_limit=allow_wait,
+                            prior_limit_retries=limit_retries_done,
+                            prior_limit_wait_ms=limit_wait_ms_total,
+                        )
+                        res = outcome.result
+
+                        if (
+                            allow_wait
+                            and res.terminal == TerminalReason.API_ERROR
+                            and outcome.error_kind in ("quota_exhausted", "rate_limited")
+                        ):
+                            now_dt = (
+                                self._now_fn()
+                                if self._now_fn is not None
+                                else datetime.now(timezone.utc)
+                            )
+                            plan = compute_limit_wait_plan(
+                                error_kind=outcome.error_kind,
+                                error_message=outcome.error_message,
+                                reset_at_epoch_sec=outcome.reset_at_epoch_sec,
+                                retry_after_sec=outcome.retry_after_sec,
+                                retry_index=limit_retries_done,
+                                backoff_index=fallback_backoff_count,
+                                max_limit_retries=self._max_limit_retries,
+                                max_limit_wait_sec=self._max_limit_wait_sec,
+                                reset_buffer_sec=self._reset_buffer_sec,
+                                rate_limit_fallback_wait_sec=self._rate_limit_fallback_wait_sec,
+                                quota_fallback_wait_sec=self._quota_fallback_wait_sec,
+                                now=now_dt,
+                            )
+                            if plan.should_wait:
+                                completed, waited_ms = self._sleep_for_limit(
+                                    batch_id=batch_id,
+                                    slot=slot,
+                                    run_id=run_id,
+                                    target=target,
+                                    game_id=game_id,
+                                    level_id=puzzle.id,
+                                    error_kind=outcome.error_kind,
+                                    plan=plan,
+                                    retry_num=limit_retries_done + 1,
+                                    stop_event=stop_event,
+                                )
+                                if not completed:
+                                    interrupted_during_wait = True
+                                    break
+                                limit_retries_done += 1
+                                if plan.source in ("rate_limit_backoff", "quota_fallback"):
+                                    fallback_backoff_count += 1
+                                else:
+                                    fallback_backoff_count = 0
+                                limit_wait_ms_total += waited_ms
+                                continue
+                            wait_skip_reason = plan.skip_reason
+
+                        outcome.commit()
+                        break
+
+                    if interrupted_during_wait:
+                        game_interrupted = True
+                        target_interrupted = True
+                        break
+
                     latest_by_level_id[puzzle.id] = res
 
                     cur_agg = _summarize_attempts(
@@ -733,13 +962,21 @@ class CliOrchestrator:
                         target_interrupted = True
                         break
 
-                    # Circuit breaker: immediate halt on quota_exhausted / auth_failed.
-                    if outcome.error_kind in ("quota_exhausted", "auth_failed"):
-                        detail = (
-                            f": {outcome.error_message[:160]}"
-                            if outcome.error_message
-                            else ""
+                    # Circuit breaker: immediate halt on quota_exhausted / auth_failed
+                    # (or rate_limited whose reset wait exceeded --max-limit-wait-sec).
+                    if res.terminal == TerminalReason.API_ERROR and (
+                        outcome.error_kind in ("quota_exhausted", "auth_failed")
+                        or (
+                            outcome.error_kind == "rate_limited"
+                            and "exceeds" in wait_skip_reason
                         )
+                    ):
+                        detail_parts: list[str] = []
+                        if wait_skip_reason:
+                            detail_parts.append(wait_skip_reason)
+                        if outcome.error_message:
+                            detail_parts.append(outcome.error_message[:160])
+                        detail = f": {' | '.join(detail_parts)}" if detail_parts else ""
                         self._halted_targets[t_key] = f"{outcome.error_kind}{detail}"
                         target_halted = True
                         break

@@ -383,6 +383,18 @@ def _cmd_run(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
+    if args.max_limit_wait_sec < 0:
+        print(
+            "Error: --max-limit-wait-sec must be >= 0 (0 disables upper wait cap).",
+            file=sys.stderr,
+        )
+        return 2
+    if args.max_limit_retries < 0:
+        print(
+            "Error: --max-limit-retries must be >= 0 (0 disables limit waiting).",
+            file=sys.stderr,
+        )
+        return 2
 
     try:
         display_modes = parse_display_modes(args.display)
@@ -638,6 +650,14 @@ def _cmd_run(args: argparse.Namespace) -> int:
                         keep_sandbox=args.keep_sandbox,
                         backends=backends,
                         model_price_map=price_map,
+                        wait_on_limit=not args.no_wait_on_limit,
+                        max_limit_wait_sec=float(args.max_limit_wait_sec),
+                        max_limit_retries=int(args.max_limit_retries),
+                        on_wait_status=(
+                            None
+                            if (tui_active or args.quiet)
+                            else (lambda msg: print(msg, flush=True))
+                        ),
                     )
                     try:
                         summary = orchestrator.run_batch(
@@ -970,6 +990,23 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=3,
         help="Halt a target after N consecutive API_ERROR levels (default: 3; 0 disables)",
+    )
+    p_run.add_argument(
+        "--no-wait-on-limit",
+        action="store_true",
+        help="Disable automatic wait-and-retry on quota_exhausted/rate_limited (halt immediately)",
+    )
+    p_run.add_argument(
+        "--max-limit-wait-sec",
+        type=int,
+        default=21600,
+        help="Max seconds to sleep for a parsed quota/rate-limit reset (default: 21600 = 6h; 0 = unlimited)",
+    )
+    p_run.add_argument(
+        "--max-limit-retries",
+        type=int,
+        default=5,
+        help="Max wait-and-retry cycles per level on quota_exhausted/rate_limited (default: 5; 0 disables)",
     )
     p_run.add_argument(
         "--keep-sandbox",

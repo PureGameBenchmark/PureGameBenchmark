@@ -62,6 +62,8 @@ _RATE_LIMITED_RE = re.compile(
 _QUOTA_EXHAUSTED_RE = re.compile(
     r"(?:"
     r"usage limit|"
+    r"session limit|"
+    r"hit your (?:(?:session|usage|weekly|monthly|daily|5[- ]hour|7[- ]day)\s+)?limit|"
     r"5-hour|"
     r"5 hour|"
     r"weekly limit|"
@@ -147,6 +149,8 @@ class ParsedCliSession:
     disallowed_tools: list[str] = field(default_factory=list)
     error_kind: ErrorKind = "none"
     error_message: str = ""
+    reset_at_epoch_sec: float | None = None
+    retry_after_sec: float | None = None
     fallback_input_tokens: int = 0
     fallback_cache_read_tokens: int = 0
     fallback_cache_creation_tokens: int = 0

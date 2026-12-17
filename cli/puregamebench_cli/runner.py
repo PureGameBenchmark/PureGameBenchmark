@@ -1,6 +1,7 @@
 """Per-level isolated CLI subprocess runner with sandbox, watchdog, and atomic persistence."""
 from __future__ import annotations
 
+from collections.abc import Callable
 import copy
 import dataclasses
 from dataclasses import dataclass, field
@@ -19,7 +20,7 @@ from typing import Any
 import uuid
 
 from puregamebench.core.events import EventBus
-from puregamebench.core.protocol import GamePlugin, LevelLimits, PuzzleSpec
+from puregamebench.core.protocol import GamePlugin, LevelLimits, PuzzleSpec, TerminalReason
 from puregamebench.core.runner import LevelAttemptResult
 from puregamebench.storage.db import BenchmarkDB
 from puregamebench.storage.replay import write_replay_atomic
@@ -49,8 +50,18 @@ class CliLevelOutcome:
     result: LevelAttemptResult
     error_kind: ErrorKind = "none"
     error_message: str = ""
+    reset_at_epoch_sec: float | None = None
+    retry_after_sec: float | None = None
     policy_violation: bool = False
     disallowed_tools: list[str] = field(default_factory=list)
+    _commit_fn: Callable[[], None] | None = field(default=None, repr=False, compare=False)
+    _committed: bool = field(default=True, repr=False, compare=False)
+
+    def commit(self) -> None:
+        """Persist deferred attempt artifacts/DB/EventBus output if not yet committed."""
+        if not self._committed and self._commit_fn is not None:
+            self._commit_fn()
+            self._committed = True
 
 
 def _utc_now_iso() -> str:
@@ -192,6 +203,9 @@ def run_cli_level(
     keep_sandbox: bool = False,
     cold_start_timeout_sec: float = 45.0,
     post_terminal_grace_sec: float = 15.0,
+    defer_persist_on_limit: bool = False,
+    prior_limit_retries: int = 0,
+    prior_limit_wait_ms: int = 0,
 ) -> CliLevelOutcome:
     """Execute one puzzle level via an isolated official CLI subprocess + stdio MCP server."""
     attempt_id = str(uuid.uuid4())
@@ -471,69 +485,86 @@ def run_cli_level(
             raw_log_relpath=raw_log_relpath,
         )
 
-        # Critical persistence order: replay -> raw log -> SQLite -> EventBus.
-        write_replay_atomic(replays_path, attempt_id, reconciled.replay_data)
-        _write_raw_log_records(raw_log_path, reconciled.log_records)
-        db.record_attempt(
-            attempt_id,
-            run_id=run_id,
-            game_id=puzzle.game_id,
-            level_id=puzzle.id,
-            puzzle_hash=puzzle.puzzle_hash,
-            tier=puzzle.tier,
-            passed=reconciled.passed,
-            score=reconciled.score,
-            terminal=reconciled.terminal.value,
-            steps=reconciled.steps,
-            tool_calls=reconciled.tool_calls,
-            chances_used=reconciled.chances_used,
-            input_tokens=reconciled.input_tokens,
-            cache_read_tokens=reconciled.cache_read_tokens,
-            cache_creation_tokens=reconciled.cache_creation_tokens,
-            output_tokens=reconciled.output_tokens,
-            duration_ms=reconciled.duration_ms,
-            truncated_turns=reconciled.truncated_turns,
-            replay_relpath=replay_relpath,
-            raw_log_relpath=raw_log_relpath,
-            extra_metrics=reconciled.extra_metrics or None,
-            started_at=reconciled.started_at,
-            finished_at=reconciled.finished_at,
-        )
+        if prior_limit_retries > 0 or prior_limit_wait_ms > 0:
+            reconciled.extra_metrics["cli_limit_retries"] = int(prior_limit_retries)
+            reconciled.extra_metrics["cli_limit_wait_ms"] = int(prior_limit_wait_ms)
+            replay_extra = reconciled.replay_data.get("extra_metrics")
+            if isinstance(replay_extra, dict):
+                replay_extra["cli_limit_retries"] = int(prior_limit_retries)
+                replay_extra["cli_limit_wait_ms"] = int(prior_limit_wait_ms)
 
-        event_bus.publish(
-            "level_finished",
-            {
-                "batch_id": batch_id,
-                "slot": slot,
-                "run_id": run_id,
-                "attempt_id": attempt_id,
-                "game_id": puzzle.game_id,
-                "level_id": puzzle.id,
-                "tier": puzzle.tier,
-                "puzzle_hash": puzzle.puzzle_hash,
-                "model": target.model,
-                "thinking": target.effort,
-                "llm_type": target.llm_type,
-                "agent": target.agent,
-                "passed": reconciled.passed,
-                "score": reconciled.score,
-                "terminal": reconciled.terminal.value,
-                "steps": reconciled.steps,
-                "tool_calls": reconciled.tool_calls,
-                "chances_used": reconciled.chances_used,
-                "input_tokens": reconciled.input_tokens,
-                "cache_read_tokens": reconciled.cache_read_tokens,
-                "cache_creation_tokens": reconciled.cache_creation_tokens,
-                "output_tokens": reconciled.output_tokens,
-                "duration_ms": reconciled.duration_ms,
-                "truncated_turns": reconciled.truncated_turns,
-                "replay_relpath": replay_relpath,
-                "raw_log_relpath": raw_log_relpath,
-                "secret_truth": reconciled.secret_truth,
-                "snapshot": reconciled.final_snapshot,
-                "extra_metrics": reconciled.extra_metrics,
-            },
+        def _persist_attempt() -> None:
+            # Critical persistence order: replay -> raw log -> SQLite -> EventBus.
+            write_replay_atomic(replays_path, attempt_id, reconciled.replay_data)
+            _write_raw_log_records(raw_log_path, reconciled.log_records)
+            db.record_attempt(
+                attempt_id,
+                run_id=run_id,
+                game_id=puzzle.game_id,
+                level_id=puzzle.id,
+                puzzle_hash=puzzle.puzzle_hash,
+                tier=puzzle.tier,
+                passed=reconciled.passed,
+                score=reconciled.score,
+                terminal=reconciled.terminal.value,
+                steps=reconciled.steps,
+                tool_calls=reconciled.tool_calls,
+                chances_used=reconciled.chances_used,
+                input_tokens=reconciled.input_tokens,
+                cache_read_tokens=reconciled.cache_read_tokens,
+                cache_creation_tokens=reconciled.cache_creation_tokens,
+                output_tokens=reconciled.output_tokens,
+                duration_ms=reconciled.duration_ms,
+                truncated_turns=reconciled.truncated_turns,
+                replay_relpath=replay_relpath,
+                raw_log_relpath=raw_log_relpath,
+                extra_metrics=reconciled.extra_metrics or None,
+                started_at=reconciled.started_at,
+                finished_at=reconciled.finished_at,
+            )
+
+            event_bus.publish(
+                "level_finished",
+                {
+                    "batch_id": batch_id,
+                    "slot": slot,
+                    "run_id": run_id,
+                    "attempt_id": attempt_id,
+                    "game_id": puzzle.game_id,
+                    "level_id": puzzle.id,
+                    "tier": puzzle.tier,
+                    "puzzle_hash": puzzle.puzzle_hash,
+                    "model": target.model,
+                    "thinking": target.effort,
+                    "llm_type": target.llm_type,
+                    "agent": target.agent,
+                    "passed": reconciled.passed,
+                    "score": reconciled.score,
+                    "terminal": reconciled.terminal.value,
+                    "steps": reconciled.steps,
+                    "tool_calls": reconciled.tool_calls,
+                    "chances_used": reconciled.chances_used,
+                    "input_tokens": reconciled.input_tokens,
+                    "cache_read_tokens": reconciled.cache_read_tokens,
+                    "cache_creation_tokens": reconciled.cache_creation_tokens,
+                    "output_tokens": reconciled.output_tokens,
+                    "duration_ms": reconciled.duration_ms,
+                    "truncated_turns": reconciled.truncated_turns,
+                    "replay_relpath": replay_relpath,
+                    "raw_log_relpath": raw_log_relpath,
+                    "secret_truth": reconciled.secret_truth,
+                    "snapshot": reconciled.final_snapshot,
+                    "extra_metrics": reconciled.extra_metrics,
+                },
+            )
+
+        is_retryable_limit = (
+            defer_persist_on_limit
+            and reconciled.terminal == TerminalReason.API_ERROR
+            and reconciled.error_kind in ("quota_exhausted", "rate_limited")
         )
+        if not is_retryable_limit:
+            _persist_attempt()
 
         return CliLevelOutcome(
             result=reconciled.to_level_attempt_result(
@@ -542,8 +573,12 @@ def run_cli_level(
             ),
             error_kind=reconciled.error_kind,
             error_message=reconciled.error_message,
+            reset_at_epoch_sec=parsed_session.reset_at_epoch_sec,
+            retry_after_sec=parsed_session.retry_after_sec,
             policy_violation=reconciled.policy_violation,
             disallowed_tools=list(reconciled.disallowed_tools),
+            _commit_fn=(_persist_attempt if is_retryable_limit else None),
+            _committed=(not is_retryable_limit),
         )
     finally:
         if not keep_sandbox:

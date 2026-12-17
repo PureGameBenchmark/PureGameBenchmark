@@ -36,6 +36,7 @@ from puregamebench_cli.models import (
     normalize_tool_name,
 )
 from puregamebench_cli.prompt import system_prompt_for_backend
+from puregamebench_cli.rate_limit import extract_structured_reset_fields
 
 _CLAUDE_MCP_FILENAME = "game-mcp.json"
 
@@ -347,18 +348,64 @@ class ClaudeCodeBackend:
         cli_version: str | None = None
         error_kind: ErrorKind = "none"
         error_message: str = ""
+        error_msg_is_synthetic = False
+        error_reset_at: float | None = None
+        error_retry_after: float | None = None
+        passive_reset_at: float | None = None
+        passive_retry_after: float | None = None
 
-        def _record_structured_error(text: str) -> None:
-            nonlocal error_kind, error_message
+        def _record_reset_hints(obj: Any, *, passive: bool = False) -> None:
+            nonlocal error_reset_at, error_retry_after, passive_reset_at, passive_retry_after
+            r_at, r_after = extract_structured_reset_fields(obj)
+            if passive:
+                if r_at is not None and (passive_reset_at is None or r_at > passive_reset_at):
+                    passive_reset_at = r_at
+                if r_after is not None and (passive_retry_after is None or r_after > passive_retry_after):
+                    passive_retry_after = r_after
+            else:
+                if r_at is not None and (error_reset_at is None or r_at > error_reset_at):
+                    error_reset_at = r_at
+                if r_after is not None and (error_retry_after is None or r_after > error_retry_after):
+                    error_retry_after = r_after
+
+        def _record_structured_error(text: str, *, synthetic: bool = False) -> None:
+            nonlocal error_kind, error_message, error_msg_is_synthetic
             clean = (text or "").strip()
             candidate = classify_error_text(clean)
             picked = pick_higher_priority_error(error_kind, candidate)
-            if picked != error_kind or (not error_message and clean):
+            if picked != error_kind:
                 error_kind = picked
                 if clean:
                     error_message = clean[:2000]
-            elif picked == error_kind and clean and not error_message:
+                    error_msg_is_synthetic = synthetic
+            elif clean and (not error_message or (error_msg_is_synthetic and not synthetic)):
                 error_message = clean[:2000]
+                error_msg_is_synthetic = synthetic
+
+        def _handle_rate_limit_event(rec_obj: Mapping[str, Any]) -> None:
+            info_obj = rec_obj.get("rate_limit_info")
+            info = info_obj if isinstance(info_obj, Mapping) else rec_obj
+            status = str(info.get("status") or "").strip().lower()
+            overage = str(info.get("overageStatus") or info.get("overage_status") or "").strip().lower()
+            if status in ("rejected", "rate_limited", "blocked", "exceeded", "limit_reached"):
+                _record_reset_hints(rec_obj, passive=False)
+                rl_type = str(info.get("rateLimitType") or info.get("rate_limit_type") or "").strip().lower()
+                is_window = any(
+                    tok in rl_type
+                    for tok in ("five_hour", "5_hour", "seven_day", "weekly", "session", "monthly", "overage")
+                ) or overage == "rejected"
+                msg = extract_error_text(info.get("message"), rec_obj.get("message"))
+                if msg:
+                    _record_structured_error(msg, synthetic=False)
+                else:
+                    synth = (
+                        f"Claude usage limit rejected ({rl_type or status})"
+                        if is_window
+                        else f"Claude rate_limit rejected ({rl_type or status})"
+                    )
+                    _record_structured_error(synth, synthetic=True)
+            else:
+                _record_reset_hints(rec_obj, passive=True)
 
         # 1. Parse native session JSONL log when present
         turn_order: list[str] = []
@@ -380,11 +427,16 @@ class ClaudeCodeBackend:
             rec_type = str(rec.get("type") or "")
             ts_ms = parse_iso_timestamp_ms(rec.get("timestamp"))
 
+            if rec_type == "rate_limit_event":
+                _handle_rate_limit_event(rec)
+                continue
+
             if rec_type == "error":
                 err_text = extract_error_text(
                     rec.get("error"), rec.get("message"), rec.get("code")
                 ) or extract_error_text(rec)
                 _record_structured_error(err_text)
+                _record_reset_hints(rec, passive=False)
                 continue
 
             if rec_type == "result":
@@ -397,6 +449,7 @@ class ClaudeCodeBackend:
                         rec.get("subtype"),
                     )
                     _record_structured_error(err_text)
+                    _record_reset_hints(rec, passive=False)
                 continue
 
             if rec_type == "user":
@@ -425,6 +478,7 @@ class ClaudeCodeBackend:
                     rec.get("error"), msg.get("content"), rec.get("message")
                 )
                 _record_structured_error(err_text)
+                _record_reset_hints(rec, passive=False)
                 content_check = msg.get("content")
                 has_tool_use = isinstance(content_check, list) and any(
                     isinstance(b, Mapping) and b.get("type") in ("tool_use", "server_tool_use")
@@ -566,6 +620,7 @@ class ClaudeCodeBackend:
                             rec.get("error"), msg.get("content")
                         )
                         _record_structured_error(err_text)
+                        _record_reset_hints(rec, passive=False)
 
                     content = msg.get("content")
                     if isinstance(content, list):
@@ -645,12 +700,17 @@ class ClaudeCodeBackend:
                         rec.get("subtype"),
                     )
                     _record_structured_error(err_text)
+                    _record_reset_hints(rec, passive=False)
+
+            elif rec_type == "rate_limit_event":
+                _handle_rate_limit_event(rec)
 
             elif rec_type == "error":
                 err_text = extract_error_text(
                     rec.get("error"), rec.get("message"), rec.get("code")
                 ) or extract_error_text(rec)
                 _record_structured_error(err_text)
+                _record_reset_hints(rec, passive=False)
 
         if not has_result_usage and stdout_usage_by_msg_id:
             for u in stdout_usage_by_msg_id.values():
@@ -674,6 +734,14 @@ class ClaudeCodeBackend:
             error_kind = classify_error_text(combined)
             error_message = combined[:2000]
 
+        final_reset_at: float | None = None
+        final_retry_after: float | None = None
+        if error_kind in ("quota_exhausted", "rate_limited"):
+            final_reset_at = error_reset_at if error_reset_at is not None else passive_reset_at
+            final_retry_after = (
+                error_retry_after if error_retry_after is not None else passive_retry_after
+            )
+
         return ParsedCliSession(
             backend=self.backend_name,
             session_id=session_id,
@@ -683,6 +751,8 @@ class ClaudeCodeBackend:
             disallowed_tools=disallowed_tools,
             error_kind=error_kind,
             error_message=error_message,
+            reset_at_epoch_sec=final_reset_at,
+            retry_after_sec=final_retry_after,
             fallback_input_tokens=fb_in,
             fallback_cache_read_tokens=fb_cache_r,
             fallback_cache_creation_tokens=fb_cache_c,
