@@ -37,6 +37,12 @@ def fmt_duration_ms(duration_ms: int) -> str:
     return f"{total_sec:.1f}s"
 
 
+def fmt_duration_minutes(duration_ms: int) -> str:
+    """Format milliseconds as whole minutes only (dropping seconds, e.g. '507m', '0m')."""
+    total_sec = max(0.0, duration_ms / 1000.0)
+    return f"{int(total_sec // 60)}m"
+
+
 def fmt_cost_usd(cost: float | None) -> str:
     """Format an optional USD cost concisely (e.g. '$0.0342', '$2.45', or '-')."""
     if cost is None:
@@ -100,12 +106,30 @@ def render_podium_ascii(
     ranking: Sequence[Any],
     interrupted: bool = False,
     common_level_count: int | None = None,
+    *,
+    show_cache: bool = True,
+    show_pass_pct: bool = True,
+    time_minutes_only: bool = False,
 ) -> str:
     """Render #1/#2/#3 (and any remaining models) ranking summary as plain ASCII."""
     items = list(ranking)
     show_cost = any(_field(entry, "total_cost_usd") is not None for entry in items)
+    pass_w = 14 if show_pass_pct else 8
+    time_w = 7 if time_minutes_only else 8
     lines: list[str] = []
-    width = 121 if show_cost else 110
+    width = (
+        2
+        + 6  # Rank
+        + 7  # Agent
+        + 29  # Model (Thinking)
+        + 16  # Score
+        + (pass_w + 1)  # Pass
+        + 9  # Tokens
+        + (9 if show_cache else 0)  # Cache
+        + (1 + time_w)  # Time
+        + 8  # Steps
+        + (11 if show_cost else 0)  # Cost
+    )
     lines.append("=" * width)
     if interrupted:
         if common_level_count is not None:
@@ -125,9 +149,10 @@ def render_podium_ascii(
         lines.append("=" * width)
         return "\n".join(lines)
 
+    cache_hdr = f" {'Cache':>8}" if show_cache else ""
     header = (
-        f"  {'Rank':<5} {'Agent':<6} {'Model (Thinking)':<28} {'Score':>15} {'Pass':>14} "
-        f"{'Tokens':>9} {'Cache':>8} {'Time':>8} {'Steps':>7}"
+        f"  {'Rank':<5} {'Agent':<6} {'Model (Thinking)':<28} {'Score':>15} {'Pass':>{pass_w}} "
+        f"{'Tokens':>9}{cache_hdr} {'Time':>{time_w}} {'Steps':>7}"
     )
     if show_cost:
         header += f" {'Cost':>10}"
@@ -160,8 +185,11 @@ def render_podium_ascii(
         total = int(_field(entry, "total_count", 0) or 0)
         completed = int(_field(entry, "completed_count", total) or 0)
         denom = int(evaluated) if evaluated is not None else total
-        pct = (100.0 * passed / denom) if denom > 0 else 0.0
-        pass_str = f"{passed}/{denom} ({pct:.0f}%)"
+        if show_pass_pct:
+            pct = (100.0 * passed / denom) if denom > 0 else 0.0
+            pass_str = f"{passed}/{denom} ({pct:.0f}%)"
+        else:
+            pass_str = f"{passed}/{denom}"
 
         total_tokens = _field(entry, "total_tokens")
         if total_tokens is None:
@@ -182,10 +210,14 @@ def render_podium_ascii(
             if raw_cost is not None:
                 priced_costs.append(float(raw_cost))
             cost_col = f" {fmt_cost_usd(raw_cost):>10}"
+        cache_col = f" {fmt_tokens(cache_tok):>8}" if show_cache else ""
+        time_str = (
+            fmt_duration_minutes(dur_ms) if time_minutes_only else fmt_duration_ms(dur_ms)
+        )
         lines.append(
-            f"  {rank_tag:<5} {agent:<6} {label:<28} {score_str:>15} {pass_str:>14} "
-            f"{fmt_tokens(int(total_tokens)):>9} {fmt_tokens(cache_tok):>8} "
-            f"{fmt_duration_ms(dur_ms):>8} {steps:>7}{cost_col}{suffix}"
+            f"  {rank_tag:<5} {agent:<6} {label:<28} {score_str:>15} {pass_str:>{pass_w}} "
+            f"{fmt_tokens(int(total_tokens)):>9}{cache_col} "
+            f"{time_str:>{time_w}} {steps:>7}{cost_col}{suffix}"
         )
 
     if show_cost and priced_costs:

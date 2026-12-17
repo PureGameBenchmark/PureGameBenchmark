@@ -1028,6 +1028,15 @@ def _attach_cost_fields(
         entry["total_cost_usd"] = tot_cost
 
 
+def _render_leaderboard_table(entries: Sequence[Any]) -> str:
+    return render_podium_ascii(
+        entries,
+        show_cache=False,
+        show_pass_pct=False,
+        time_minutes_only=True,
+    )
+
+
 def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
     paths = resolve_paths(config=getattr(args, "config", None), data_dir=args.data_dir)
     price_map = _load_optional_price_map(paths.config_path)
@@ -1058,7 +1067,7 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
                 print(
                     f"Official Leaderboard (active suite {active_sv} · rules {SCORING_RULES_VERSION})"
                 )
-            print(render_podium_ascii(entries))
+            print(_render_leaderboard_table(entries))
             if partial:
                 required_n = len(
                     result.get("required_game_ids")
@@ -1115,7 +1124,7 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
                 )
                 return 0
             print("Legacy Imported Results (historical, no 3D replay)")
-            print(render_podium_ascii(legacy_lb))
+            print(_render_leaderboard_table(legacy_lb))
             if filtered_runs:
                 print(f"Runs ({len(filtered_runs)}):")
                 for r in filtered_runs:
@@ -1167,7 +1176,7 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
                 return 0
             if primary_sid:
                 print(f"Custom Suite: {primary_sid}")
-            print(render_podium_ascii(primary_lb))
+            print(_render_leaderboard_table(primary_lb))
             if len(groups_out) > 1:
                 print(
                     f"Note: {len(groups_out)} custom suite(s) found; showing latest suite_id={primary_sid}."
@@ -1209,7 +1218,7 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
                 )
             )
             return 0
-        print(render_podium_ascii(primary_lb))
+        print(_render_leaderboard_table(primary_lb))
         if len(ver_groups) > 1:
             print(
                 f"Note: {len(ver_groups)} (suite_version, rules_version) cohorts present; showing newest cohort."

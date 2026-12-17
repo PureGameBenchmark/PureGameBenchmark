@@ -876,6 +876,28 @@ def test_render_podium_ascii_shows_ranks_and_interrupted_common_levels() -> None
     assert "gpt-6" in podium_normal
     assert "deepseek-r" in podium_normal
     assert "12.0k" in podium_normal or "12000" in podium_normal
+    assert "Cache" in podium_normal
+
+    podium_no_cache = render_podium_ascii(ranking, interrupted=False, show_cache=False)
+    assert "Cache" not in podium_no_cache
+    assert "4.5k" not in podium_no_cache
+    no_cache_lines = podium_no_cache.splitlines()
+    assert len(no_cache_lines[0]) == len(no_cache_lines[3]) == len(no_cache_lines[4]) == 101
+
+    podium_compact = render_podium_ascii(
+        ranking,
+        interrupted=False,
+        show_cache=False,
+        show_pass_pct=False,
+        time_minutes_only=True,
+    )
+    assert "Cache" not in podium_compact
+    assert "%" not in podium_compact
+    assert "15.4s" not in podium_compact
+    assert "0m" in podium_compact
+    assert "4/5" in podium_compact
+    compact_lines = podium_compact.splitlines()
+    assert len(compact_lines[0]) == len(compact_lines[3]) == len(compact_lines[4]) == 94
 
     podium_int = render_podium_ascii(
         ranking, interrupted=True, common_level_count=5
@@ -2654,7 +2676,12 @@ def test_custom_leaderboard_is_complete_filtering_and_tie_ranks(
         (web_dist / "index.html").write_text("<html>LB</html>", encoding="utf-8")
         site_dir = export_static_site(db, data_dir / "replays", web_dist, tmp_path / "site")
 
-    # 1. CLI `leaderboard show --suite custom` excludes incomplete subset run by default
+    # 1. CLI `leaderboard show --suite custom` omits Cache column, pass %, and seconds in text output
+    assert cli.main(["leaderboard", "show", "--suite", "custom", "--data-dir", str(data_dir)]) == 0
+    custom_txt = capsys.readouterr().out
+    assert "Cache" not in custom_txt
+    assert "%" not in custom_txt
+    assert "tie-a" in custom_txt
     assert cli.main(["leaderboard", "show", "--suite", "custom", "--json", "--data-dir", str(data_dir)]) == 0
     default_out = json.loads(capsys.readouterr().out)
     assert [(e["rank"], e["model"]) for e in default_out["leaderboard"]] == [
@@ -2738,6 +2765,10 @@ def test_cli_leaderboard_show_legacy_and_resume_suite_type_mismatch(
     txt_out = capsys.readouterr().out
     assert "legacy-gpt" in txt_out
     assert "sokoban" in txt_out
+    assert "Cache" not in txt_out
+    assert "%" not in txt_out
+    assert "5.0s" not in txt_out
+    assert "0m" in txt_out
 
     # JSON output
     assert cli.main(["leaderboard", "show", "--suite", "legacy", "--json", "--data-dir", str(data_dir)]) == 0

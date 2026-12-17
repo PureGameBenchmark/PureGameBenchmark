@@ -541,16 +541,26 @@ def test_exporter_and_cli_leaderboard_include_agent(
         ("PGB", "openai_completion", 5.0),
     ]
 
-    # 5. CLI `leaderboard show` renders Agent column and [agent] in partial/legacy listings.
+    # 5. CLI `leaderboard show` renders Agent column (without Cache, pass %, or seconds) and [agent] in partial/legacy listings.
     assert cli.main(["leaderboard", "show", "--suite", "official", "--data-dir", str(data_dir)]) == 0
     off_txt = capsys.readouterr().out
     assert "Agent" in off_txt
+    assert "Cache" not in off_txt
+    assert "%" not in off_txt
     assert "Claude" in off_txt and "Codex" in off_txt and "PGB" in off_txt
     partial_sec = off_txt.split("Partial coverage", 1)[1]
     assert "[Claude]" in partial_sec and "partial-model" in partial_sec
 
+    assert cli.main(["leaderboard", "show", "--suite", "official", "--include-incomplete", "--data-dir", str(data_dir)]) == 0
+    inc_txt = capsys.readouterr().out
+    assert "Agent" in inc_txt
+    assert "Cache" not in inc_txt
+    assert "%" not in inc_txt
+
     assert cli.main(["leaderboard", "show", "--suite", "legacy", "--data-dir", str(data_dir)]) == 0
     leg_txt = capsys.readouterr().out
+    assert "Cache" not in leg_txt
+    assert "%" not in leg_txt
     assert "[PGB]" in leg_txt and "legacy-model" in leg_txt
 
     # 6. render_podium_ascii works both WITH explicit `agent` and WITHOUT it (fallback via llm_type / PGB).
