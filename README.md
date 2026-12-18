@@ -1,189 +1,191 @@
 # PureGameBenchmark (`pgb`)
 
-面向大语言模型（LLM）纯粹推理能力与 Token/步数效率的多轮交互评测基准。系统基于 **纯文本状态输入 + 标准 Tool Use 动作反馈**，内置 **19 款纯 Python 零外部编译依赖游戏引擎**、不可篡改的 `official v1.2` 精简标准题库（19 款 × 15 题 = 285 题，`easy/medium/hard` 各 5 题；`rules_version = 2.0` 缺省/`all` 评测 **12 款核心游戏** = 180 题，满分 **450** = 基础分 360 + 速度分 90；`bridges`、`dominosa`、`flip`、`kakuro`、`marble_run`、`sudoku`、`yinyang` 共 7 款为 opt-in 可选游戏，仅支持显式单独指定，全部 19 款合计满分 **712.5**）、本地 SQLite WAL 持久化，以及无需后台托管服务的静态排行榜与 **3 路并行 3D 回放网站**。
+[中文文档](README.zh.md)
+
+A multi-turn interactive benchmark evaluating pure reasoning ability and token/step efficiency in Large Language Models (LLMs). Built on **plain-text state input + standard Tool Use action feedback**, the system includes **19 pure-Python game engines with zero external compilation dependencies**, an immutable `official v1.2` curated standard suite (19 games × 15 puzzles = 285 puzzles, 5 each for `easy/medium/hard`; `rules_version = 2.0` default/`all` evaluates **12 core games** = 180 puzzles with a max score of **450** = 360 base + 90 speed; 7 opt-in games—`bridges`, `dominosa`, `flip`, `kakuro`, `marble_run`, `sudoku`, `yinyang`—can only be run when explicitly specified, bringing the total max score across all 19 games to **712.5**), local SQLite WAL persistence, a static leaderboard requiring no backend hosting, and a **3-way parallel 3D replay site**.
 
 ---
 
-## 核心特性
+## Core Features
 
-- **19 款纯 Python 游戏引擎**：涵盖原有 3 款（结构力学/魔方/推箱子）、经典 5 款（空当接龙/华容道/扫雷/数独/零浮点 `Q(sqrt(2))` 七巧板）、8 款 SGT 经典数理逻辑谜题及 Phase 5 新增的 3 款可选谜题（数和/阴阳/3D 离散体素轨道），除 `bridge_lab` 使用 `numpy` 加速有限元求解（含纯标准库回退）外全部仅依赖 Python 标准库实现，零自定义 C/WASM 编译负担。
-- **双题库严格隔离**：
-  - **`official v1.2` 公开题库**：已冻结 19 款 × 15 题 = **285 题**（`easy/medium/hard` 各 5 题），带 SHA-256 清单锁与精确 `witness` 检验，不同题库版本、规则版本与哈希队列严格隔离计分。`v2.0` 缺省/`--games all` 仅运行 **12 款核心游戏（180 题）**，7 款 opt-in 游戏（`bridges`、`dominosa`、`flip`、`kakuro`、`marble_run`、`sudoku`、`yinyang`）需通过 `--games` 显式指定。
-  - **`custom` 随机私有题库**：按次调用 `pgb generate` 生成全新防刷题种子集（默认每档 5 题，支持 `--per-tier K` 自定义），支持原子替换与单调难度校验。
-- **LLM 侧提示词去名化（`game1`–`game19`）**：为防止模型按名称匹配已知求解器，所有发往 LLM 的 `system_prompt`、`initial_message`、`tools` 描述与运行时反馈均隐藏真实游戏名、经典别名、`puzzle.id`、棋盘变体名（`pegs`）及嵌套内部字段（`bridge_lab` 递归剥离 `version`/`generatorVersion`），统一以 `GAME_PROMPT_CODES` 预生成的 **`game1`–`game19`** 标识（`game1`–`game16` 编号固定不变），同时完整保留规则、公式、坐标系与 Tool Schema。内部 `game_id`、CLI、DB、榜单与 3D 回放均保持不变。
-- **512K 完整多轮上下文与推理控制**：默认保留完整历史对话复用 Prefix Cache；默认开启 **`thinking = max`**，多轮请求**不回传**历史 `thinking` / `reasoning_content`（完整思维链仅落盘至本地 `data/logs/` 原始 JSONL 审计日志）。输入逼近 512K 上限时，按完整 `(assistant, tool_result)` 回合原子裁剪最早轮次并合并单条截断声明，带滞回一次降至阈值的 75% 以下，避免逐回合反复截断导致 Prompt Cache 失效。
-- **多模型实时对比、断流重试与断点续跑**：支持并发评测多模型（实时展示上限 3 路并发），提供 `none` / `tui` / `web` / `tui,web` 展示模式；内置瞬时 SSE 断流/过载自动重试（重试作废流与退避耗时不计入 `v2.0` 速度分）；支持 `--resume <BATCH_ID>` 断点续跑并自动恢复原批次保存的 `--games` / `--levels` 子集，中断时按共同完成关卡交集输出 `#1/#2/#3` 实时排名。
-- **纯静态 3 路并行 3D 回放站点**：`pgb leaderboard build` 将本地 SQLite 数据导出为自包含静态站点（`data/site/`），严格剥离原始完整 `logs/` 对话消息，使用单 `WebGLRenderer` 分屏渲染最多 3 个模型的同题 3D 回放（按 `puzzle_hash` 匹配），支持 **Step Sync** 与全局空闲压缩 **Time Sync**。
+- **19 Pure-Python Game Engines**: Covers the original 3 games (structural mechanics / Rubik's Cube / Sokoban), 5 classic games (FreeCell / Klotski / Minesweeper / Sudoku / zero-floating-point `Q(sqrt(2))` Tangram), 8 SGT classic mathematical logic puzzles, and 3 opt-in puzzles added in Phase 5 (Kakuro / Yin-Yang / 3D discrete voxel track). Except for `bridge_lab`, which uses `numpy` to accelerate finite element solving (with a pure standard-library fallback), all engines are implemented solely with the Python standard library, with zero custom C/WASM compilation overhead.
+- **Strict Isolation Between Two Puzzle Suites**:
+  - **`official v1.2` Public Suite**: Frozen at 19 games × 15 puzzles = **285 puzzles** (5 each for `easy/medium/hard`), protected by a SHA-256 manifest lock and exact `witness` verification. Different suite versions, rule versions, and hash cohorts are strictly isolated in scoring. Under `v2.0`, default/`--games all` runs only the **12 core games (180 puzzles)**; the 7 opt-in games (`bridges`, `dominosa`, `flip`, `kakuro`, `marble_run`, `sudoku`, `yinyang`) must be explicitly specified via `--games`.
+  - **`custom` Randomized Private Suite**: Invokes `pgb generate` on demand to generate a fresh anti-memorization seed set (5 puzzles per tier by default, customizable via `--per-tier K`), with atomic replacement and monotonic difficulty verification.
+- **LLM-Side Prompt Deanonymization (`game1`–`game19`)**: To prevent models from matching known solvers by name, all `system_prompt`, `initial_message`, `tools` descriptions, and runtime feedback sent to the LLM hide the real game name, classic aliases, `puzzle.id`, board variant names (`pegs`), and nested internal fields (`bridge_lab` recursively strips `version`/`generatorVersion`), uniformly identifying them with pre-generated **`game1`–`game19`** codes from `GAME_PROMPT_CODES` (`game1`–`game16` numbering remains fixed) while preserving rules, formulas, coordinate systems, and Tool Schemas in full. Internal `game_id`, CLI, DB, leaderboards, and 3D replays remain unchanged.
+- **512K Full Multi-Turn Context & Reasoning Control**: Retains full conversation history by default to reuse Prefix Cache; enables **`thinking = max`** by default and **does not send back** historical `thinking` / `reasoning_content` in multi-turn requests (full chains of thought are written only to local `data/logs/` raw JSONL audit logs). When input approaches the 512K limit, earliest `(assistant, tool_result)` turns are atomically trimmed and merged into a single truncation notice with hysteresis down to below 75% of the threshold in one pass, avoiding per-turn repeated truncation that invalidates Prompt Cache.
+- **Real-Time Multi-Model Comparison, Stream-Drop Retry & Resume**: Supports concurrent evaluation of multiple models (real-time display capped at 3 concurrent streams) with `none` / `tui` / `web` / `tui,web` display modes; built-in automatic retry for transient SSE stream drops/overload (discarded retry streams and backoff time do not count toward `v2.0` speed score); supports `--resume <BATCH_ID>` to resume from checkpoints and automatically restore the original batch's saved `--games` / `--levels` subset, outputting `#1/#2/#3` live rankings over the intersection of commonly completed levels when interrupted.
+- **Pure Static 3-Way Parallel 3D Replay Site**: `pgb leaderboard build` exports local SQLite data into a self-contained static site (`data/site/`), strictly stripping raw full `logs/` conversation messages, and uses a single `WebGLRenderer` with split-screen rendering for up to 3 models replaying the same puzzle in 3D (matched by `puzzle_hash`), supporting **Step Sync** and globally idle-compressed **Time Sync**.
 
 ---
 
-## 19 款内置游戏一览（12 核心 + 7 Opt-In）
+## Overview of 19 Built-in Games (12 Core + 7 Opt-In)
 
-| Phase | Game ID | Prompt 代号 | 名称 | 核心考察能力 | 隐藏状态 | 唯一性 / 验证机制 |
+| Phase | Game ID | Prompt Code | Name | Core Capability Tested | Hidden State | Uniqueness / Verification Mechanism |
 | :---: | :--- | :---: | :--- | :--- | :---: | :--- |
-| 1 | `bridge_lab` | `game1` | Bridge Lab | 连续参数结构力学设计与故障诊断修正 | 否 | 纯 Python 有限元分析器 `analyze_bridge()` |
-| 1 | `cube` | `game2` | Rubik's Cube | 2×2 / 3×3 空间群论转动还原 | 否 | 2×2 精确 BFS / 3×3 逆序验证 |
-| 1 | `sokoban` | `game3` | Sokoban | 空间状态规划与死锁规避 | 否 | 逆向拉箱 + A* 最少推数 + 声音级死锁检测 |
-| 2 | `freecell` | `game4` | FreeCell | 确定性长程调度与超移动 | 否 | 启发式状态搜索校验可解性 |
-| 2 | `klotski` | `game5` | Klotski | 5×4 华容道滑块最短路搜索 | 否 | 形状规范化多源逆向 BFS 最优步数分档 |
-| 2 | `minesweeper` | `game6` | Minesweeper | 概率集合推导与无猜扫雷 | **是** | 子集消元 + 耦合分量纯逻辑可解验证 |
-| 2 | `sudoku`（opt-in） | `game7` | Sudoku | 约束传播与人类逻辑分级 | 否 | DLX 精确覆盖唯一解 + 人类技巧分级 |
-| 2 | `tangram` | `game8` | Tangram | 精确 `Q(sqrt(2))` 离散二维几何拼接 | 否 | 零浮点有理数多边形交叠与并集面积校验 |
-| 3 | `blackbox` | `game9` | Black Box | 主动激光实验设计与因果反演 | **是** | 激光物理全端口指纹与观测等价性判定 |
-| 3 | `bridges`（opt-in） | `game10` | Bridges | 全局连通图约束推导（数桥） | 否 | 位掩码交叉检测 + 约束传播唯一解校验 |
-| 3 | `dominosa`（opt-in） | `game11` | Dominosa | 离散局部邻接与精确覆盖 | 否 | DLX 精确覆盖唯一解校验 |
-| 3 | `guess` | `game12` | Guess | Mastermind 信息增益与假设消元 | **是** | 精确计数评分 + 加盐指纹防泄漏 |
-| 3 | `loopy` | `game13` | Loopy | Slitherlink 单闭环拓扑推理 | 否 | 对角偶界 + 早闭环剪枝约束唯一解校验 |
-| 4 | `flip`（opt-in） | `game14` | Flip | Lights Out `GF(2)` 线性代数求解 | 否 | `GF(2)` RREF + 零空间格雷码最小按压解 |
-| 4 | `pattern` | `game15` | Pattern | Nonogram 行列断层扫描与分支推导 | 否 | DP 行传播 + MRV 回溯唯一解校验 |
-| 4 | `pegs` | `game16` | Pegs | 孔明棋组合搜索与终局规避 | 否 | 位掩码逆向跳跃 DFS（保证目标孔可解） |
-| 5 | `kakuro`（opt-in） | `game17` | Kakuro | 数和交叉求和约束传播与回溯 | 否 | 和组合位掩码域传播 + MRV 回溯唯一解校验 |
-| 5 | `yinyang`（opt-in） | `game18` | Yin-Yang | 阴阳双色单连通与禁 2×2 拓扑推导 | 否 | 2×2/连通性约束传播 + 回溯唯一解校验 |
-| 5 | `marble_run`（opt-in） | `game19` | Marble Run | 3D 离散体素轨道装配与动量规划 | 否 | 确定性 `(z, momentum)` 严格递减仿真校验 `witness` |
+| 1 | `bridge_lab` | `game1` | Bridge Lab | Continuous-parameter structural mechanics design & fault diagnosis/repair | No | Pure-Python finite element analyzer `analyze_bridge()` |
+| 1 | `cube` | `game2` | Rubik's Cube | 2×2 / 3×3 spatial group-theory rotation solving | No | 2×2 exact BFS / 3×3 inverse-sequence verification |
+| 1 | `sokoban` | `game3` | Sokoban | Spatial state planning & deadlock avoidance | No | Reverse box-pulling + A* minimum-push + sound-level deadlock detection |
+| 2 | `freecell` | `game4` | FreeCell | Deterministic long-horizon scheduling & supermoves | No | Heuristic state search verifying solvability |
+| 2 | `klotski` | `game5` | Klotski | 5×4 sliding-block shortest-path search | No | Shape-canonicalized multi-source reverse BFS for optimal-step tiering |
+| 2 | `minesweeper` | `game6` | Minesweeper | Probabilistic set deduction & no-guess clearing | **Yes** | Subset elimination + coupled-component pure-logic solvability check |
+| 2 | `sudoku` (opt-in) | `game7` | Sudoku | Constraint propagation & human-logic difficulty grading | No | DLX exact-cover unique solution + human-technique grading |
+| 2 | `tangram` | `game8` | Tangram | Exact `Q(sqrt(2))` discrete 2D geometric packing | No | Zero-float rational polygon overlap & union-area verification |
+| 3 | `blackbox` | `game9` | Black Box | Active laser experiment design & causal inversion | **Yes** | Full-port laser physics fingerprinting & observational equivalence check |
+| 3 | `bridges` (opt-in) | `game10` | Bridges | Global connected-graph constraint deduction (Hashiwokakero) | No | Bitmask crossing detection + constraint-propagation unique-solution check |
+| 3 | `dominosa` (opt-in) | `game11` | Dominosa | Discrete local adjacency & exact cover | No | DLX exact-cover unique-solution check |
+| 3 | `guess` | `game12` | Guess | Mastermind information gain & hypothesis elimination | **Yes** | Exact-count scoring + salted fingerprint anti-leakage |
+| 3 | `loopy` | `game13` | Loopy | Slitherlink single-loop topological reasoning | No | Diagonal parity bounds + early-loop pruning unique-solution check |
+| 4 | `flip` (opt-in) | `game14` | Flip | Lights Out `GF(2)` linear algebra solving | No | `GF(2)` RREF + null-space Gray-code minimum-press solution |
+| 4 | `pattern` | `game15` | Pattern | Nonogram row/column tomographic deduction & branching | No | DP line propagation + MRV backtracking unique-solution check |
+| 4 | `pegs` | `game16` | Pegs | Peg Solitaire combinatorial search & endgame avoidance | No | Bitmask reverse-jump DFS (guarantees target hole is solvable) |
+| 5 | `kakuro` (opt-in) | `game17` | Kakuro | Cross-sum constraint propagation & backtracking | No | Sum-combination bitmask domain propagation + MRV backtracking unique-solution check |
+| 5 | `yinyang` (opt-in) | `game18` | Yin-Yang | Dual-color simple connectivity & no-2×2 topological deduction | No | 2×2 / connectivity constraint propagation + backtracking unique-solution check |
+| 5 | `marble_run` (opt-in) | `game19` | Marble Run | 3D discrete voxel track assembly & momentum planning | No | Deterministic strictly-decreasing `(z, momentum)` simulation verifying `witness` |
 
 ---
 
-## 快速开始
+## Quick Start
 
-### 1. 环境要求与安装
+### 1. Requirements & Installation
 
-- **Python**：`>= 3.11`
-- **前端构建（可选）**：Node.js 18+（若通过仓库直接运行且希望使用真实 Three.js 3D UI，请先构建前端；安装已打包的 wheel 时 `web/dist` 已内置）
+- **Python**: `>= 3.11`
+- **Frontend Build (Optional)**: Node.js 18+ (when running directly from the repository and wanting the full Three.js 3D UI, build the frontend first; pre-built `web/dist` is already included in packaged wheels)
 
 ```bash
-# 克隆仓库并安装（含可选实时 Web 观战与开发测试依赖）
+# Clone the repository and install (including optional live Web spectator & dev/test dependencies)
 git clone https://github.com/PureGameBenchmark/PureGameBenchmark.git
 cd PureGameBenchmark
 
-# 使用 uv 或 pip 安装
+# Install with uv or pip
 uv venv .venv
 uv pip install -e ".[web,dev]"
 
-# 可选：构建 Three.js 前端静态资源到 web/dist/
+# Optional: build Three.js frontend static assets into web/dist/
 cd web && npm install && npm run build && cd ..
 ```
 
-### 2. 配置模型密钥
+### 2. Configure Model Keys
 
-复制配置模板并填写你的模型端点与 API Key（支持 `${ENV_VAR}` 环境变量引用；`config.yaml` 已在 `.gitignore` 中排除）：
+Copy the configuration template and fill in your model endpoints and API Keys (`${ENV_VAR}` environment variable references are supported; `config.yaml` is excluded in `.gitignore`):
 
 ```bash
 cp config.yaml.example config.yaml
 ```
 
-`llm_type` 按接口协议区分（支持官方端点及兼容中转地址）：
+`llm_type` distinguishes API protocols (supporting official endpoints and compatible relays):
 
-- `anthropic_message`：Anthropic Messages API（自动规整 `llm_base_url` 末尾多余 `/v1`；默认 `thinking: max` 注入 `thinking: {type: "adaptive", display: "summarized"}` 与 `output_config: {effort: "max"}`，端点不支持 `display` 或 `effort` 时自动逐级降级并缓存；`thinking: none` 注入 `thinking: {type: "disabled"}`；所有 Claude 模型自动注入顶层 `cache_control: {type: "ephemeral"}` 开启多轮自动缓存，遇到不支持 `cache_control` 的老代理自动 400 回退并记忆；OpenRouter 端点同时按关卡附带 `session_id` 粘性路由）
-- `openai_completion`：OpenAI Chat Completions 协议（OpenAI / DeepSeek / Gemini / Kimi / GLM / MiniMax / 兼容中转，`thinking: max` 注入 `reasoning_effort="max"`；直连 Google Gemini 端点 `generativelanguage.googleapis.com` 开启思考时改用 `extra_body.google.thinking_config` + `include_thoughts: true` 并直接将 `max` 映射为 `xhigh`，实时流式输出思考摘要与 token 进度并剥离 `<thought>` 标签避免多轮回传；其余端点不支持目标档位时按 `max → xhigh → high` 或 `minimal → low` 自动降级并缓存，同时兼容流式 `tool_calls` 缺失 `index`、数组型错误体、隐藏思考 token 归算、多轮 `extra_content` / `thought_signature` 透传，以及未启用 parser 的本地端点在 `content` 内嵌 `</think>` 思考块与 Qwen XML / JSON `<tool_call>` 时的自动剥离与工具调用兜底解析；OpenRouter 端点自动按关卡附带 `session_id` 粘性路由，对 Claude 模型自动注入顶层 `cache_control: {type: "ephemeral"}`，对 OpenRouter / 直连 OpenAI 的 OpenAI 模型及 MiniMax 官方端点（`api.minimax.cn` / `api.minimax.io` / `api.minimaxi.com`）按关卡附带 `prompt_cache_key` 提升 KV-cache 路由亲和度，并解析 `cached_tokens` / `cache_write_tokens`）
-- `openai_response`：OpenAI Responses API（`thinking: max` 注入 `reasoning: {effort: "max"}`；OpenRouter / 直连 OpenAI / MiniMax 官方端点同样支持按关卡 `session_id` / `prompt_cache_key`、Claude 自动 `cache_control` 与 `cached_tokens` / `cache_write_tokens` 统计）
+- `anthropic_message`: Anthropic Messages API (automatically normalizes trailing `/v1` on `llm_base_url`; default `thinking: max` injects `thinking: {type: "adaptive", display: "summarized"}` and `output_config: {effort: "max"}`, automatically stepping down and caching when an endpoint does not support `display` or `effort`; `thinking: none` injects `thinking: {type: "disabled"}`; all Claude models automatically inject top-level `cache_control: {type: "ephemeral"}` to enable multi-turn auto-caching, falling back on 400 and remembering legacy proxies that do not support `cache_control`; OpenRouter endpoints also attach per-level `session_id` sticky routing)
+- `openai_completion`: OpenAI Chat Completions protocol (OpenAI / DeepSeek / Gemini / Kimi / GLM / MiniMax / compatible relays; `thinking: max` injects `reasoning_effort="max"`; direct Google Gemini endpoint `generativelanguage.googleapis.com` switches to `extra_body.google.thinking_config` + `include_thoughts: true` when thinking is enabled and maps `max` directly to `xhigh`, streaming thought summaries and token progress in real time while stripping `<thought>` tags to avoid multi-turn echo; other endpoints automatically step down and cache along `max → xhigh → high` or `minimal → low` when the target level is unsupported, while also handling streaming `tool_calls` missing `index`, array-typed error payloads, hidden thinking token accounting, multi-turn `extra_content` / `thought_signature` passthrough, and automatic stripping/fallback parsing when local endpoints without a parser embed `</think>` thinking blocks and Qwen XML / JSON `<tool_call>` inside `content`; OpenRouter endpoints automatically attach per-level `session_id` sticky routing, inject top-level `cache_control: {type: "ephemeral"}` for Claude models, attach per-level `prompt_cache_key` for OpenAI models on OpenRouter / direct OpenAI and MiniMax official endpoints (`api.minimax.cn` / `api.minimax.io` / `api.minimaxi.com`) to improve KV-cache routing affinity, and parse `cached_tokens` / `cache_write_tokens`)
+- `openai_response`: OpenAI Responses API (`thinking: max` injects `reasoning: {effort: "max"}`; OpenRouter / direct OpenAI / MiniMax official endpoints likewise support per-level `session_id` / `prompt_cache_key`, automatic Claude `cache_control`, and `cached_tokens` / `cache_write_tokens` accounting)
 
-> **默认输出上限、提供商路由与模型别名**：未在 `config.yaml` 显式指定 `max_output_tokens` 时，按模型家族自动匹配厂商上限（Claude `128000` / Haiku `64000`、DeepSeek `393216`、Kimi / GLM-5 / GPT-6 `131072`、Gemini 2.5/3/4 `65536`，其余默认 `32768`）。条目可配置可选 `llm_prov`，命令行通过内联写法 `--models model@prov` 逐模型限定来源（支持同批混跑不同 `prov`，如 `deepseek-flash@deepseek,claude-sonnet-5-5@sudo,gemini-4-hydrogen@google`；不带 `@prov` 时按配置顺序取首个匹配项）；`llm_model` 支持末尾括号简称 `real-model(alias)`（单个条目及逗号分隔多模型均支持逐个标注，如 `org/m1(a1),org/m2(a2),m3`，命令行可传真实名或简称，调用时统一使用真实模型名）；可选 `llm_price` 配置每百万 token 美元单价 `<输入>/<输出>`（如 `0.15/0.60`，多模型按位置逗号对应如 `4/20,8/20,2/10`），`FINAL RANKING`、`--export-json` 与 `pgb leaderboard show` 会自动按输入/输出 token 计算并汇总总价。逗号分隔的多模型共享条目在 `--models all` 时会被跳过，需通过 `--models <model>` 显式指定。
+> **Default Output Limits, Provider Routing & Model Aliases**: When `max_output_tokens` is not explicitly set in `config.yaml`, vendor limits are matched automatically by model family (Claude `128000` / Haiku `64000`, DeepSeek `393216`, Kimi / GLM-5 / GPT-6 `131072`, Gemini 2.5/3/4 `65536`, all others `32768`). Entries may configure an optional `llm_prov`, and the CLI supports inline `--models model@prov` to pin the source per model (allowing mixed `prov` within a single batch, e.g., `deepseek-flash@deepseek,claude-sonnet-5-5@sudo,gemini-4-hydrogen@google`; omitting `@prov` picks the first match in config order). `llm_model` supports trailing parenthetical aliases `real-model(alias)` (supported per entry for both single-model and comma-separated multi-model entries, e.g., `org/m1(a1),org/m2(a2),m3`; the CLI accepts either the real name or alias, and always sends the real model name to the API). Optional `llm_price` configures USD price per million tokens `<input>/<output>` (e.g., `0.15/0.60`, or comma-aligned for multi-model entries such as `4/20,8/20,2/10`), and `FINAL RANKING`, `--export-json`, and `pgb leaderboard show` automatically compute and sum total cost from input/output tokens. Comma-separated multi-model shared entries are skipped under `--models all` and must be specified explicitly via `--models <model>`.
 
-### 3. 运行评测与查看排行榜
+### 3. Run Evaluations & View Leaderboards
 
 ```bash
-# 查看 19 款内置游戏（12 核心 + 7 opt-in）及默认资源预算
+# List all 19 built-in games (12 core + 7 opt-in) and default resource budgets
 pgb list-games
 
-# 校验 official v1.2 题库完整性（19 款游戏，285 题）
+# Verify official v1.2 suite integrity (19 games, 285 puzzles)
 pgb verify-suite --suite official
 
-# 缺省全量评测（12 款核心游戏 × 15 题 = 180 题，official v1.2，TUI 实时展示，3 路并发）
+# Default full evaluation (12 core games × 15 puzzles = 180 puzzles, official v1.2, live TUI, 3-way concurrency)
 pgb run --models deepseek-flash
 
-# 显式运行 Phase 5 opt-in 可选游戏
+# Explicitly run Phase 5 opt-in games
 pgb run --games kakuro,yinyang,marble_run --models deepseek-flash
 
-# 运行单款或多款游戏的多模型实时对比（TUI + Web 实时观战）
+# Run real-time multi-model comparison on one or more games (TUI + live Web spectator)
 pgb run --games sokoban,pattern --models claude-opus-5-5,deepseek-reasoner --display tui,web --keep-web
 
-# 查看终端排行榜
+# View terminal leaderboard
 pgb leaderboard show --suite official
 
-# 导出静态排行榜与 3 路并行 3D 回放网站，并启动本地预览服务器
+# Export static leaderboard & 3-way parallel 3D replay site, and start local preview server
 pgb leaderboard build
 pgb leaderboard serve --port 8080
 ```
 
 ---
 
-## `pgb` CLI 常用命令速查
+## `pgb` CLI Quick Reference
 
-| 命令 | 核心作用与常用选项 |
+| Command | Core Purpose & Common Options |
 | :--- | :--- |
-| `pgb list-games [--json]` | 列出全部 19 款注册游戏、阶段、是否默认运行（`Default: yes/opt-in`，JSON 字段 `default_run`）、隐藏状态与 E/M/H 默认预算 |
-| `pgb run` | 运行评测：`--games`（省略或 `all` 运行 12 款核心游戏；`bridges`/`dominosa`/`flip`/`kakuro`/`marble_run`/`sudoku`/`yinyang` 仅支持显式指定） / `--models`（支持 `real(alias)` 简称与内联 `model@prov` 逐模型指定 `llm_prov`，省略 `@prov` 取首个匹配项，`all` 跳过逗号分隔多模型条目） / `--suite {official,custom}` / `--tier {all,easy,medium,hard}` / `--levels` / `--game-opt KEY=VALUE` / `--display {none,tui,web,tui,web}` / `--concurrency` / `--thinking [none\|minimal\|low\|medium\|high\|xhigh\|max]` / `--no-thinking` / `--effort {minimal,low,medium,high,xhigh,max}` / `--resume BATCH_ID`（恢复原批次游戏与关卡子集） / `--config` / `--data-dir` / `--custom-dir` / `--quiet` / `--export-json PATH` |
-| `pgb generate` | 生成随机题库：`--games all` / `--per-tier 5` / `--seed INT` / `--workers N` / `--timeout SEC`（默认写入 `custom`，加 `--freeze-official --force` 可重建 `official`） |
-| `pgb verify-suite` | 校验题库哈希、参考解 `witness`、预算充足性与难度单调性：`--suite {official,custom}` / `--games ...` |
-| `pgb leaderboard show` | 终端展示榜单：`--suite {official,custom}` / `--suite-version` / `--rules-version` / `--include-incomplete` / `--json` / `--config`（按模型单价和 token 用量估算费用） |
-| `pgb leaderboard build` | 导出静态站点到 `data/site`（支持 `--data-dir`、`--out`、`--web-dist`） |
-| `pgb leaderboard serve` | 启动内置 HTTP 静态站点预览服务（`--host 127.0.0.1 --port 8080`） |
-| `pgb leaderboard rename OLD NEW` | 按完整模型名更新已有运行记录和批次榜单，并沿用原模型单价（支持 `--data-dir`、`--config`，目标名已存在时退出） |
-| `pgb leaderboard backup OUTPUT.sql.gz` | 将整个 `benchmark.db` 导出为 gzip 压缩的 SQL 文件，目标文件须为新文件（支持 `--data-dir`） |
-| `pgb db import-legacy` | 将旧版 `results/*.json` 幂等导入 SQLite 数据库并标记 `has_replay=0`（`--dir <path> [--data-dir <path>]`） |
+| `pgb list-games [--json]` | List all 19 registered games, phases, default-run status (`Default: yes/opt-in`, JSON field `default_run`), hidden-state flag, and E/M/H default budgets |
+| `pgb run` | Run evaluation: `--games` (omit or `all` runs the 12 core games; `bridges`/`dominosa`/`flip`/`kakuro`/`marble_run`/`sudoku`/`yinyang` require explicit specification) / `--models` (supports `real(alias)` aliases and inline `model@prov` per-model `llm_prov` pinning; omitting `@prov` picks the first match; `all` skips comma-separated multi-model entries) / `--suite {official,custom}` / `--tier {all,easy,medium,hard}` / `--levels` / `--game-opt KEY=VALUE` / `--display {none,tui,web,tui,web}` / `--concurrency` / `--thinking [none\|minimal\|low\|medium\|high\|xhigh\|max]` / `--no-thinking` / `--effort {minimal,low,medium,high,xhigh,max}` / `--resume BATCH_ID` (restores the original batch's game and level subset) / `--config` / `--data-dir` / `--custom-dir` / `--quiet` / `--export-json PATH` |
+| `pgb generate` | Generate randomized puzzle suite: `--games all` / `--per-tier 5` / `--seed INT` / `--workers N` / `--timeout SEC` (writes to `custom` by default; add `--freeze-official --force` to rebuild `official`) |
+| `pgb verify-suite` | Verify suite hashes, reference `witness` solutions, budget sufficiency, and difficulty monotonicity: `--suite {official,custom}` / `--games ...` |
+| `pgb leaderboard show` | Display leaderboard in terminal: `--suite {official,custom}` / `--suite-version` / `--rules-version` / `--include-incomplete` / `--json` / `--config` (estimates cost from model unit prices and token usage) |
+| `pgb leaderboard build` | Export static site to `data/site` (supports `--data-dir`, `--out`, `--web-dist`) |
+| `pgb leaderboard serve` | Start built-in HTTP static site preview server (`--host 127.0.0.1 --port 8080`) |
+| `pgb leaderboard rename OLD NEW` | Update existing run records and batch leaderboards by full model name while preserving the original model's unit price (supports `--data-dir`, `--config`; exits if the target name already exists) |
+| `pgb leaderboard backup OUTPUT.sql.gz` | Export the entire `benchmark.db` as a gzip-compressed SQL file; target file must not already exist (supports `--data-dir`) |
+| `pgb db import-legacy` | Idempotently import legacy `results/*.json` into the SQLite database and mark `has_replay=0` (`--dir <path> [--data-dir <path>]`) |
 
-评测结束后，可以先备份数据库，再修改历史记录中的模型名。已导出的静态榜单需要重新运行 `pgb leaderboard build` 才会显示新名。
-改名时会保存原模型配置的单价。对早期版本已改名的记录，榜单在配置查不到单价时使用批次中最近保存的单价。
+After an evaluation finishes, you can back up the database before renaming models in historical records. An already-exported static leaderboard requires re-running `pgb leaderboard build` to reflect the new name.
+Renaming preserves the unit price from the original model configuration. For records renamed in earlier versions, the leaderboard falls back to the most recently saved unit price in the batch when the price cannot be found in configuration.
 
 ```bash
 .venv/bin/pgb leaderboard backup ./b1.sql.gz
 .venv/bin/pgb leaderboard rename deepseek-ai/DeepSeek-V4.1-Flash deepseek-flash-v4.1-1027
 ```
 
-备份包含数据库结构和全部评测记录。回放和原始日志文件分别保存在 `data/replays/` 和 `data/logs/`。可用 `gzip -dc ./b1.sql.gz | sqlite3 -bail ./restored.db` 将备份导入一个新数据库。
+The backup includes the database schema and all evaluation records. Replays and raw log files are stored separately in `data/replays/` and `data/logs/`. You can restore a backup into a new database with `gzip -dc ./b1.sql.gz | sqlite3 -bail ./restored.db`.
 
-> **旧脚本兼容**：根目录下保留了 `run.py` 薄兼容层，会自动将 `--module` / `--module_mode` / `--thinking` / `--no-tui` / `--output` 参数映射转发至 `pgb run` 并在 stderr 打印迁移提示。
+> **Legacy Script Compatibility**: A thin compatibility wrapper `run.py` is retained in the repository root, automatically mapping and forwarding `--module` / `--module_mode` / `--thinking` / `--no-tui` / `--output` to `pgb run` while printing a migration notice to stderr.
 
 ---
 
-## 官方 CLI 评测模式（`cli/run_cli.py`：Claude Code & Codex）
+## Official CLI Evaluation Mode (`cli/run_cli.py`: Claude Code & Codex)
 
-`cli/` 目录提供零新增第三方依赖的 `PureGameBenchmarkCli`，可将全部 19 款内置游戏引擎与验证器封装为单关独享的纯 Python Stdio MCP Server，交由官方 **Claude Code**（`claude`）与 **Codex**（`codex`）CLI 原生 Agent Loop 自主解题，并将结果、3D 回放与审计日志写入相同的 `data/benchmark.db`、`data/replays/` 与 `data/logs/`，在终端与静态 Web 榜单中通过 **`Agent` 维度**（`PGB` / `Claude` / `Codex`）与原版 API 评测并列共存。
+The `cli/` directory provides `PureGameBenchmarkCli` with zero additional third-party dependencies, wrapping all 19 built-in game engines and verifiers as a per-level isolated pure-Python Stdio MCP Server driven by the official **Claude Code** (`claude`) and **Codex** (`codex`) CLI native Agent Loops. Results, 3D replays, and audit logs are written into the same `data/benchmark.db`, `data/replays/`, and `data/logs/`, coexisting alongside native API evaluations in both terminal and static Web leaderboards via the **`Agent` dimension** (`PGB` / `Claude` / `Codex`).
 
 ```bash
-# 零 Token 环境与官方 CLI 体检
+# Zero-token environment & official CLI health check
 .venv/bin/python cli/run_cli.py doctor
 
-# 运行 Claude Code / Codex 官方 CLI 评测（严格全局单实例逐关串行，无并发）
+# Run Claude Code / Codex official CLI evaluation (strict global single-instance sequential execution per level, no concurrency)
 .venv/bin/python cli/run_cli.py run --targets claude:claude-opus-5-5@max --games sokoban --display tui
 .venv/bin/python cli/run_cli.py run --targets codex:gpt-6.2-sol@max --games guess --levels guess-easy-01 --display none
 
-# 中断或触发配额/鉴权/连续异常熔断后，按终端打印的 Session ID 断点续跑（可省略 --targets）
+# Resume from checkpoint after interruption or quota/auth/consecutive-error circuit break using the printed Session ID (--targets optional)
 .venv/bin/python cli/run_cli.py run --resume <BATCH_ID>
 ```
 
-- **严格隔离与反作弊**：每关在系统临时目录创建独立空工作目录 `work/` 与 `0o700` `private/` 目录，使用极简 `benchmark.md` 系统提示词（Codex 额外显式禁止搜索与非游戏工具），关闭无关内置工具、Skills、Plugins、MCP 与规则；原生会话日志与 stdout 均执行工具白名单审计，任何非 `game` 工具调用直接硬判作废（`FAILED_FINAL_ATTEMPT`、`score = 0.0`）。
-- **单实例串行、限额等待与熔断**：不提供 `--concurrency` / `--level-workers`，任意时刻至多运行 1 个官方 CLI 子进程。默认在检测到 `quota_exhausted` 或 `rate_limited`（且本关未进入游戏终态）时自动解析 CLI 结构化日志或错误文本中的重置时间（含 `resetsAt` / `rate_limits.resets_at`、`resets 4:10am (TZ)`、`try again in ...` 等；`rate_limited` 无明确时间时按指数退避），等待期间可随时 `Ctrl+C` 中断且**完全不计入单关/总榜耗时与速度分**，醒来后丢弃失败尝试并原地重跑当前关（可通过 `--max-limit-wait-sec` 默认 `21600`/6h、`--max-limit-retries` 默认 `5`、`--no-wait-on-limit` 调整）。遇到 `auth_failed`、无重置时间/超等待上限的配额耗尽、或达到 `--max-consecutive-errors`（默认 `3`，`0` 禁用）时即刻熔断当前目标并输出精确 `--resume` 命令。
-- **计时、Effort 与日志融合**：以 MCP `init` 为 `t = 0`、以侧车终态 `terminal` 截断耗时与 `replay.turns[]`（剥离终态后总结轮次，保留全量 Token 至总计与 `data/logs/*.jsonl`）；按后端自动映射不支持的 `--effort`（如 Codex `max -> xhigh`、Claude `minimal -> low` / `none` 省略），榜单中仍保留逻辑 `thinking` 档位并在 `extra_metrics.cli_applied_effort` 记录实际下发档位。
-- **Codex `0.178.0` 说明**：`codex 0.178.0` 全部内置模型均固化 `tool_mode = code_mode_only`，MCP 游戏工具需经内置 `code_mode_host`（`exec` V8 沙箱）并配合 `-c mcp_servers.game.enabled_tools` / `approval_mode="approve"` 转发；解析器对 `exec` 脚本文本执行 Fail-Closed 白名单审计（仅允许静态字面量调用 `mcp__game__*` 与 `ALL_TOOLS` 元数据查询，拦截任何动态/非游戏工具调用及 `for`/`while`/`function`/自定义箭头函数等 V8 求解器脚本作弊），同时完整保留原始 `exec` 载荷至 `data/logs/*.jsonl` 供审计。
-- **榜单共存与向后兼容**：数据库不改写 `runs.model` 与 `runs.thinking`，仅通过 `runs.llm_type`（`claude_code_cli` -> `Claude`、`codex_cli` -> `Codex`、其余 API 协议及历史记录 -> `PGB`）区分；榜单按 `(model, thinking, agent, game_id)` 聚合去重，Web 榜单与 3D 回放支持 `Agent` 筛选与标识。
+- **Strict Isolation & Anti-Cheat**: Each level creates an isolated empty working directory `work/` and a `0o700` `private/` directory in the system temp directory, uses a minimal `benchmark.md` system prompt (Codex additionally forbids search and non-game tools explicitly), and disables unrelated built-in tools, Skills, Plugins, MCPs, and rules. Both native session logs and stdout undergo tool-whitelist auditing; any non-`game` tool invocation immediately voids the run (`FAILED_FINAL_ATTEMPT`, `score = 0.0`).
+- **Single-Instance Sequential Execution, Limit Waiting & Circuit Breaking**: `--concurrency` and `--level-workers` are not provided; at most 1 official CLI subprocess runs at any time. By default, when `quota_exhausted` or `rate_limited` is detected (and the level has not reached a terminal game state), the runner automatically parses the reset time from structured CLI logs or error text (including `resetsAt` / `rate_limits.resets_at`, `resets 4:10am (TZ)`, `try again in ...`, etc.; `rate_limited` without an explicit time uses exponential backoff). During waiting, `Ctrl+C` can interrupt at any time, and **wait time is completely excluded from per-level/overall duration and speed score**; upon waking, the failed attempt is discarded and the current level is re-run in place (configurable via `--max-limit-wait-sec` default `21600`/6h, `--max-limit-retries` default `5`, and `--no-wait-on-limit`). On `auth_failed`, quota exhaustion without a reset time or exceeding the wait cap, or reaching `--max-consecutive-errors` (default `3`, `0` to disable), the runner immediately trips the circuit breaker for the current target and prints the exact `--resume` command.
+- **Timing, Effort & Log Fusion**: Uses MCP `init` as `t = 0` and sidecar `terminal` state to cut off elapsed time and `replay.turns[]` (stripping post-terminal summary turns while retaining all tokens in totals and `data/logs/*.jsonl`). Automatically maps unsupported `--effort` per backend (e.g., Codex `max -> xhigh`, Claude `minimal -> low` / `none` omitted), while preserving the logical `thinking` tier on the leaderboard and recording the actually dispatched level in `extra_metrics.cli_applied_effort`.
+- **Codex `0.178.0` Notes**: All built-in models in `codex 0.178.0` enforce `tool_mode = code_mode_only`; MCP game tools must be forwarded through the built-in `code_mode_host` (`exec` V8 sandbox) together with `-c mcp_servers.game.enabled_tools` / `approval_mode="approve"`. The parser performs Fail-Closed whitelist auditing on `exec` script text (allowing only static literal calls to `mcp__game__*` and `ALL_TOOLS` metadata queries, blocking any dynamic/non-game tool calls and V8 solver-script cheating such as `for`/`while`/`function`/custom arrow functions), while preserving the full raw `exec` payload in `data/logs/*.jsonl` for auditing.
+- **Leaderboard Coexistence & Backward Compatibility**: The database does not rewrite `runs.model` or `runs.thinking`, distinguishing agents solely via `runs.llm_type` (`claude_code_cli` -> `Claude`, `codex_cli` -> `Codex`, all other API protocols and legacy records -> `PGB`). Leaderboards deduplicate and aggregate by `(model, thinking, agent, game_id)`, and both the Web leaderboard and 3D replay support `Agent` filtering and labeling.
 
 ---
 
-## 计分与排名规则
+## Scoring & Ranking Rules
 
-- **统一限时（`rules_version = "2.0"`）**：全部 19 款游戏的 `easy / medium / hard` 默认单关限时统一为 **`600s`（10 分钟）**；题目插件哈希保持 `puzzle rules_version = "1.0"`，同时运行记录自动写入 `rules_version = "2.0"` 与 `suite_version = "v1.2"`，按 `(suite_version, rules_version, game_file_hash)` 严格隔离历史队列。
-- **难度加权 + 速度加分（80% 正确率 + 20% 速度）**：
-  - 未通关（含超时）记 **`0` 分**；通关得 `w + 0.25 × w × f(t)`，其中基础权重 `easy = 1`、`medium = 2`、`hard = 3`，速度满分 `0.25 × w`（`easy 0.25`、`medium 0.50`、`hard 0.75`，每档速度严格占 **`20%`**）。
-  - 有效耗时 `t` 扣除 `api_retry` 断流作废流与退避等待时间；速度系数 `f(t)` 采用 6 档非均匀阶梯：`≤30s: 1.0`、`≤60s: 0.8`、`≤120s: 0.6`、`≤240s: 0.4`、`≤420s: 0.2`、`420–600s: 0.0`。
-  - 单关满分：`easy 1.25`、`medium 2.50`、`hard 3.75`；单款游戏（`5 + 5 + 5 = 15` 题）满分 **`37.5`** 分（基础分 `30` + 速度分 `7.5`）；`v1.2 / rules 2.0` 缺省/`all`（12 款核心游戏，180 题）总榜满分为 **`450` 分**（基础分 `360` + 速度分 `90`）；7 款 opt-in 游戏（`bridges`、`dominosa`、`flip`、`kakuro`、`marble_run`、`sudoku`、`yinyang`）不计入缺省总榜（仅显式 `--games` 单独运行，全部 19 款基础分合计 `570`、`v2.0` 满分 `712.5`）。
-- **同分决胜优先级（Tie-breakers）**：
-  1. **加权总分**（`weighted_score`）高者居前；
-  2. **总消耗 Token 数**（`total_input_tokens + total_output_tokens`，含缓存读取）少者居前；
-  3. **总耗时**（`total_duration_ms`）短者居前；
-  4. **总步数**（`total_steps`）少者居前。
-- **不完整/中断处理**：官方总榜默认仅统计完整跑完的运行记录（`is_complete = 1`）；单批次中若按 `Ctrl+C` 中断或运行出错退出，CLI 会在终端打印当前 `Session ID`（即 `batch_id`）及续跑命令，`Orchestrator` 也会自动提取所有模型共同完成关卡的交集计算当前排名，后续直接执行 `pgb run --resume <BATCH_ID>` 即可断点恢复。
-
----
-
-## 进阶文档
-
-- [系统架构与开发者指南 (`docs/architecture.md`)](docs/architecture.md)：整体架构图、依赖隔离边界、512K 上下文裁剪与双模式 3D 回放原理、新增游戏插件指南以及全量 `v1.2` 题库生成实测耗时。
-- [19 款游戏规则与 Tool Schema 速查 (`docs/game-specs.md`)](docs/game-specs.md)：逐款列出坐标系、工具参数 Schema、终局判定与锁定 `LevelLimits`。
+- **Unified Time Limit (`rules_version = "2.0"`)**: The default per-level time limit across `easy / medium / hard` for all 19 games is unified at **`600s` (10 minutes)**. Puzzle plugin hashes remain at `puzzle rules_version = "1.0"`, while run records automatically write `rules_version = "2.0"` and `suite_version = "v1.2"`, strictly isolating historical cohorts by `(suite_version, rules_version, game_file_hash)`.
+- **Difficulty Weighting + Speed Bonus (80% Accuracy + 20% Speed)**:
+  - Unsolved levels (including timeouts) score **`0`**; solved levels score `w + 0.25 × w × f(t)`, where base weights are `easy = 1`, `medium = 2`, `hard = 3`, and max speed bonus is `0.25 × w` (`easy 0.25`, `medium 0.50`, `hard 0.75`, with speed strictly accounting for **`20%`** at every tier).
+  - Effective duration `t` excludes discarded `api_retry` stream-drop retries and backoff wait time; the speed factor `f(t)` uses a 6-step non-uniform schedule: `≤30s: 1.0`, `≤60s: 0.8`, `≤120s: 0.6`, `≤240s: 0.4`, `≤420s: 0.2`, `420–600s: 0.0`.
+  - Per-level max score: `easy 1.25`, `medium 2.50`, `hard 3.75`; per-game (`5 + 5 + 5 = 15` puzzles) max score **`37.5`** (`30` base + `7.5` speed); `v1.2 / rules 2.0` default/`all` (12 core games, 180 puzzles) overall leaderboard max score is **`450`** (`360` base + `90` speed); the 7 opt-in games (`bridges`, `dominosa`, `flip`, `kakuro`, `marble_run`, `sudoku`, `yinyang`) are excluded from the default overall leaderboard (run individually only via explicit `--games`; across all 19 games, base score totals `570` and `v2.0` max score totals `712.5`).
+- **Tie-Breakers**:
+  1. Higher **weighted total score** (`weighted_score`) ranks first;
+  2. Fewer **total tokens consumed** (`total_input_tokens + total_output_tokens`, including cache reads) ranks first;
+  3. Shorter **total duration** (`total_duration_ms`) ranks first;
+  4. Fewer **total steps** (`total_steps`) ranks first.
+- **Incomplete / Interrupted Runs**: The official overall leaderboard counts only completed runs (`is_complete = 1`) by default. If a batch is interrupted via `Ctrl+C` or exits on error, the CLI prints the current `Session ID` (`batch_id`) and resume command in the terminal, and `Orchestrator` automatically computes current rankings over the intersection of levels completed by all models; run `pgb run --resume <BATCH_ID>` later to resume from the checkpoint.
 
 ---
 
-## 致谢与许可
+## Further Documentation
 
-- 本项目 Phase 3 与 Phase 4 新增的 8 款逻辑谜题（`blackbox`、`bridges`、`loopy`、`dominosa`、`guess`、`pattern`、`flip`、`pegs`）规则致谢 **Simon Tatham's Portable Puzzle Collection**（MIT License，[https://www.chiark.greenend.org.uk/~sgtatham/puzzles/](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/)）。Phase 5 新增的 3 款 opt-in 谜题规则参考并致谢 `sen-ltd/kakuro`（MIT）、`SKR-35/Kakuro-Generator`（Apache-2.0）、`robx/pzprjs`（MIT）与 `Nurgak/Endless-Marble-Run`（MIT）。项目内所有引擎、求解器、生成器与 3D 场景均为纯 Python / TypeScript 独立（clean-room）实现，未复制任何上游源码。
-- 本项目基于 [MIT License](LICENSE) 开源。
+- [System Architecture & Developer Guide (`docs/architecture.md`)](docs/architecture.md): Overall architecture diagram, dependency isolation boundaries, 512K context trimming & dual-mode 3D replay internals, guide to adding new game plugins, and measured full `v1.2` suite generation timings.
+- [19 Game Rules & Tool Schema Reference (`docs/game-specs.md`)](docs/game-specs.md): Per-game coordinate systems, tool parameter schemas, terminal state checks, and locked `LevelLimits`.
+
+---
+
+## Acknowledgments & License
+
+- Rules for the 8 logic puzzles added in Phase 3 and Phase 4 (`blackbox`, `bridges`, `loopy`, `dominosa`, `guess`, `pattern`, `flip`, `pegs`) are credited to **Simon Tatham's Portable Puzzle Collection** (MIT License, [https://www.chiark.greenend.org.uk/~sgtatham/puzzles/](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/)). Rules for the 3 opt-in puzzles added in Phase 5 reference and credit `sen-ltd/kakuro` (MIT), `SKR-35/Kakuro-Generator` (Apache-2.0), `robx/pzprjs` (MIT), and `Nurgak/Endless-Marble-Run` (MIT). All engines, solvers, generators, and 3D scenes in this project are independent clean-room implementations in pure Python / TypeScript, with no upstream source code copied.
+- This project is open-sourced under the [MIT License](LICENSE).
