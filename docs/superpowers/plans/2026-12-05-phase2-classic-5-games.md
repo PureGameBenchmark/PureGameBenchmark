@@ -1,47 +1,47 @@
-# Phase 2：经典 5 款纯 Python 游戏与专属 3D 场景 Implementation Plan
+# Phase 2: 5 Classic Pure-Python Games & Dedicated 3D Scenes Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 沉淀公共纯 Python 求解工具 `games/_solvers/`，新增 `sudoku`、`minesweeper`、`freecell`、`klotski`、`tangram` 5 款游戏（含唯一解/无猜测/可解三档生成器、ASCII/Rich 渲染、专属 Three.js 3D 场景与契约测试），冻结 `official v0.2`（累计 **216 题**）。
+**Goal:** Build shared pure-Python solver utilities in `games/_solvers/`, add 5 games (`sudoku`, `minesweeper`, `freecell`, `klotski`, `tangram`) with unique-solution / no-guess / solvable 3-tier generators, ASCII/Rich rendering, dedicated Three.js 3D scenes, and contract tests, and freeze `official v0.2` (cumulative **216 puzzles**).
 
-**Architecture:** 复用 Phase 1 锁定的 `GamePlugin` / `GameInstance` / `StepBudget` 协议、`tests/games/contract.py` 契约套件与前端 `GameSceneRenderer` 注册表。所有 5 款游戏零 C 依赖，统一左上角 `(0, 0)`、`(row, col)` 0-indexed 坐标与英文 `tool-use` 提示词。
+**Architecture:** Reuses the `GamePlugin` / `GameInstance` / `StepBudget` protocols locked in Phase 1, the `tests/games/contract.py` contract suite, and the frontend `GameSceneRenderer` registry. All 5 games have zero C dependencies and standardize on top-left `(0, 0)`, `(row, col)` 0-indexed coordinates, and English `tool-use` prompts.
 
-**Tech Stack:** Python >= 3.11（stdlib + `numpy`）、TypeScript + Three.js（Vite）。
+**Tech Stack:** Python >= 3.11 (stdlib + `numpy`), TypeScript + Three.js (Vite).
 
-**Spec:** [docs/superpowers/specs/2026-12-04-puregamebenchmark-upgrade-design.md](../specs/2026-12-04-puregamebenchmark-upgrade-design.md)（前置：[Phase 1 Plan](./2026-12-05-phase1-core-and-existing-games.md)）
+**Spec:** [docs/superpowers/specs/2026-12-04-puregamebenchmark-upgrade-design.md](../specs/2026-12-04-puregamebenchmark-upgrade-design.md) (Previous: [Phase 1 Plan](./2026-12-05-phase1-core-and-existing-games.md))
 
 ## Global Constraints
 
-- 全部纯 Python（`engine.py` 仅依赖 stdlib、`numpy`、`games/_solvers/`），零 C/WASM 依赖。
-- 生成器搜索循环内必须显式检查单调时钟 `deadline_mono` 与 `max_attempts`。
-- `official` 每款严格 9 `easy` + 9 `medium` + 9 `hard` = 27 题，全部附可执行 `witness` 且通过 `pgb verify-suite --suite official`。
-- 隐藏信息游戏（`minesweeper`）的 `initial_message()`、`feedback`、`render_ascii()`、`snapshot(reveal_secret=False)` **绝不泄露**真实雷位。
-- 默认超时参考 `easy: 600s / medium: 900s / hard: 1800s`，按实际游戏设定初版 `LevelLimits`（在 Phase 4 冻结 `v1.0` 前校准）。
+- All pure Python (`engine.py` may only depend on stdlib, `numpy`, and `games/_solvers/`), with zero C/WASM dependencies.
+- Generator search loops must explicitly check the monotonic clock `deadline_mono` and `max_attempts`.
+- `official` strictly contains 9 `easy` + 9 `medium` + 9 `hard` = 27 puzzles per game, all with executable `witness` passing `pgb verify-suite --suite official`.
+- For hidden-information games (`minesweeper`), `initial_message()`, `feedback`, `render_ascii()`, and `snapshot(reveal_secret=False)` **must never leak** actual mine positions.
+- Default timeouts follow `easy: 600s / medium: 900s / hard: 1800s`, with initial `LevelLimits` set per game (calibrated before freezing `v1.0` in Phase 4).
 
 ## Review Focus
 
-1. **`sudoku` 多解漏网**：挖洞只验证“至少 1 解”而非“解数 == 1”（固定在 **Task 2** 双解反例测试）。
-2. **`minesweeper` 首开泄露与纯猜局面**：未翻开前雷位泄露给 snapshot，或生成需 50/50 盲猜的棋盘（固定在 **Task 3** 逻辑求解器 + 信息泄露测试）。
-3. **`freecell` 超长列移动与隐式回收**：未按空当+空列上限校验 `count`，或静默自动回收改变牌面状态（固定在 **Task 4** 测试）。
-4. **`klotski` 越界/穿块移动**：多步滑动穿过其他木块或曹操 2×2 块未精确到达底部出口就误判通关（固定在 **Task 5** 测试）。
-5. **`tangram` 浮点精度误判与非法翻转**：45° 旋转含 `√2` 坐标导致相邻边误报重叠/缝隙，或非平行四边形块被允许 `flipped=True`（固定在 **Task 1 & Task 6** `Q(√2)` 精确算术测试）。
+1. **`sudoku` multi-solution leaks**: Digging holes while only checking "at least 1 solution" rather than "number of solutions == 1" (pinned in **Task 2** two-solution counterexample test).
+2. **`minesweeper` first-click leaks & pure-guess boards**: Leaking mine positions in `snapshot` before cells are revealed, or generating boards that require a 50/50 blind guess (pinned in **Task 3** logic solver + information-leak test).
+3. **`freecell` supermoves & implicit auto-move**: Failing to validate `count` against the empty-freecell + empty-column cap, or silently auto-moving cards to foundations and mutating board state (pinned in **Task 4** tests).
+4. **`klotski` out-of-bounds / tunneling moves**: Multi-step slides passing through other blocks, or marking `solved` before the 2×2 Cao Cao block reaches the exact bottom exit (pinned in **Task 5** tests).
+5. **`tangram` floating-point false positives & illegal flips**: 45° rotations involving `√2` coordinates causing adjacent edges to falsely report overlap/gaps, or allowing `flipped=True` on non-parallelogram pieces (pinned in **Task 1 & Task 6** exact `Q(√2)` arithmetic tests).
 
 ---
 
-### Task 1: 公共纯 Python 求解工具 `games/_solvers/`
+### Task 1: Shared Pure-Python Solver Utilities `games/_solvers/`
 
 **Files:**
 - Create: `src/puregamebench/games/_solvers/__init__.py`
-- Create: `src/puregamebench/games/_solvers/exact_cover.py`（DLX / 精确覆盖，支持 `count_solutions(limit=2)`）
-- Create: `src/puregamebench/games/_solvers/union_find.py`（并查集，供 Phase 3 `bridges`/`loopy` 复用）
-- Create: `src/puregamebench/games/_solvers/exact_sqrt2.py`（`Q(√2)` 精确半整数/有理数 `a + b√2`、45° 精确旋转矩阵、规范字符串 `"2+s2"`/`"1.5"` 解析、多边形面积/交叠/全覆盖判定）
+- Create: `src/puregamebench/games/_solvers/exact_cover.py` (DLX / exact cover, supporting `count_solutions(limit=2)`)
+- Create: `src/puregamebench/games/_solvers/union_find.py` (Union-Find, reused by Phase 3 `bridges`/`loopy`)
+- Create: `src/puregamebench/games/_solvers/exact_sqrt2.py` (exact `Q(√2)` half-integers/rationals `a + b√2`, exact 45° rotation matrix, canonical string `"2+s2"`/`"1.5"` parser, polygon area / overlap / exact-cover checks)
 - Test: `tests/games/test_solvers.py`
 
 **Interfaces:**
-- Produces: `solve_exact_cover(columns, rows, limit=2, deadline_mono=None) -> list[list[int]]`、`UnionFind`、`QSqrt2`（支持 `+ - * / < == hash`、`parse_qsqrt2(s)`、`format_qsqrt2()`）、`rotate45(pt, steps)`、`polygons_overlap_interior(poly_a, poly_b) -> bool`、`union_equals_target(pieces, target) -> tuple[bool, dict]`。
+- Produces: `solve_exact_cover(columns, rows, limit=2, deadline_mono=None) -> list[list[int]]`, `UnionFind`, `QSqrt2` (supporting `+ - * / < == hash`, `parse_qsqrt2(s)`, `format_qsqrt2()`), `rotate45(pt, steps)`, `polygons_overlap_interior(poly_a, poly_b) -> bool`, `union_equals_target(pieces, target) -> tuple[bool, dict]`.
 
 - [ ] **Step 1: Write failing tests in `tests/games/test_solvers.py`**
-  覆盖：精确覆盖 0 解 / 唯一解 / >=2 解截断；`QSqrt2` 旋转 8 次 45° 严格等于原点（零误差）；两个仅共享边或顶点的三角形 `polygons_overlap_interior == False`，真正重叠返回 `True`；标准 7 巧板拼正方形 `union_equals_target == (True, ...)`。
+  Covers: exact cover 0 solutions / unique solution / `>=2` solutions truncation; `QSqrt2` rotated 8 times by 45° equals the origin exactly (zero error); two triangles sharing only an edge or vertex return `polygons_overlap_interior == False`, while true overlap returns `True`; standard 7-piece tangram square returns `union_equals_target == (True, ...)`.
 - [ ] **Step 2: Run & verify fail** — `pytest tests/games/test_solvers.py -v`
 - [ ] **Step 3: Implement `exact_cover.py`, `union_find.py`, `exact_sqrt2.py`**
 - [ ] **Step 4: Run & verify pass** — `pytest tests/games/test_solvers.py -v`
@@ -49,111 +49,111 @@
 
 ---
 
-### Task 2: `sudoku`（数独）
+### Task 2: `sudoku` (Sudoku)
 
 **Files:**
 - Create: `src/puregamebench/games/sudoku/{__init__,engine,generator,render,plugin}.py`
 - Test: `tests/games/test_sudoku.py`
 
 **Interfaces:**
-- Produces: `SudokuPlugin`（ID `"sudoku"`，工具 `set_cells(moves: [{r,c,v}])`、`clear_cells(cells: [[r,c]])`；固定提示格不可覆写；`verify_puzzle` 强制 `unique == True`）。
+- Produces: `SudokuPlugin` (ID `"sudoku"`, tools `set_cells(moves: [{r,c,v}])`, `clear_cells(cells: [[r,c]])`; given clue cells cannot be overwritten; `verify_puzzle` enforces `unique == True`).
 
 - [ ] **Step 1: Write failing `tests/games/test_sudoku.py`**
-  覆盖：`assert_plugin_contract`；覆写给定提示格报错不改状态；双解棋盘被 `verify_puzzle` 拒绝（Review Focus #1）；人类逻辑分级器确认 `easy`（仅 Naked/Hidden Singles）、`medium`（含 Pointing/Pairs/Triples）、`hard`（含 X-Wing/XY-Wing 或受控分支深度）单调分层。
+  Covers: `assert_plugin_contract`; overwriting a given clue cell returns an error without mutating state; a 2-solution board is rejected by `verify_puzzle` (Review Focus #1); human-logic grader confirms monotonic tiering across `easy` (Naked/Hidden Singles only), `medium` (includes Pointing/Pairs/Triples), and `hard` (includes X-Wing/XY-Wing or controlled branching depth).
 - [ ] **Step 2: Run & verify fail** — `pytest tests/games/test_sudoku.py -v`
-- [ ] **Step 3: Implement `games/sudoku/` 4 文件**（复用 `exact_cover.py` `limit=2` 验唯一解）
+- [ ] **Step 3: Implement the 4 files in `games/sudoku/`** (reuses `exact_cover.py` with `limit=2` to verify unique solutions)
 - [ ] **Step 4: Run & verify pass** — `pytest tests/games/test_sudoku.py -v`
 - [ ] **Step 5: Commit** — `git commit --only ... -m "feat(games): add pure-Python sudoku with graded unique-solution generator"`
 
 ---
 
-### Task 3: `minesweeper`（扫雷，隐藏信息 + 无猜测）
+### Task 3: `minesweeper` (Minesweeper, Hidden Information + No-Guess)
 
 **Files:**
 - Create: `src/puregamebench/games/minesweeper/{__init__,engine,generator,render,plugin}.py`
 - Test: `tests/games/test_minesweeper.py`
 
 **Interfaces:**
-- Produces: `MinesweeperPlugin`（ID `"minesweeper"`，`has_hidden_state=True`，工具 `reveal(cells)`、`flag(cells)`、`unflag(cells)`；首格预先安全展开 0 邻雷连通区；触雷立即 `failed_final_attempt` 并记 `extra_metrics["hit_mine"] = [r, c]`）。
+- Produces: `MinesweeperPlugin` (ID `"minesweeper"`, `has_hidden_state=True`, tools `reveal(cells)`, `flag(cells)`, `unflag(cells)`; first cell pre-opens a safe 0-adjacent-mine connected region; hitting a mine immediately triggers `failed_final_attempt` and records `extra_metrics["hit_mine"] = [r, c]`).
 
 - [ ] **Step 1: Write failing `tests/games/test_minesweeper.py`**
-  覆盖：`assert_plugin_contract`；未终局时 `snapshot(reveal_secret=False)`、`render_ascii()`、`feedback` 绝不含雷位（Review Focus #2），`public_secret_truth()` 返回完整雷图；触雷立即终局且 `StepBudget` 阻止继续翻开后续格；集合差分逻辑求解器验证三档（`easy` 8×8/10雷、`medium` 12×12/24雷、`hard` 16×16/45雷）全程**无需纯猜**。
+  Covers: `assert_plugin_contract`; before terminal state, `snapshot(reveal_secret=False)`, `render_ascii()`, and `feedback` never contain mine positions (Review Focus #2), while `public_secret_truth()` returns the full mine map; hitting a mine terminates immediately and `StepBudget` prevents revealing subsequent cells; set-difference logic solver verifies all three tiers (`easy` 8×8/10 mines, `medium` 12×12/24 mines, `hard` 16×16/45 mines) are **100% no-guess**.
 - [ ] **Step 2: Run & verify fail** — `pytest tests/games/test_minesweeper.py -v`
-- [ ] **Step 3: Implement `games/minesweeper/` 4 文件**
+- [ ] **Step 3: Implement the 4 files in `games/minesweeper/`**
 - [ ] **Step 4: Run & verify pass** — `pytest tests/games/test_minesweeper.py -v`
 - [ ] **Step 5: Commit** — `git commit --only ... -m "feat(games): add no-guess pure-Python minesweeper"`
 
 ---
 
-### Task 4: `freecell`（空当接龙）
+### Task 4: `freecell` (FreeCell)
 
 **Files:**
 - Create: `src/puregamebench/games/freecell/{__init__,engine,generator,render,plugin}.py`
 - Test: `tests/games/test_freecell.py`
 
 **Interfaces:**
-- Produces: `FreeCellPlugin`（ID `"freecell"`，短码 `C0..C7`、`F0..F3`、`H0..H3`；工具 `move(moves: [{src, dst, count?}])`、`auto_move_foundations()`；**关闭隐式自动回收**）。
+- Produces: `FreeCellPlugin` (ID `"freecell"`, short codes `C0..C7`, `F0..F3`, `H0..H3`; tools `move(moves: [{src, dst, count?}])`, `auto_move_foundations()`; **implicit auto-move to foundations disabled**).
 
 - [ ] **Step 1: Write failing `tests/games/test_freecell.py`**
-  覆盖：`assert_plugin_contract`；超能力移动（`count > (1 + empty_freecells) * 2**empty_non_target_cols`）被拒绝；普通 `move()` 后**不**隐式把安全牌送入 `H0..H3`（Review Focus #3）；显式 `auto_move_foundations()` 正确推进；三档牌量：`easy` 24 张（6/花色）、`medium` 36 张（9/花色）、`hard` 52 张（标准），均带启发式求解器验证的 `witness`。
+  Covers: `assert_plugin_contract`; supermoves exceeding capacity (`count > (1 + empty_freecells) * 2**empty_non_target_cols`) are rejected; normal `move()` **does not** implicitly move safe cards to `H0..H3` (Review Focus #3); explicit `auto_move_foundations()` advances foundations properly; three deck sizes: `easy` 24 cards (6/suit), `medium` 36 cards (9/suit), `hard` 52 cards (standard), each with a heuristic-solver-verified `witness`.
 - [ ] **Step 2: Run & verify fail** — `pytest tests/games/test_freecell.py -v`
-- [ ] **Step 3: Implement `games/freecell/` 4 文件**
+- [ ] **Step 3: Implement the 4 files in `games/freecell/`**
 - [ ] **Step 4: Run & verify pass** — `pytest tests/games/test_freecell.py -v`
 - [ ] **Step 5: Commit** — `git commit --only ... -m "feat(games): add pure-Python freecell with solvable deal generator"`
 
 ---
 
-### Task 5: `klotski`（华容道）
+### Task 5: `klotski` (Klotski / Huarong Dao)
 
 **Files:**
 - Create: `src/puregamebench/games/klotski/{__init__,engine,generator,render,plugin}.py`
 - Test: `tests/games/test_klotski.py`
 
 **Interfaces:**
-- Produces: `KlotskiPlugin`（ID `"klotski"`，4×5 棋盘，工具 `move(moves: [{piece, dir, steps?}])`；状态去重 BFS 验证精确最短步数：`easy` 12–25、`medium` 30–55、`hard` 65–120）。
+- Produces: `KlotskiPlugin` (ID `"klotski"`, 4×5 board, tool `move(moves: [{piece, dir, steps?}])`; deduplicated BFS verifies exact shortest step counts: `easy` 12–25, `medium` 30–55, `hard` 65–120).
 
 - [ ] **Step 1: Write failing `tests/games/test_klotski.py`**
-  覆盖：`assert_plugin_contract`；滑块穿块/越界拒绝（Review Focus #4）；仅当 2×2 主块精确落于底部出口 `(3, 1)` 才判 `solved`；三档生成题 BFS 最短步数落入对应区间且不重叠。
+  Covers: `assert_plugin_contract`; block tunneling / out-of-bounds slides rejected (Review Focus #4); only marked `solved` when the 2×2 main block reaches the exact bottom exit `(3, 1)`; generated puzzles across the 3 tiers have BFS shortest step counts falling strictly within non-overlapping intervals.
 - [ ] **Step 2: Run & verify fail** — `pytest tests/games/test_klotski.py -v`
-- [ ] **Step 3: Implement `games/klotski/` 4 文件**（BFS 使用形状规范化对称哈希加速去重）
+- [ ] **Step 3: Implement the 4 files in `games/klotski/`** (BFS uses shape-canonicalized symmetry hashing to accelerate deduplication)
 - [ ] **Step 4: Run & verify pass** — `pytest tests/games/test_klotski.py -v`
 - [ ] **Step 5: Commit** — `git commit --only ... -m "feat(games): add pure-Python klotski with BFS-graded generator"`
 
 ---
 
-### Task 6: `tangram`（七巧板，精确 `Q(√2)` + 草稿态）
+### Task 6: `tangram` (Tangram, Exact `Q(√2)` + Draft State)
 
 **Files:**
 - Create: `src/puregamebench/games/tangram/{__init__,engine,generator,render,plugin}.py`
 - Test: `tests/games/test_tangram.py`
 
 **Interfaces:**
-- Produces: `TangramPlugin`（ID `"tangram"`，工具 `place(pieces: [{id, x, y, angle, flipped?}])`、`remove(ids)`、`submit()`；`place()` 允许临时重叠/越界作为草稿；`submit()` 最多 **3 次**，第 3 次仍错记 `failed_final_attempt`；`easy` 固定 **4~5 块子集**，`medium` 7 块多角凹凸，`hard` 7 块紧凑/近凸）。
+- Produces: `TangramPlugin` (ID `"tangram"`, tools `place(pieces: [{id, x, y, angle, flipped?}])`, `remove(ids)`, `submit()`; `place()` allows temporary overlaps/out-of-bounds as a draft; `submit()` allows at most **3 attempts**, with a 3rd failure yielding `failed_final_attempt`; `easy` uses a fixed **4–5 piece subset**, `medium` uses 7 pieces with multi-corner concavities, `hard` uses 7 pieces in compact/near-convex silhouettes).
 
 - [ ] **Step 1: Write failing `tests/games/test_tangram.py`**
-  覆盖：`assert_plugin_contract`；非 45° 倍数角度或对非平行四边形传 `flipped=True` 报错（Review Focus #5）；`place()` 临时重叠允许保留草稿；`submit()` 失败 2 次后仍可修正、第 3 次通过返回 `solved`、第 3 次失败返回 `failed_final_attempt`；`easy` 题块数严格 `4 <= len(pieces) <= 5`，`medium`/`hard` 严格 `== 7`。
+  Covers: `assert_plugin_contract`; angles not a multiple of 45° or passing `flipped=True` on non-parallelogram pieces return an error (Review Focus #5); `place()` preserves temporary overlaps as draft state; after 2 failed `submit()` calls the player can still adjust, passing on the 3rd returns `solved`, and failing on the 3rd returns `failed_final_attempt`; `easy` piece count is strictly `4 <= len(pieces) <= 5`, while `medium`/`hard` are strictly `== 7`.
 - [ ] **Step 2: Run & verify fail** — `pytest tests/games/test_tangram.py -v`
-- [ ] **Step 3: Implement `games/tangram/` 4 文件**（复用 `exact_sqrt2.py`）
+- [ ] **Step 3: Implement the 4 files in `games/tangram/`** (reuses `exact_sqrt2.py`)
 - [ ] **Step 4: Run & verify pass** — `pytest tests/games/test_tangram.py -v`
 - [ ] **Step 5: Commit** — `git commit --only ... -m "feat(games): add exact Q(sqrt2) pure-Python tangram"`
 
 ---
 
-### Task 7: 5 款专属 Three.js 3D 场景 & 冻结 `official v0.2`（216 题）
+### Task 7: 5 Dedicated Three.js 3D Scenes & Freeze `official v0.2` (216 Puzzles)
 
 **Files:**
 - Create: `web/src/scenes/{sudoku,minesweeper,freecell,klotski,tangram}.ts`
-- Modify: `web/src/scenes/registry.ts`（注册 5 个新场景）
+- Modify: `web/src/scenes/registry.ts` (register the 5 new scenes)
 - Create: `suites/official/{sudoku,minesweeper,freecell,klotski,tangram}.json`
-- Modify: `suites/official/manifest.json`（升级至 `v0.2`，保留 `v0.1` 原 3 款题面与 SHA-256 不变）
+- Modify: `suites/official/manifest.json` (upgrade to `v0.2`, keeping the original 3 `v0.1` games' puzzles and SHA-256 hashes unchanged)
 
-- [ ] **Step 1: Implement 5 `GameSceneRenderer` scenes**（对齐 Spec §9.1：大理石浮雕数独、立体草坪下沉波纹扫雷（支持终局/真值开关揭雷）、绿绒牌桌弧线飞牌空当接龙、红木雕纹滑块华容道、亚克力多边形+剪影凹槽七巧板）。
+- [ ] **Step 1: Implement 5 `GameSceneRenderer` scenes** (aligned with Spec §9.1: marble relief Sudoku, 3D turf with sunken ripple Minesweeper supporting terminal/truth toggle mine reveal, green-felt card table with parabolic card flight for FreeCell, rosewood carved sliding blocks for Klotski, acrylic polygons + recessed silhouette tray for Tangram).
 - [ ] **Step 2: Register scenes & verify frontend build**
   Run: `cd web && npx tsc --noEmit && npm test && npm run build`
-  Expected: Exit 0。
+  Expected: Exit 0.
 - [ ] **Step 3: Generate 5 new official suites & freeze `v0.2` (216 puzzles)**
   Run: `pgb generate --games sudoku,minesweeper,freecell,klotski,tangram --freeze-official --force --suite-version v0.2 --seed 20261205 && pgb verify-suite --suite official`
-  Expected: Exit 0，8 款 × 27 = **216 题**全部校验通过（且 `sokoban`/`cube`/`bridge_lab` 哈希与 `v0.1` 一致）。
+  Expected: Exit 0, all 8 games × 27 = **216 puzzles** pass verification (with `sokoban`/`cube`/`bridge_lab` hashes matching `v0.1`).
 - [ ] **Step 4: Run full pytest suite & commit**
   Run: `pytest tests/ -v`
   Expected: All PASS.
