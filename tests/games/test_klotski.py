@@ -618,7 +618,7 @@ def test_last_step_solve_tools_deepcopy_and_runner(tmp_path: Path) -> None:
 
 
 def test_three_tier_bfs_shortest_steps_monotonic_and_classic() -> None:
-    # Famous Classic Huarong Dao ("横刀立马"): exact single-cell shortest steps == 116
+    # Famous Classic Huarong Dao ("Hengdao Lima" / "Blade Drawn, Horse Ready"): exact single-cell shortest steps == 116
     classic_pieces = [
         {"id": "A", "r": 0, "c": 0, "h": 2, "w": 1},
         {"id": "C", "r": 0, "c": 1, "h": 2, "w": 2},
