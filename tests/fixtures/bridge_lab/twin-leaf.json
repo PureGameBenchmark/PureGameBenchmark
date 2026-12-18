@@ -1,6 +1,6 @@
 {
   "version": "bridge-lab",
-  "title": "非对称双叶开合",
+  "title": "Asymmetric Twin-Leaf Bascule",
   "span_m": 18,
   "grid_m": 0.5,
   "depth_m": 4,
@@ -211,7 +211,7 @@
         "direction": 1,
         "problem": {
           "version": "bridge-lab",
-          "title": "河谷通车 · 12 米跨越",
+          "title": "Valley Crossing · 12 m Span",
           "span_m": 8,
           "grid_m": 0.5,
           "depth_m": 4,
@@ -399,7 +399,7 @@
         "direction": -1,
         "problem": {
           "version": "bridge-lab",
-          "title": "河谷通车 · 12 米跨越",
+          "title": "Valley Crossing · 12 m Span",
           "span_m": 10,
           "grid_m": 0.5,
           "depth_m": 4,

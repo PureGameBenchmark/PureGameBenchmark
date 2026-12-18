@@ -1,6 +1,6 @@
 {
   "version": "bridge-lab",
-  "title": "限高无墩长跨",
+  "title": "Height-Restricted Pierless Long Span",
   "span_m": 18,
   "grid_m": 0.5,
   "depth_m": 4,
@@ -207,7 +207,7 @@
   "noBuildZones": [
     {
       "id": "ceiling",
-      "label": "低顶棚",
+      "label": "low overhead ceiling",
       "minX_m": 0,
       "maxX_m": 18,
       "minY_m": 0.5,
@@ -215,7 +215,7 @@
     },
     {
       "id": "left-window",
-      "label": "左侧通航窗口",
+      "label": "left navigation window",
       "minX_m": 3,
       "maxX_m": 4,
       "minY_m": -5,

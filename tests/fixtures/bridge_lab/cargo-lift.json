@@ -1,6 +1,6 @@
 {
   "version": "bridge-lab",
-  "title": "载车抬升与高位对接",
+  "title": "Loaded Bridge Lift & High-Dock Alignment",
   "span_m": 12,
   "grid_m": 0.5,
   "depth_m": 4,

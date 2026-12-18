@@ -1,6 +1,6 @@
 {
   "version": "bridge-lab",
-  "title": "断一杆仍须通车",
+  "title": "Single-Member-Loss Resilience",
   "span_m": 12,
   "grid_m": 0.5,
   "depth_m": 4,

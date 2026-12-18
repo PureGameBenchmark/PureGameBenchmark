@@ -1,6 +1,6 @@
 {
   "version": "bridge-lab",
-  "title": "偏载重车编队",
+  "title": "Asymmetric Heavy-Truck Convoy",
   "span_m": 18,
   "grid_m": 0.5,
   "depth_m": 4,
@@ -206,7 +206,7 @@
     "cases": [
       {
         "id": "short",
-        "label": "短轴重车",
+        "label": "short wheelbase heavy truck",
         "axles": [
           {
             "offset_m": 0,
@@ -220,7 +220,7 @@
       },
       {
         "id": "long",
-        "label": "长轴偏载",
+        "label": "long asymmetric truck",
         "axles": [
           {
             "offset_m": 0,
@@ -238,7 +238,7 @@
       },
       {
         "id": "convoy",
-        "label": "双车编队",
+        "label": "two-truck convoy",
         "axles": [
           {
             "offset_m": 0,
@@ -263,7 +263,7 @@
   "noBuildZones": [
     {
       "id": "ceiling",
-      "label": "低顶棚",
+      "label": "low overhead ceiling",
       "minX_m": 0,
       "maxX_m": 18,
       "minY_m": 0.5,
@@ -271,7 +271,7 @@
     },
     {
       "id": "left-window",
-      "label": "左侧通航窗口",
+      "label": "left navigation window",
       "minX_m": 3,
       "maxX_m": 4,
       "minY_m": -5,
@@ -279,7 +279,7 @@
     },
     {
       "id": "right-window",
-      "label": "右侧通航窗口",
+      "label": "right navigation window",
       "minX_m": 14,
       "maxX_m": 15,
       "minY_m": -5,
