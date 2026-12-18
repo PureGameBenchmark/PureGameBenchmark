@@ -1,22 +1,22 @@
-# 复制此文件为 config.yaml 并填入真实密钥
+# Copy this file to config.yaml and fill in your real API keys
 #
-# llm_type 决定协议格式（与提供商无关）：
+# llm_type selects the wire protocol (provider-agnostic):
 #   anthropic_message  — Anthropic Messages API
 #   openai_completion  — OpenAI Chat Completions API
-#   openai_response    — OpenAI Responses API（支持 o 系列 reasoning summary）
+#   openai_response    — OpenAI Responses API (supports o-series reasoning summary)
 #
-# llm_auth_token 支持直接填密钥，或使用 ${ENV_VAR} / 环境变量名从环境变量读取
-# llm_base_url 必填：官方端点或第三方中转代理地址
-# llm_prov 可选：提供商标识（如 deepseek / scflow / google）；命令行用 --models model@prov 按模型内联限定来源，支持混跑不同 prov，不带 @prov 时按配置顺序取第一个匹配项
-# llm_price 可选：百万 token 美元计价，格式 <输入>/<输出>（如 0.15/0.60）；逗号分隔多模型可按位置 1:1 写多组（如 4/20,8/20,2/10）或写 1 组共用单价，用于最终报告估算总价
-# llm_model 支持逗号分隔多模型，单个或多个模型均可分别用末尾括号声明简称别名：real-model(alias) 或 org/m1(a1),org/m2(a2),m3（命令行可传真实名或 alias，实际调用一律发送真实模型名）
-# thinking: max（默认）| xhigh | high | medium | low | minimal | none（也可用 effort 字段或 CLI --no-thinking / --effort 覆盖；多轮不回传思考内容，仅写入本地日志）
-# 按 llm_type 自动切换格式：
-#   anthropic_message  → thinking: {type: "adaptive"}, output_config: {effort: "<level>"}（none → {type: "disabled"}）
-#   openai_completion  → reasoning_effort="<level>"（none → "none"，不支持时自动降级移除）
-#   openai_response    → reasoning: {effort: "<level>"}（none → "none"，不支持时自动降级移除）
-# max_output_tokens 可选；省略时按模型名自动选默认值（见 llm_client._default_max_tokens）
-#   例：claude-* → 128000, gpt-6* → 131072, deepseek-* → 393216, 其他 → 32768
+# llm_auth_token accepts a literal key, or ${ENV_VAR} / an env var name to read from the environment
+# llm_base_url (required): official endpoint or third-party relay/proxy URL
+# llm_prov (optional): provider identifier (e.g., deepseek / scflow / google); CLI --models model@prov pins the provider inline per model, allowing mixed providers in one run; omitting @prov picks the first match in config order
+# llm_price (optional): USD price per 1M tokens in <input>/<output> format (e.g., 0.15/0.60); for comma-separated multi-model entries, specify 1:1 positional pairs (e.g., 4/20,8/20,2/10) or a single shared rate for final cost estimation
+# llm_model supports comma-separated models, and single or multiple models can declare trailing parenthetical aliases: real-model(alias) or org/m1(a1),org/m2(a2),m3 (CLI accepts either the real name or alias; requests always send the real model name)
+# thinking: max (default) | xhigh | high | medium | low | minimal | none (can also be overridden via the effort field or CLI --no-thinking / --effort; thinking content is not sent back in multi-turn requests and is written only to local logs)
+# Automatically mapped by llm_type:
+#   anthropic_message  → thinking: {type: "adaptive"}, output_config: {effort: "<level>"} (none → {type: "disabled"})
+#   openai_completion  → reasoning_effort="<level>" (none → "none"; automatically steps down and drops if unsupported)
+#   openai_response    → reasoning: {effort: "<level>"} (none → "none"; automatically steps down and drops if unsupported)
+# max_output_tokens (optional): when omitted, a default is chosen by model name (see llm_client._default_max_tokens)
+#   e.g.: claude-* → 128000, gpt-6* → 131072, deepseek-* → 393216, others → 32768
 
 # ── anthropic_message ─────────────────────────────────────────────
 - llm_model: claude-opus-5-5
@@ -28,7 +28,7 @@
   llm_base_url: https://api.anthropic.com
   llm_auth_token: YOUR_API_KEY
   llm_type: anthropic_message
-  thinking: max          # extended thinking，流式同样生效
+  thinking: max          # extended thinking, also works with streaming
 
 # ── openai_completion ─────────────────────────────────────────────
 - llm_model: gpt-4o
@@ -41,28 +41,28 @@
   llm_auth_token: YOUR_DEEPSEEK_API_KEY
   llm_type: openai_completion
   llm_prov: deepseek
-  llm_price: 0.15/0.60             # 可选：输入/输出美元单价（每 1M tokens）
-  thinking: max                    # reasoning_effort="max" 自动注入
-  max_output_tokens: 393216  # 覆盖默认；DeepSeek 推理模型上限 [1, 393216]
+  llm_price: 0.15/0.60             # optional: input/output USD price (per 1M tokens)
+  thinking: max                    # automatically injects reasoning_effort="max"
+  max_output_tokens: 393216  # overrides default; DeepSeek reasoning model limit [1, 393216]
 
-# 同名模型跨提供商 + 括号简称示例（--models deepseek-flash@scflow 实际调用 deepseek-ai/DeepSeek-V4.1-Flash）
+# Cross-provider same-model + parenthetical alias example (--models deepseek-flash@scflow actually invokes deepseek-ai/DeepSeek-V4.1-Flash)
 # - llm_model: deepseek-ai/DeepSeek-V4.1-Flash(deepseek-flash)
 #   llm_base_url: https://api.siliconflow.cn/v1/
 #   llm_auth_token: ${SILICONFLOW_TOKEN}
 #   llm_type: openai_completion
 #   llm_prov: scflow
 #
-# 单个条目内多个逗号分隔模型也可分别加注括号别名：
+# Multiple comma-separated models in a single entry can also declare individual parenthetical aliases:
 # - llm_model: org/model-a(alias-a),org/model-b(alias-b),plain-model
 #   llm_base_url: https://proxy.example/v1
 #   llm_auth_token: ${PROXY_TOKEN}
 #   llm_type: openai_completion
 #   llm_prov: proxy
-#   llm_price: 4/20,8/20,2/10      # 与逗号分隔模型按位置 1:1 对应
+#   llm_price: 4/20,8/20,2/10      # 1:1 positional mapping to the comma-separated models
 
 # ── openai_response ───────────────────────────────────────────────
 - llm_model: o3
   llm_base_url: https://api.openai.com/v1
   llm_auth_token: YOUR_API_KEY
   llm_type: openai_response
-  thinking: max                    # reasoning={effort: "max"} 自动注入
+  thinking: max                    # automatically injects reasoning={effort: "max"}
