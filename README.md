@@ -52,7 +52,7 @@
 
 ```bash
 # 克隆仓库并安装（含可选实时 Web 观战与开发测试依赖）
-git clone https://github.com/dfbb/PureGameBenchmark.git
+git clone https://github.com/PureGameBenchmark/PureGameBenchmark.git
 cd PureGameBenchmark
 
 # 使用 uv 或 pip 安装
