@@ -111,7 +111,10 @@ _SYNTAX_ERROR_RE = re.compile(
     r"expected\s+[A-Z]\d|\bvalid:\s*\d+<=)",
     re.IGNORECASE,
 )
-_TANGRAM_COORD_PATTERN = r"^-?(?:\d+(?:\.\d+)?(?:[+-](?:\d+)?\*?s2)?|(?:\d+)?\*?s2)$"
+_TANGRAM_COORD_PATTERN = (
+    r"^-?(?:\d+(?:\.\d+|/\d+)?(?:[+-](?:s2(?:/\d+)?|\d+(?:/\d+)?\*?s2))?"
+    r"|(?:s2(?:/\d+)?|\d+(?:/\d+)?\*?s2))$"
+)
 _SQRT2 = math.sqrt(2.0)
 
 
@@ -235,37 +238,93 @@ def _ensure_ccw(poly: list[tuple[float, float]]) -> list[tuple[float, float]]:
     return list(reversed(poly)) if signed < 0 else poly
 
 
+def _cross2(
+    o: tuple[float, float],
+    a: tuple[float, float],
+    b: tuple[float, float],
+) -> float:
+    return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+
+def _triangulate_ccw(poly: list[tuple[float, float]]) -> list[list[tuple[float, float]]]:
+    """Ear-clip a simple CCW polygon (convex or non-convex) into convex triangles."""
+    verts = list(poly)
+    # Remove duplicate/collinear boundary vertices before ear clipping.
+    changed = True
+    while changed and len(verts) > 3:
+        changed = False
+        for i in range(len(verts)):
+            prev = verts[i - 1]
+            curr = verts[i]
+            nxt = verts[(i + 1) % len(verts)]
+            if abs(_cross2(prev, curr, nxt)) <= 1e-12:
+                verts.pop(i)
+                changed = True
+                break
+
+    triangles: list[list[tuple[float, float]]] = []
+    while len(verts) > 3:
+        ear_found = False
+        n = len(verts)
+        for i in range(n):
+            a = verts[i - 1]
+            b = verts[i]
+            c = verts[(i + 1) % n]
+            if _cross2(a, b, c) <= 1e-12:
+                continue
+            if any(
+                j not in ((i - 1) % n, i, (i + 1) % n)
+                and _cross2(a, b, verts[j]) >= -1e-12
+                and _cross2(b, c, verts[j]) >= -1e-12
+                and _cross2(c, a, verts[j]) >= -1e-12
+                for j in range(n)
+            ):
+                continue
+            triangles.append([a, b, c])
+            verts.pop(i)
+            ear_found = True
+            break
+        if not ear_found:
+            break
+    if len(verts) == 3:
+        triangles.append(verts)
+    return triangles
+
+
 def _tangram_target_coverage(game: Any) -> float:
-    """Compute exact union coverage ratio in [0.0, 1.0] over a convex tangram target."""
+    """Compute exact union coverage ratio in [0.0, 1.0] over any simple tangram target."""
     target = _ensure_ccw([_q2_pt(pt) for pt in game.target])
-    target_area = _poly_area_float(target)
+    triangles = _triangulate_ccw(target)
+    target_area = sum(_poly_area_float(tri) for tri in triangles)
     if target_area <= 0.0:
         return 0.0
 
-    clipped_pieces: list[list[tuple[float, float]]] = []
-    for placement in game.draft.values():
-        poly = _ensure_ccw([_q2_pt(pt) for pt in placement.vertices])
-        clipped = _clip_convex_poly(poly, target)
-        if _poly_area_float(clipped) > 1e-12:
-            clipped_pieces.append(clipped)
-
-    if not clipped_pieces:
+    pieces = [_ensure_ccw([_q2_pt(pt) for pt in p.vertices]) for p in game.draft.values()]
+    if not pieces:
         return 0.0
 
-    # Inclusion-exclusion over up to 7 convex pieces clipped to the convex target.
-    union_area = 0.0
-    n = len(clipped_pieces)
-    for k in range(1, n + 1):
-        sign = 1.0 if k % 2 == 1 else -1.0
-        for idxs in combinations(range(n), k):
-            inter = clipped_pieces[idxs[0]]
-            for j in idxs[1:]:
-                inter = _clip_convex_poly(inter, clipped_pieces[j])
-                if len(inter) < 3:
-                    break
-            union_area += sign * _poly_area_float(inter)
+    total_union_area = 0.0
+    for tri in triangles:
+        clipped_pieces: list[list[tuple[float, float]]] = []
+        for poly in pieces:
+            clipped = _clip_convex_poly(poly, tri)
+            if _poly_area_float(clipped) > 1e-12:
+                clipped_pieces.append(clipped)
+        if not clipped_pieces:
+            continue
+        # Inclusion-exclusion over up to 7 convex pieces clipped to this target triangle.
+        n = len(clipped_pieces)
+        for k in range(1, n + 1):
+            sign = 1.0 if k % 2 == 1 else -1.0
+            for idxs in combinations(range(n), k):
+                inter = clipped_pieces[idxs[0]]
+                for j in idxs[1:]:
+                    inter = _clip_convex_poly(inter, clipped_pieces[j])
+                    if len(inter) < 3:
+                        break
+                total_union_area += sign * _poly_area_float(inter)
 
-    return max(0.0, min(1.0, union_area / target_area))
+    return max(0.0, min(1.0, total_union_area / target_area))
 
 
 def _extract_neutral_syntax_error(game_id: str, feedback: str) -> str | None:

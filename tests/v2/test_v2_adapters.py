@@ -616,4 +616,36 @@ def test_syntax_schemas_category_b_oob_and_guess_snapshot_camera() -> None:
     assert g_adapter.snapshot(False)["state"]["max_guesses"] == 12
 
 
+def test_tangram_non_convex_coverage_and_rational_coord_pattern() -> None:
+    import random
+    import re
+    from puregamebench.games.tangram.generator import generate_tangram_puzzle
+    from puregamebench.v2.adapters import V2GameAdapter
+
+    reg, _ = _load_official_registry_and_levels()
+    puzzle = generate_tangram_puzzle("hard", random.Random(42), 9)
+    adapter = V2GameAdapter(reg.get("tangram"), puzzle)
+
+    # 6 of 7 winning pieces (dropping ST1 with area 1 or MT with area 2):
+    # Wait — compute exact expected coverage from the omitted piece's area.
+    pieces = puzzle.witness["tool_calls"][0]["arguments"]["pieces"]
+    partial = [p for p in pieces if p["id"] != "MT"]
+    res = adapter.execute_plan(
+        [PlanAction("place", {"pieces": partial}), PlanAction("submit", {})],
+        remaining_level_steps=300,
+    )
+    assert res.solved is False
+    assert "SUBMIT_REJECTED (coverage=0.8750, overlap=False)" in res.steps[-1].feedback
+
+    # Verify rational "/" coordinate forms match the exposed tangram x/y string pattern.
+    tg_schemas = {s["name"]: s["parameters"] for s in adapter.action_schemas()}
+    x_anyof = tg_schemas["place"]["properties"]["pieces"]["items"]["properties"]["x"]["anyOf"]
+    str_pattern = next(b["pattern"] for b in x_anyof if "pattern" in b)
+    for sample in ("s2/2", "-s2/2", "3/2", "-3/2", "3/2*s2", "3/2+s2/2", "1-3/2*s2", "2*s2", "1.5", "0"):
+        assert re.fullmatch(str_pattern, sample), f"Pattern rejected valid coord {sample!r}"
+    for bad in ("", "abc", "1/2/3", "s2/"):
+        assert not re.fullmatch(str_pattern, bad), f"Pattern accepted invalid coord {bad!r}"
+
+
+
 
