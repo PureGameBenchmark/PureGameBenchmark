@@ -1494,6 +1494,123 @@ def test_cli_leaderboard_rename_updates_runs_and_batch_metadata(
     assert board[0]["total_cost_usd"] == pytest.approx(0.002)
 
 
+def test_cli_leaderboard_rename_supports_unique_wildcard_and_rejects_ambiguous(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from puregamebench import cli
+
+    data_dir = tmp_path / "data"
+    data_args = ["--data-dir", str(data_dir)]
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        "- llm_model: sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4\n"
+        "  llm_base_url: https://example.invalid/v1\n"
+        "  llm_type: openai_completion\n"
+        "  llm_price: 1/4\n",
+        encoding="utf-8",
+    )
+    with BenchmarkDB(data_dir / "benchmark.db") as db:
+        db.upsert_batch(
+            "b-wild",
+            suite_type="official",
+            suite_id="v1.2",
+            games=["sokoban"],
+            models=[
+                {"model": "sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4", "thinking": "max"},
+                {"model": "deepseek-flash-v4.1-1027", "thinking": "max"},
+                {"model": "deepseek-flash-v4.1-1214", "thinking": "max"},
+            ],
+            status="complete",
+        )
+        for idx, model in enumerate(
+            (
+                "sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4",
+                "deepseek-flash-v4.1-1027",
+                "deepseek-flash-v4.1-1214",
+            )
+        ):
+            db.upsert_run(
+                f"r-wild-{idx}",
+                batch_id="b-wild",
+                game_id="sokoban",
+                model=model,
+                thinking="max",
+                suite_type="official",
+                suite_id="v1.2",
+                suite_version="v1.2",
+                rules_version="2.0",
+                game_file_hash="h-sok",
+                expected_count=15,
+                total_count=15,
+                passed_count=10,
+                weighted_score=20.0,
+                max_weighted_score=37.5,
+                total_input_tokens=1_000_000,
+                total_output_tokens=0,
+                finished_at=f"2026-12-20T0{idx}:00:00Z",
+                status="complete",
+            )
+        db.flush()
+        before_runs = db.query_all_runs()
+
+        # Multiple wildcard matches must fail and leave DB untouched.
+        assert (
+            cli.main([
+                "leaderboard", "rename", "deepseek-flash-*", "deepseek-renamed",
+                "--config", str(config), *data_args,
+            ])
+            == 1
+        )
+        err = capsys.readouterr().err
+        assert "Multiple models match" in err
+        assert "deepseek-flash-v4.1-1027" in err
+        assert "deepseek-flash-v4.1-1214" in err
+        assert db.query_all_runs() == before_runs
+
+        # No wildcard matches must fail cleanly.
+        assert (
+            cli.main([
+                "leaderboard", "rename", "no-such-model-*", "renamed",
+                "--config", str(config), *data_args,
+            ])
+            == 1
+        )
+        assert "Model not found" in capsys.readouterr().err
+
+        # Wildcard resolving to the exact same new name must fail cleanly.
+        assert (
+            cli.main([
+                "leaderboard", "rename", "sojufx/NemoChonk-Nano-95B-A7B*",
+                "sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4",
+                "--config", str(config), *data_args,
+            ])
+            == 1
+        )
+        capsys.readouterr()
+
+        # Unique wildcard match succeeds, prints resolved name, and preserves config price.
+        assert (
+            cli.main([
+                "leaderboard", "rename", "sojufx/NemoChonk-Nano-95B-A7B*",
+                "Mistral-5-Nano", "--config", str(config), *data_args,
+            ])
+            == 0
+        )
+        out = capsys.readouterr().out
+        assert "sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4" in out
+        assert "Mistral-5-Nano" in out
+
+    assert cli.main([
+        "leaderboard", "show", "--json", *data_args, "--config", str(tmp_path / "missing.yaml"),
+    ]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    entries = {e["model"]: e for e in payload["partial_leaderboard"]}
+    assert "Mistral-5-Nano" in entries
+    assert entries["Mistral-5-Nano"]["input_price_per_1m"] == 1
+    assert entries["Mistral-5-Nano"]["output_price_per_1m"] == 4
+    assert entries["Mistral-5-Nano"]["total_cost_usd"] == pytest.approx(1.0)
+
+
 def test_cli_leaderboard_show_uses_saved_price_after_earlier_rename(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -2283,7 +2400,9 @@ def test_partial_coverage_models_are_isolated_in_cli_show_and_static_export(
     data = json.loads(capsys.readouterr().out)
     assert [e["model"] for e in data["leaderboard"]] == ["full-a"]
     assert [e["model"] for e in data["partial_leaderboard"]] == ["part-b"]
+    assert data["partial_leaderboard"][0]["resume_batch_id"] == "b_cov"
     assert data["groups"][0]["partial_leaderboard"][0]["model"] == "part-b"
+    assert data["groups"][0]["partial_leaderboard"][0]["resume_batch_id"] == "b_cov"
 
     assert cli.main(["leaderboard", "show", "--suite", "official", "--data-dir", str(data_dir)]) == 0
     out = capsys.readouterr().out
@@ -2291,6 +2410,7 @@ def test_partial_coverage_models_are_isolated_in_cli_show_and_static_export(
     assert "Partial coverage" in out
     partial_section = out.split("Partial coverage", 1)[1]
     assert "part-b" in partial_section
+    assert "--resume b_cov" in partial_section
     assert "part-b" not in out.split("Partial coverage", 1)[0]
 
     web_dist = tmp_path / "web_dist"
@@ -2303,6 +2423,189 @@ def test_partial_coverage_models_are_isolated_in_cli_show_and_static_export(
     assert [e["model"] for e in index["official"]["partial_leaderboard"]] == ["part-b"]
     assert [e["model"] for e in index["official_groups"][0]["leaderboard"]] == ["full-a"]
     assert [e["model"] for e in index["official_groups"][0]["partial_leaderboard"]] == ["part-b"]
+
+
+def test_partial_coverage_selects_best_resume_batch_id_across_multiple_batches(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from puregamebench import cli
+
+    data_dir = tmp_path / "data"
+    with BenchmarkDB(data_dir / "benchmark.db") as db:
+        # Cohort has 3 required games: sokoban, cube, bridge_lab.
+        db.upsert_batch(
+            "b_full_ref",
+            suite_type="official",
+            suite_id="v0.1",
+            games=["sokoban", "cube", "bridge_lab"],
+            status="complete",
+            started_at="2026-12-05T00:00:00Z",
+        )
+        for gid in ("sokoban", "cube", "bridge_lab"):
+            db.upsert_run(
+                f"r_ref_{gid}",
+                batch_id="b_full_ref",
+                game_id=gid,
+                model="ref-full",
+                llm_type="openai_completion",
+                thinking="max",
+                suite_type="official",
+                suite_id="v0.1",
+                suite_version="v0.1",
+                rules_version="1.0",
+                game_file_hash=f"hash_{gid}",
+                suite_manifest_hash="mhash",
+                expected_count=15,
+                total_count=15,
+                passed_count=10,
+                weighted_score=10.0,
+                max_weighted_score=37.5,
+                started_at="2026-12-05T00:00:00Z",
+                finished_at="2026-12-05T00:05:00Z",
+                status="complete",
+            )
+
+        # Case 1: part-m1 has an older full-roster batch (missing bridge_lab) and a newer
+        # single-game batch for sokoban only. Should prefer the full-roster batch b_m1_full.
+        db.upsert_batch(
+            "b_m1_full",
+            suite_type="official",
+            suite_id="v0.1",
+            games=["sokoban", "cube", "bridge_lab"],
+            status="interrupted",
+            started_at="2026-12-05T01:00:00Z",
+        )
+        db.upsert_batch(
+            "b_m1_single",
+            suite_type="official",
+            suite_id="v0.1",
+            games=["sokoban"],
+            status="complete",
+            started_at="2026-12-05T02:00:00Z",
+        )
+        db.upsert_run(
+            "r_m1_cube",
+            batch_id="b_m1_full",
+            game_id="cube",
+            model="part-m1",
+            llm_type="openai_completion",
+            thinking="max",
+            suite_type="official",
+            suite_id="v0.1",
+            suite_version="v0.1",
+            rules_version="1.0",
+            game_file_hash="hash_cube",
+            suite_manifest_hash="mhash",
+            expected_count=15,
+            total_count=15,
+            passed_count=10,
+            weighted_score=20.0,
+            max_weighted_score=37.5,
+            started_at="2026-12-05T01:00:00Z",
+            finished_at="2026-12-05T01:10:00Z",
+            status="complete",
+        )
+        db.upsert_run(
+            "r_m1_sok_new",
+            batch_id="b_m1_single",
+            game_id="sokoban",
+            model="part-m1",
+            llm_type="openai_completion",
+            thinking="max",
+            suite_type="official",
+            suite_id="v0.1",
+            suite_version="v0.1",
+            rules_version="1.0",
+            game_file_hash="hash_sokoban",
+            suite_manifest_hash="mhash",
+            expected_count=15,
+            total_count=15,
+            passed_count=12,
+            weighted_score=25.0,
+            max_weighted_score=37.5,
+            started_at="2026-12-05T02:00:00Z",
+            finished_at="2026-12-05T02:10:00Z",
+            status="complete",
+        )
+
+        # Case 2: part-m2 has an older full-roster batch (sokoban done) and a newer
+        # remaining-subset batch [cube, bridge_lab] (cube done, bridge_lab missing).
+        # Both cover the single missing game bridge_lab, but b_m2_tail has less remaining work.
+        db.upsert_batch(
+            "b_m2_all",
+            suite_type="official",
+            suite_id="v0.1",
+            games=["sokoban", "cube", "bridge_lab"],
+            status="interrupted",
+            started_at="2026-12-05T03:00:00Z",
+        )
+        db.upsert_batch(
+            "b_m2_tail",
+            suite_type="official",
+            suite_id="v0.1",
+            games=["cube", "bridge_lab"],
+            status="interrupted",
+            started_at="2026-12-05T04:00:00Z",
+        )
+        db.upsert_run(
+            "r_m2_sok",
+            batch_id="b_m2_all",
+            game_id="sokoban",
+            model="part-m2",
+            llm_type="claude_code_cli",
+            thinking="max",
+            suite_type="official",
+            suite_id="v0.1",
+            suite_version="v0.1",
+            rules_version="1.0",
+            game_file_hash="hash_sokoban",
+            suite_manifest_hash="mhash",
+            expected_count=15,
+            total_count=15,
+            passed_count=8,
+            weighted_score=15.0,
+            max_weighted_score=37.5,
+            started_at="2026-12-05T03:00:00Z",
+            finished_at="2026-12-05T03:10:00Z",
+            status="complete",
+        )
+        db.upsert_run(
+            "r_m2_cube",
+            batch_id="b_m2_tail",
+            game_id="cube",
+            model="part-m2",
+            llm_type="claude_code_cli",
+            thinking="max",
+            suite_type="official",
+            suite_id="v0.1",
+            suite_version="v0.1",
+            rules_version="1.0",
+            game_file_hash="hash_cube",
+            suite_manifest_hash="mhash",
+            expected_count=15,
+            total_count=15,
+            passed_count=9,
+            weighted_score=18.0,
+            max_weighted_score=37.5,
+            started_at="2026-12-05T04:00:00Z",
+            finished_at="2026-12-05T04:10:00Z",
+            status="complete",
+        )
+        db.flush()
+
+    assert cli.main(["leaderboard", "show", "--suite", "official", "--json", "--data-dir", str(data_dir)]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    by_model = {e["model"]: e for e in payload["partial_leaderboard"]}
+    assert by_model["part-m1"]["resume_batch_id"] == "b_m1_full"
+    assert by_model["part-m2"]["resume_batch_id"] == "b_m2_tail"
+
+    assert cli.main(["leaderboard", "show", "--suite", "official", "--data-dir", str(data_dir)]) == 0
+    out = capsys.readouterr().out
+    partial_lines = out.split("Partial coverage", 1)[1].splitlines()
+    m1_line = next(line for line in partial_lines if "part-m1" in line)
+    m2_line = next(line for line in partial_lines if "part-m2" in line)
+    assert "--resume b_m1_full" in m1_line
+    assert "[Claude]" in m2_line and "--resume b_m2_tail" in m2_line
 
 
 def test_export_static_site_rejects_overlapping_replays_or_web_dist_paths(
@@ -2394,7 +2697,7 @@ def test_official_leaderboard_requires_all_manifest_games_via_cli(
 
     manifest_path = Path(resolve_paths().official_dir) / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert len(manifest["games"]) == 19
+    assert len(manifest["games"]) == 22
     cube_hash = manifest["games"]["cube"]["file_hash"]
 
     data_dir = tmp_path / "data"
@@ -2461,16 +2764,22 @@ def test_official_leaderboard_requires_all_manifest_games_via_cli(
     assert len(index["official"]["required_game_ids"]) == 16
 
 
-def test_official_v1_0_complete_16_and_v1_2_v2_core_12_leaderboard_compat(
+def test_official_v1_0_complete_16_and_v1_2_19_and_v1_3_v2_core_12_leaderboard_compat(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     from puregamebench import cli
-    from puregamebench.core.protocol import OPT_IN_ONLY_GAMES, ORIGINAL_V1_0_GAMES
+    from puregamebench.core.protocol import (
+        HISTORICAL_OFFICIAL_MANIFEST_GAMES,
+        OPT_IN_ONLY_GAMES,
+        ORIGINAL_V1_0_GAMES,
+        ORIGINAL_V1_2_GAMES,
+    )
 
     manifest_path = Path(resolve_paths().official_dir) / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert manifest["suite_version"] == "v1.2"
-    assert len(manifest["games"]) == 19
+    assert manifest["suite_version"] == "v1.3"
+    assert len(manifest["games"]) == 22
+    assert len(HISTORICAL_OFFICIAL_MANIFEST_GAMES["v1.2"]) == 19
 
     core_12 = sorted(set(manifest["games"].keys()) - set(OPT_IN_ONLY_GAMES))
     assert len(core_12) == 12
@@ -2510,43 +2819,76 @@ def test_official_v1_0_complete_16_and_v1_2_v2_core_12_leaderboard_compat(
                 status="complete",
             )
 
-        # 2. Active official v1.2 (rules_version="2.0", 5/5/5 = 15 puzzles/game) 12 core games run completes cohort (12/12).
+        # 2. Historical official v1.2 (rules_version="1.0") full 19-game run stays complete (19/19).
         db.upsert_batch(
-            "b-v12",
+            "b-v12-hist",
             suite_type="official",
             suite_id="v1.2",
+            games=sorted(ORIGINAL_V1_2_GAMES),
+            models=[{"model": "v12-model", "thinking": "none"}],
+            status="complete",
+        )
+        for gid in sorted(ORIGINAL_V1_2_GAMES):
+            db.upsert_run(
+                f"run-v12-hist-{gid}",
+                batch_id="b-v12-hist",
+                game_id=gid,
+                model="v12-model",
+                llm_type="openai_completion",
+                thinking="none",
+                suite_type="official",
+                suite_id="v1.2",
+                suite_version="v1.2",
+                rules_version="1.0",
+                game_file_hash=manifest["games"][gid]["file_hash"],
+                suite_manifest_hash="mhash-v12-hist",
+                expected_count=15,
+                total_count=15,
+                passed_count=15,
+                weighted_score=30.0,
+                max_weighted_score=30.0,
+                started_at="2026-12-13T01:00:00Z",
+                finished_at="2026-12-13T01:10:00Z",
+                status="complete",
+            )
+
+        # 3. Active official v1.3 (rules_version="2.0", 5/5/5 = 15 puzzles/game) 12 core games run completes cohort (12/12).
+        db.upsert_batch(
+            "b-v13",
+            suite_type="official",
+            suite_id="v1.3",
             games=core_12,
             models=[{"model": "core-model", "thinking": "max"}],
             status="complete",
         )
         for gid in core_12:
             db.upsert_run(
-                f"run-v12-{gid}",
-                batch_id="b-v12",
+                f"run-v13-{gid}",
+                batch_id="b-v13",
                 game_id=gid,
                 model="core-model",
                 llm_type="openai_completion",
                 thinking="max",
                 suite_type="official",
-                suite_id="v1.2",
-                suite_version="v1.2",
+                suite_id="v1.3",
+                suite_version="v1.3",
                 rules_version="2.0",
                 game_file_hash=manifest["games"][gid]["file_hash"],
-                suite_manifest_hash="mhash-v12",
+                suite_manifest_hash="mhash-v13",
                 expected_count=15,
                 total_count=15,
                 passed_count=15,
                 weighted_score=37.5,
                 max_weighted_score=37.5,
-                started_at="2026-12-13T01:00:00Z",
-                finished_at="2026-12-13T01:10:00Z",
+                started_at="2026-12-25T01:00:00Z",
+                finished_at="2026-12-25T01:10:00Z",
                 status="complete",
             )
         db.flush()
 
     assert cli.main(["leaderboard", "show", "--suite", "official", "--json", "--data-dir", str(data_dir)]) == 0
     shown = json.loads(capsys.readouterr().out)
-    assert shown["active_suite_version"] == "v1.2"
+    assert shown["active_suite_version"] == "v1.3"
     groups = {(g["suite_version"], g["rules_version"]): g for g in shown["groups"]}
     g_v10 = groups[("v1.0", "1.0")]
     assert len(g_v10["required_game_ids"]) == 16
@@ -2555,15 +2897,22 @@ def test_official_v1_0_complete_16_and_v1_2_v2_core_12_leaderboard_compat(
     assert g_v10["leaderboard"][0]["games_completed"] == 16
     assert g_v10["partial_leaderboard"] == []
 
-    g_v12 = groups[("v1.2", "2.0")]
-    assert set(g_v12["required_game_ids"]) == set(core_12)
-    assert len(g_v12["required_game_ids"]) == 12
+    g_v12 = groups[("v1.2", "1.0")]
+    assert len(g_v12["required_game_ids"]) == 19
     assert len(g_v12["leaderboard"]) == 1
-    assert g_v12["leaderboard"][0]["model"] == "core-model"
-    assert g_v12["leaderboard"][0]["games_completed"] == 12
-    assert g_v12["leaderboard"][0]["weighted_score"] == 450.0
-    assert g_v12["leaderboard"][0]["max_weighted_score"] == 450.0
+    assert g_v12["leaderboard"][0]["model"] == "v12-model"
+    assert g_v12["leaderboard"][0]["games_completed"] == 19
     assert g_v12["partial_leaderboard"] == []
+
+    g_v13 = groups[("v1.3", "2.0")]
+    assert set(g_v13["required_game_ids"]) == set(core_12)
+    assert len(g_v13["required_game_ids"]) == 12
+    assert len(g_v13["leaderboard"]) == 1
+    assert g_v13["leaderboard"][0]["model"] == "core-model"
+    assert g_v13["leaderboard"][0]["games_completed"] == 12
+    assert g_v13["leaderboard"][0]["weighted_score"] == 450.0
+    assert g_v13["leaderboard"][0]["max_weighted_score"] == 450.0
+    assert g_v13["partial_leaderboard"] == []
 
 
 def test_resolve_resume_models_preserves_distinct_base_urls_for_same_model() -> None:
@@ -2796,6 +3145,88 @@ def test_cli_leaderboard_show_legacy_and_resume_suite_type_mismatch(
     assert "suite_type" in mismatch
 
 
+def test_resume_suite_mismatch_allows_compatible_official_opt_in_bump_and_rejects_hash_change(
+    tmp_path: Path,
+) -> None:
+    from types import SimpleNamespace
+    from puregamebench import cli
+
+    with BenchmarkDB(tmp_path / "benchmark.db") as db:
+        db.upsert_batch(
+            "b-v12",
+            suite_type="official",
+            suite_id="v1.2",
+            games=["blackbox", "pattern"],
+            models=[{"model": "m", "thinking": "max"}],
+            status="halted",
+        )
+        db.upsert_run(
+            "r-bb",
+            batch_id="b-v12",
+            game_id="blackbox",
+            model="m",
+            thinking="max",
+            suite_type="official",
+            suite_id="v1.2",
+            suite_version="v1.2",
+            rules_version="2.0",
+            game_file_hash="hash-bb-555",
+            suite_manifest_hash="manifest-v12",
+            expected_count=15,
+            total_count=15,
+            passed_count=15,
+            weighted_score=37.5,
+            max_weighted_score=37.5,
+            status="complete",
+        )
+        db.flush()
+        batch_row = db.get_batch("b-v12") or {}
+
+        # Compatible official v1.2 -> v1.3 bump (same game_file_hash, new manifest_hash): allowed.
+        ok = cli._resume_suite_mismatch(
+            db,
+            "b-v12",
+            batch_row,
+            SimpleNamespace(
+                suite_type="official",
+                suite_id="v1.3",
+                manifest_hash="manifest-v13",
+                game_file_hashes={"blackbox": "hash-bb-555", "pattern": "hash-pat-555", "atomix": "hash-at"},
+            ),
+        )
+        assert ok is None
+
+        # Official bump where puzzle file hash actually changed (e.g. v1.1 -> v1.3): rejected.
+        bad_hash = cli._resume_suite_mismatch(
+            db,
+            "b-v12",
+            batch_row,
+            SimpleNamespace(
+                suite_type="official",
+                suite_id="v1.3",
+                manifest_hash="manifest-v13",
+                game_file_hashes={"blackbox": "hash-bb-DIFFERENT"},
+            ),
+        )
+        assert bad_hash is not None
+        assert "file hash changed" in bad_hash
+
+        # Custom suite_id change is still strictly rejected.
+        bad_custom = cli._resume_suite_mismatch(
+            db,
+            "b-v12",
+            {"suite_type": "custom", "suite_id": "custom-old"},
+            SimpleNamespace(
+                suite_type="custom",
+                suite_id="custom-new",
+                manifest_hash="m2",
+                game_file_hashes={"blackbox": "hash-bb-555"},
+            ),
+        )
+        assert bad_custom is not None
+        assert "suite_id changed" in bad_custom
+
+
 def test_resume_restores_saved_level_subset_and_preserves_batch_timestamps(tmp_path: Path) -> None:
     from types import SimpleNamespace
     from puregamebench import cli
@@ -2976,7 +3407,7 @@ def test_cli_run_default_and_all_exclude_opt_in_games_and_allow_explicit(
         str(data_dir),
     ]
 
-    # 1. Omitted --games -> 12 core games (excludes the 7 opt-in games)
+    # 1. Omitted --games -> 12 core games (excludes the 10 opt-in games)
     assert cli.main(base_args) == 0
     assert len(captured_game_ids[-1]) == 12
     assert set(captured_game_ids[-1]).isdisjoint(OPT_IN_ONLY_GAMES)
@@ -3055,11 +3486,11 @@ def test_cli_run_default_and_all_exclude_opt_in_games_and_allow_explicit(
     )
     assert captured_game_ids[-1] == ["flip"]
 
-    # 6. list-games marks default_run=False / opt-in for the 7 excluded games
+    # 6. list-games marks default_run=False / opt-in for the 10 excluded games
     capsys.readouterr()
     assert cli.main(["list-games", "--json"]) == 0
     listed = json.loads(capsys.readouterr().out)
-    assert len(listed) == 19
+    assert len(listed) == 22
     assert {g["id"] for g in listed if not g["default_run"]} == set(OPT_IN_ONLY_GAMES)
     assert cli.main(["list-games"]) == 0
     table_out = capsys.readouterr().out

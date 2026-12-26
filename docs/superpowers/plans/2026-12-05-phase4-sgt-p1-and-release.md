@@ -1,6 +1,6 @@
 # Phase 4: Simon Tatham P1 Selection (3 Games), `official v1.0` Freeze & Open-Source Release Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Historical implementation plan:** Retained for design and verification history. Current requirements are defined by the implementation, tests, and maintained project documentation.
 
 **Goal:** Clean-room implement the 3 SGT P1 games (`pattern`, `flip`, `pegs`) and their dedicated Three.js 3D scenes in pure Python, calibrate and lock `LevelLimits` across all 16 games (`rules_version = "1.0"`), freeze `official v1.0` (**432 puzzles**), benchmark full `pgb generate` runtime, add optional legacy results import and open-source documentation, and complete final out-of-repo wheel acceptance testing.
 

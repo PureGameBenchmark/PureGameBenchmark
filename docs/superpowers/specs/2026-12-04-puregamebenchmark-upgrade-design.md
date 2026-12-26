@@ -1,7 +1,7 @@
 # PureGameBenchmark Comprehensive Upgrade and Architecture Refactoring Design Document
 
 - **Date**: 2026-12-04
-- **Status**: Approved (2026-12-05)
+- **Status**: Approved historical design (2026-12-05). See `docs/architecture.md` for the current implementation.
 - **Scope**: Large multi-phase project (4 delivery phases + Phase 0 repository cleanup)
 - **Reference**: [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/)
 

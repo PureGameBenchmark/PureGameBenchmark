@@ -1,6 +1,6 @@
 # Phase 0 & Phase 1: Core Framework, Dual-Mode 3D Leaderboard & Existing 3-Game Migration Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Historical implementation plan:** Retained for design and verification history. Current requirements are defined by the implementation, tests, and maintained project documentation.
 
 **Goal:** Refactor the repository into a clean pure-Python `src/puregamebench/` package, build a complete foundation supporting 3-protocol reasoning continuation, 512K turn-atomic truncation, 3-LLM concurrent live testing (`none`/`tui`/`web`/`tui,web` + 1/2/3 ranking + `--resume`), SQLite + static Leaderboard (including 3-way parallel Three.js 3D replay matched by `puzzle_hash`), and migrate `sokoban`, `cube`, and `bridge_lab` to freeze `official v0.1` (81 puzzles).
 

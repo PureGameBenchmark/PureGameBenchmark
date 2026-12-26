@@ -1,6 +1,6 @@
 # Adding 3 Opt-In Games (`kakuro`, `yinyang`, `marble_run`) and `official v1.1` Implementation Plan
 
-> **For agentic workers:** This plan is authorized by the user for **parallel implementation using `agy-ext-swarm` isolated git worktrees** (Tasks 1–3 are three non-overlapping vertical slices for the three games running concurrently; Task 0 and Tasks 4–6 are completed by the Coordinator in the main workspace for merging, freezing the suite, building, full testing, `deepseek-flash` easiest-level smoke testing, and documentation updates). Use `- [ ]` checkboxes to track progress.
+> **Historical implementation plan:** The parallel worktree authorization applied to the original v1.1 implementation. Consult current project documentation and task authorization for subsequent work.
 
 **Goal:** Clean-room implement three new opt-in games—`kakuro` (`game17`), `yinyang` (`game18`), and `marble_run` (`game19`) (Python engine/generator/renderer/plugin + Three.js 3D scene + unit tests), freeze `suites/official` to `v1.1` (19 games / 513 puzzles, zero changes to the 16 existing JSON files), preserve full backward compatibility with the `v1.0` historical leaderboard, and pass the full test suite plus `deepseek-flash` `easy-01` smoke verification.
 

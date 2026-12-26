@@ -257,7 +257,7 @@ def assert_plugin_contract(
     meta = plugin.meta
     assert isinstance(meta.id, str) and meta.id
     assert isinstance(meta.name, str) and meta.name
-    assert meta.phase in (1, 2, 3, 4, 5)
+    assert meta.phase in (1, 2, 3, 4, 5, 6)
     assert isinstance(meta.category, str) and meta.category
     assert isinstance(meta.version, str) and meta.version
     assert isinstance(meta.rules_version, str) and meta.rules_version

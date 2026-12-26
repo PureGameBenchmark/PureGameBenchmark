@@ -1,6 +1,6 @@
 # Phase 2: 5 Classic Pure-Python Games & Dedicated 3D Scenes Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Historical implementation plan:** Retained for design and verification history. Current requirements are defined by the implementation, tests, and maintained project documentation.
 
 **Goal:** Build shared pure-Python solver utilities in `games/_solvers/`, add 5 games (`sudoku`, `minesweeper`, `freecell`, `klotski`, `tangram`) with unique-solution / no-guess / solvable 3-tier generators, ASCII/Rich rendering, dedicated Three.js 3D scenes, and contract tests, and freeze `official v0.2` (cumulative **216 puzzles**).
 

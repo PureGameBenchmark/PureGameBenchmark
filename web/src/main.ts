@@ -21,10 +21,14 @@ appRoot.innerHTML = `
       <nav class="nav-links" aria-label="Primary Navigation">
         <a class="nav-link" data-route="leaderboard" href="#/">Leaderboard</a>
         <a class="nav-link" data-route="replay" href="#/replay">3-Way Replay</a>
-        <a class="nav-link" data-route="live" href="#/live">Live Arena</a>
+        <a class="nav-link" href="https://github.com/PureGameBenchmark/PureGameBenchmark" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
       </nav>
     </header>
     <main class="main-content" id="route-host"></main>
+    <footer class="site-footer">
+      <span>PureGameBenchmark · Pure Reasoning &amp; Efficiency Evaluation</span>
+      <a href="https://github.com/PureGameBenchmark/PureGameBenchmark" target="_blank" rel="noopener noreferrer">github.com/PureGameBenchmark/PureGameBenchmark</a>
+    </footer>
   </div>
 `;
 

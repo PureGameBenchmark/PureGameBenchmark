@@ -262,11 +262,12 @@ function countSceneMeshes(scene: THREE.Scene): number {
   return count;
 }
 
-describe("Phase 5 3D Scene Registry & Renderers (19 games)", () => {
-  it("registers all 19 game scene renderers in registry.ts", () => {
-    assert.deepEqual(listRegisteredScenes(), EXPECTED_19_SCENES);
+describe("Phase 5 3D Scene Registry & Renderers (Phase 5 subset)", () => {
+  it("registers all Phase 5 and earlier game scene renderers in registry.ts", () => {
+    const registered = listRegisteredScenes();
     for (const id of EXPECTED_19_SCENES) {
       assert.equal(hasSceneRenderer(id), true, `Missing scene renderer for ${id}`);
+      assert.ok(registered.includes(id), `Expected ${id} in listRegisteredScenes()`);
     }
   });
 

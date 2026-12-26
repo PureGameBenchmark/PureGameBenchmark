@@ -1,6 +1,6 @@
 # PureGameBenchmarkCli Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Implementation history:** Use this plan for design context and consult the current CLI implementation and tests for subsequent changes.
 
 **Goal:** Build `PureGameBenchmarkCli` inside `cli/` to evaluate official **Claude Code** and **Codex** CLIs via a per-level isolated pure-Python Stdio MCP server, fused with native CLI session logs into the existing SQLite DB, 3D replays, and audit logs, plus backward-compatible `Agent` (`PGB` / `Claude` / `Codex`) leaderboard support in `src/` and `web/`.
 
@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python `>=3.11` stdlib (`json`, `subprocess`, `threading`, `tempfile`, `uuid`, `shutil`, `pathlib`, `argparse`, `signal`, `os`), existing `puregamebench` package (`.venv/bin/python`), TypeScript + Vite (`web/`), `pytest`, Node `tsx --test`.
 
-**Spec:** [docs/superpowers/specs/2026-12-16-puregamebenchmark-cli-design.md](../../specs/2026-12-16-puregamebenchmark-cli-design.md)
+**Spec:** [docs/superpowers/specs/2026-12-16-puregamebenchmark-cli-design.md](../specs/2026-12-16-puregamebenchmark-cli-design.md)
 
 **Execution DAG (revised after Carbon plan review):**
 - Wave 1 (parallel, disjoint files): `{Task 1 + Task 2}`, `{Task 4 (src/ leaderboard)}`, `{Task 6 (web/ leaderboard)}`
@@ -38,6 +38,7 @@
   - Any non-`game` tool call (from native session log OR stdout fallback) hard-fails the attempt (`passed=False`, `score=0.0`, `TerminalReason.FAILED_FINAL_ATTEMPT`, `extra_metrics["policy_violation"]=True`, `extra_metrics["disallowed_tools"]=[...]`).
   - Structured error envelopes (`is_error: true`, `turn.failed`, quota/auth/rate-limit) classify as resumable `TerminalReason.API_ERROR` even on `exit 0`; `classify_error_text` runs ONLY on structured error payloads / non-zero stderr (never on normal model reasoning) and matches `rate_limited` before `quota_exhausted`.
   - Per-target circuit breaker halts on `quota_exhausted` / `auth_failed` or (`max_consecutive_errors > 0 and consecutive_api_errors >= max_consecutive_errors`, default `3`, resetting to `0` on non-`API_ERROR`) and prints exact `--resume <batch_id>`.
+  - **Updated by `0ae5058`:** Eligible quota and rate-limit errors are handled by interruptible waiting and in-place retries before circuit-breaker evaluation. Waiting time is excluded from benchmark duration. See the current orchestrator and rate-limit tests for retry limits and halt conditions.
 
 ## Review Focus
 

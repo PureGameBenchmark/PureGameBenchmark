@@ -70,7 +70,7 @@ export function rankMedalHtml(rank: number): string {
 export function renderAggregatedLeaderboardTable(
   container: HTMLElement,
   entries: readonly LeaderboardEntry[],
-  games: readonly GameMetadata[],
+  _games: readonly GameMetadata[],
   options: { includeIncomplete?: boolean } = {},
 ): void {
   if (entries.length === 0) {
@@ -83,22 +83,8 @@ export function renderAggregatedLeaderboardTable(
     return;
   }
 
-  const totalCatalogGames = games.length || 1;
   const rowsHtml = entries
     .map((entry) => {
-      const gameChips = entry.game_ids
-        .map((gid) => {
-          const run = entry.games?.[gid];
-          if (!run) {
-            return `<span class="game-chip">${escHtml(gid)}</span>`;
-          }
-          const partial = !run.is_complete ? `<span class="dot-partial" title="Incomplete / partial run"></span>` : "";
-          return `<a class="game-chip ${run.is_complete ? "" : "is-partial"}" href="#/runs/${encodeURIComponent(run.run_id)}" title="${escHtml(gid)}: ${run.passed_count}/${run.total_count} passed (${run.weighted_score.toFixed(2)} pts)">
-            ${partial}${escHtml(gid)} <strong>${run.passed_count}/${run.total_count}</strong>
-          </a>`;
-        })
-        .join("");
-
       const hasPartial = Object.values(entry.games ?? {}).some((r) => !r.is_complete);
       const partialPill =
         options.includeIncomplete && hasPartial
@@ -108,10 +94,6 @@ export function renderAggregatedLeaderboardTable(
       const fallbackLlmType =
         entry.llm_type ?? Object.values(entry.games ?? {})[0]?.llm_type;
       const pct = Math.max(0, Math.min(100, entry.pass_rate * 100));
-      const truncBadge =
-        entry.truncated_levels > 0
-          ? `<span class="pill badge-warn" title="Levels hitting 512K context truncation">${entry.truncated_levels} trunc</span>`
-          : `<span class="muted">0</span>`;
 
       return `
         <tr>
@@ -123,9 +105,7 @@ export function renderAggregatedLeaderboardTable(
               ${thinkingBadgeHtml(entry.thinking)}
               ${partialPill}
             </div>
-            <div class="chip-row">${gameChips}</div>
           </td>
-          <td class="num">${entry.games_completed}<span class="muted">/${totalCatalogGames}</span></td>
           <td class="num">
             <div class="rate-wrap">
               <span>${entry.passed_count}/${entry.total_count} <strong>(${formatPct(entry.pass_rate)})</strong></span>
@@ -144,7 +124,6 @@ export function renderAggregatedLeaderboardTable(
           </td>
           <td class="num">${formatDurationMs(entry.total_duration_ms)}</td>
           <td class="num">${entry.total_steps.toLocaleString("en-US")}</td>
-          <td class="num">${truncBadge}</td>
         </tr>
       `;
     })
@@ -157,14 +136,12 @@ export function renderAggregatedLeaderboardTable(
           <tr>
             <th>Rank</th>
             <th>Agent</th>
-            <th>Model Identity &amp; Runs</th>
-            <th class="num">Games</th>
+            <th>Model</th>
             <th class="num">Pass Rate</th>
             <th class="num">Score</th>
             <th class="num">Tokens (incl. cache)</th>
             <th class="num">Duration</th>
             <th class="num">Steps</th>
-            <th class="num">Trunc</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>

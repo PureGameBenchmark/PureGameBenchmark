@@ -1,16 +1,14 @@
 import { fetchStaticIndex, StaticDataMissingError } from "../api/staticClient.ts";
-import { renderEfficiencyCharts, renderPassRateHeatmap } from "../components/efficiencyChart.ts";
+import { renderPassRateHeatmap } from "../components/efficiencyChart.ts";
 import {
   agentBadgeHtml,
   escHtml,
   formatDurationMs,
   formatTokens,
   renderAggregatedLeaderboardTable,
-  renderHistoricalRunsTable,
 } from "../components/rankingTable.ts";
 import {
   agentLabel,
-  type AgentType,
   type GameMetadata,
   type LeaderboardEntry,
   type OfficialCohortGroup,
@@ -187,14 +185,6 @@ export function filterLegacyRuns(
 
 export function mountLeaderboardPage(root: HTMLElement): PageHandle {
   let disposed = false;
-  let suiteType: "official" | "custom" | "legacy" = "official";
-  let cohortIdx = 0;
-  let customSuiteId = "";
-  let agentFilter = "all";
-  let thinkingFilter = "all";
-  let gameFilter = "all";
-  let includeIncomplete = false;
-  let showAllHistorical = false;
   let indexData: StaticIndexData | null = null;
 
   root.innerHTML = `<div class="loading-box">Loading benchmark leaderboard...</div>`;
@@ -206,106 +196,53 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
       data.official_groups && data.official_groups.length > 0
         ? data.official_groups
         : data.official?.groups ?? [];
-    if (cohortIdx >= groups.length) cohortIdx = 0;
-    const activeCohort = groups[cohortIdx] ?? null;
+    const activeCohort = groups[0] ?? null;
 
-    if (!customSuiteId && data.custom.suites.length > 0) {
-      customSuiteId = data.custom.suites[0].suite_id;
-    }
-
-    const hasLegacy = data.runs.some((r) => r.suite_type === "legacy");
-    if (!hasLegacy && suiteType === "legacy") {
-      suiteType = "official";
-    }
-
-    const thinkingModes = Array.from(
-      new Set(data.runs.map((r) => r.thinking || "none")),
-    ).sort();
-
-    // Determine visible runs and aggregated leaderboard entries
     let filteredRuns: RunRecord[] = [];
     let entries: LeaderboardEntry[] = [];
-    let partialEntries: LeaderboardEntry[] = [];
-    let requiredGameCount = 0;
 
-    if (suiteType === "official") {
-      if (activeCohort) {
-        filteredRuns = data.runs.filter((r) => {
-          if (r.suite_type !== "official") return false;
-          if (!includeIncomplete && !r.is_complete) return false;
-          if (r.suite_version !== activeCohort.suite_version) return false;
-          if (r.rules_version !== activeCohort.rules_version) return false;
-          const cohortHashes = activeCohort.game_file_hashes;
-          if (Object.keys(cohortHashes).length > 0) {
-            if (!Object.prototype.hasOwnProperty.call(cohortHashes, r.game_id)) {
-              return false;
-            }
-            const expectedHash = cohortHashes[r.game_id];
-            if (expectedHash && r.game_file_hash !== expectedHash) return false;
-          }
-          if (thinkingFilter !== "all" && r.thinking !== thinkingFilter) return false;
-          if (gameFilter !== "all" && r.game_id !== gameFilter) return false;
-          if (agentFilter !== "all" && agentLabel(r.llm_type, r.agent) !== agentFilter) return false;
-          return true;
-        });
-
-        const cohortGames =
-          activeCohort.required_game_ids ?? Object.keys(activeCohort.game_file_hashes);
-        const cohortGameSet = new Set(cohortGames);
-        const standingsRuns =
-          gameFilter === "all" && !includeIncomplete && cohortGameSet.size > 0
-            ? filteredRuns.filter((r) => cohortGameSet.has(r.game_id))
-            : filteredRuns;
-        const requiredGames = gameFilter === "all" ? cohortGames : [gameFilter];
-        requiredGameCount = requiredGames.length;
-        const useCanonicalPrebuilt =
-          !includeIncomplete &&
-          thinkingFilter === "all" &&
-          gameFilter === "all" &&
-          agentFilter === "all";
-        if (useCanonicalPrebuilt && activeCohort.partial_leaderboard) {
-          entries = activeCohort.leaderboard;
-          partialEntries = activeCohort.partial_leaderboard;
-        } else if (includeIncomplete) {
-          // Explicit "Include incomplete/partial" view: everything, clearly opted-in.
-          entries = aggregateRunsFrontend(filteredRuns);
-        } else {
-          // Older exports without partial_leaderboard, or filtered views: split by coverage.
-          const split = partitionByCoverage(
-            useCanonicalPrebuilt ? activeCohort.leaderboard : aggregateRunsFrontend(standingsRuns),
-            requiredGames,
-          );
-          entries = split.full;
-          partialEntries = split.partial;
-        }
-      } else {
-        filteredRuns = data.runs.filter(
-          (r) =>
-            r.suite_type === "official" &&
-            (includeIncomplete || r.is_complete) &&
-            (thinkingFilter === "all" || r.thinking === thinkingFilter) &&
-            (gameFilter === "all" || r.game_id === gameFilter) &&
-            (agentFilter === "all" || agentLabel(r.llm_type, r.agent) === agentFilter),
-        );
-        entries = aggregateRunsFrontend(filteredRuns);
-      }
-    } else if (suiteType === "legacy") {
-      filteredRuns = filterLegacyRuns(data.runs, thinkingFilter, gameFilter, agentFilter);
-      entries = aggregateRunsFrontend(filteredRuns);
-    } else {
-      const activeCustom =
-        data.custom.suites.find((s) => s.suite_id === customSuiteId) ??
-        data.custom.suites[0] ??
-        null;
-      filteredRuns = (activeCustom ? activeCustom.runs : data.custom.runs).filter(
-        (r) =>
-          (includeIncomplete || r.is_complete) &&
-          (thinkingFilter === "all" || r.thinking === thinkingFilter) &&
-          (gameFilter === "all" || r.game_id === gameFilter) &&
-          (agentFilter === "all" || agentLabel(r.llm_type, r.agent) === agentFilter),
+    if (activeCohort) {
+      const cohortVersions = new Set(
+        activeCohort.suite_versions && activeCohort.suite_versions.length > 0
+          ? activeCohort.suite_versions
+          : [activeCohort.suite_version],
       );
-      // Always aggregate custom runs on frontend so entry.games populates heatmap & game chips
-      // and incomplete runs respect the includeIncomplete filter.
+      filteredRuns = data.runs.filter((r) => {
+        if (r.suite_type !== "official") return false;
+        if (!r.is_complete) return false;
+        if (!cohortVersions.has(r.suite_version)) return false;
+        if (r.rules_version !== activeCohort.rules_version) return false;
+        const cohortHashes = activeCohort.game_file_hashes;
+        if (Object.keys(cohortHashes).length > 0) {
+          if (!Object.prototype.hasOwnProperty.call(cohortHashes, r.game_id)) {
+            return false;
+          }
+          const expectedHash = cohortHashes[r.game_id];
+          if (expectedHash && r.game_file_hash !== expectedHash) return false;
+        }
+        return true;
+      });
+
+      const cohortGames =
+        activeCohort.required_game_ids ?? Object.keys(activeCohort.game_file_hashes);
+      const cohortGameSet = new Set(cohortGames);
+      const standingsRuns =
+        cohortGameSet.size > 0
+          ? filteredRuns.filter((r) => cohortGameSet.has(r.game_id))
+          : filteredRuns;
+      if (activeCohort.partial_leaderboard) {
+        entries = activeCohort.leaderboard;
+      } else {
+        const split = partitionByCoverage(
+          activeCohort.leaderboard ?? aggregateRunsFrontend(standingsRuns),
+          cohortGames,
+        );
+        entries = split.full;
+      }
+    } else {
+      filteredRuns = data.runs.filter(
+        (r) => r.suite_type === "official" && r.is_complete,
+      );
       entries = aggregateRunsFrontend(filteredRuns);
     }
 
@@ -321,64 +258,22 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
         : null;
 
     const defaultSuiteVersion =
-      data.official?.suite_version || data.active_suite_version || "v1.2";
+      data.official?.suite_version || data.active_suite_version || "v1.3";
     const defaultRulesVersion =
       data.official?.rules_version || data.active_rules_version || "2.0";
-
-    const cohortOptions = groups
-      .map(
-        (g, idx) =>
-          `<option value="${idx}" ${idx === cohortIdx ? "selected" : ""}>suite ${escHtml(g.suite_version || defaultSuiteVersion)} · rules ${escHtml(g.rules_version || defaultRulesVersion)} (${g.leaderboard.length} models${g.partial_leaderboard?.length ? ` + ${g.partial_leaderboard.length} partial` : ""})</option>`,
-      )
-      .join("");
-
-    const customOptions = data.custom.suites
-      .map(
-        (s) =>
-          `<option value="${escHtml(s.suite_id)}" ${s.suite_id === customSuiteId ? "selected" : ""}>${escHtml(s.suite_id)} (${s.runs.length} runs)</option>`,
-      )
-      .join("");
-
-    const agentModes: AgentType[] = ["PGB", "Claude", "Codex"];
-    const agentOptions = [
-      `<option value="all" ${agentFilter === "all" ? "selected" : ""}>All Agents</option>`,
-      ...agentModes.map(
-        (a) => `<option value="${escHtml(a)}" ${agentFilter === a ? "selected" : ""}>${escHtml(a)}</option>`,
-      ),
-    ].join("");
 
     const entryLlmType = (e: LeaderboardEntry): string | undefined =>
       e.llm_type ?? Object.values(e.games ?? {})[0]?.llm_type;
 
-    const thinkingOptions = [
-      `<option value="all" ${thinkingFilter === "all" ? "selected" : ""}>All Thinking</option>`,
-      ...thinkingModes.map(
-        (m) => `<option value="${escHtml(m)}" ${thinkingFilter === m ? "selected" : ""}>${escHtml(m)}</option>`,
-      ),
-    ].join("");
-
-    const gameOptions = [
-      `<option value="all" ${gameFilter === "all" ? "selected" : ""}>All Games (${data.games.length})</option>`,
-      ...data.games.map(
-        (g) => `<option value="${escHtml(g.id)}" ${gameFilter === g.id ? "selected" : ""}>${escHtml(g.name)} (${escHtml(g.id)})</option>`,
-      ),
-    ].join("");
-
     const cohortRequiredIds =
-      suiteType === "official" &&
       activeCohort &&
-      gameFilter === "all" &&
-      !includeIncomplete &&
       activeCohort.required_game_ids &&
       activeCohort.required_game_ids.length > 0
         ? new Set(activeCohort.required_game_ids)
         : null;
-    const visibleGames: GameMetadata[] =
-      gameFilter === "all"
-        ? cohortRequiredIds
-          ? data.games.filter((g) => cohortRequiredIds.has(g.id))
-          : data.games
-        : data.games.filter((g) => g.id === gameFilter);
+    const visibleGames: GameMetadata[] = cohortRequiredIds
+      ? data.games.filter((g) => cohortRequiredIds.has(g.id))
+      : data.games;
 
     root.innerHTML = `
       <div class="page-stack">
@@ -386,10 +281,14 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
           <div>
             <h1>Benchmark Leaderboard</h1>
             <p class="hero-sub">
-              Pure reasoning &amp; efficiency evaluation across ${data.games.length} registered game(s) · Exported ${escHtml(data.generated_at)}
+              Evaluates 12 puzzle games with randomly generated levels, hidden game names, a 10-minute fail limit, and time-weighted scoring.
+            </p>
+            <p class="hero-note">
+              Note: Astra and Fable APIs are not included due to budget constraints; Sol is evaluated only via its coding agent plan (Codex).
             </p>
           </div>
           <div class="hero-actions">
+            <a class="btn-ghost" href="https://github.com/PureGameBenchmark/PureGameBenchmark" target="_blank" rel="noopener noreferrer">GitHub Repository ↗</a>
             <a class="btn-primary" href="#/replay">Open 3-Way 3D Replay</a>
           </div>
         </section>
@@ -397,20 +296,8 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
         <section class="kpi-grid">
           <div class="kpi-card">
             <span class="kpi-label">Active Cohort</span>
-            <strong class="kpi-value">${
-              suiteType === "official"
-                ? escHtml(activeCohort?.suite_version || defaultSuiteVersion)
-                : suiteType === "legacy"
-                  ? "legacy"
-                  : escHtml(customSuiteId || "custom")
-            }</strong>
-            <span class="kpi-meta">${
-              suiteType === "official"
-                ? `rules ${escHtml(activeCohort?.rules_version || defaultRulesVersion)}`
-                : suiteType === "legacy"
-                  ? "Imported Historical Results (no 3D replay)"
-                  : "Procedural Custom Suite"
-            }</span>
+            <strong class="kpi-value">${escHtml(activeCohort?.suite_version || defaultSuiteVersion)}</strong>
+            <span class="kpi-meta">rules ${escHtml(activeCohort?.rules_version || defaultRulesVersion)}</span>
           </div>
           <div class="kpi-card">
             <span class="kpi-label">Ranked Models</span>
@@ -435,117 +322,66 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
           </div>
         </section>
 
-        <section class="panel controls-panel">
-          <div class="filter-bar">
-            <div class="segmented" role="group" aria-label="Suite Selector">
-              <button type="button" class="btn-seg ${suiteType === "official" ? "active" : ""}" data-suite="official">Official</button>
-              <button type="button" class="btn-seg ${suiteType === "custom" ? "active" : ""}" data-suite="custom">Custom</button>
-              ${hasLegacy ? `<button type="button" class="btn-seg ${suiteType === "legacy" ? "active" : ""}" data-suite="legacy">Legacy</button>` : ""}
-            </div>
-
-            ${
-              suiteType === "official"
-                ? `<select id="lb-cohort" class="select-input" aria-label="Official cohort version">${cohortOptions || `<option value="0">suite ${escHtml(defaultSuiteVersion)} · rules ${escHtml(defaultRulesVersion)} (0 models)</option>`}</select>`
-                : suiteType === "custom"
-                  ? `<select id="lb-custom-suite" class="select-input" aria-label="Custom suite">${customOptions || `<option value="">No custom suites</option>`}</select>`
-                  : `<span class="pill badge-neutral" id="lb-legacy-note">Imported historical results · no 3D replay</span>`
-            }
-
-            <select id="lb-agent" class="select-input" aria-label="Agent filter">${agentOptions}</select>
-            <select id="lb-thinking" class="select-input" aria-label="Thinking filter">${thinkingOptions}</select>
-            <select id="lb-game" class="select-input" aria-label="Game filter">${gameOptions}</select>
-
-            <label class="toggle-chip">
-              <input type="checkbox" id="lb-incomplete" ${includeIncomplete ? "checked" : ""} />
-              <span>Include incomplete/partial</span>
-            </label>
-            <label class="toggle-chip">
-              <input type="checkbox" id="lb-history" ${showAllHistorical ? "checked" : ""} />
-              <span>Show all historical runs</span>
-            </label>
-          </div>
-        </section>
-
         <section class="panel">
           <div class="panel-head">
-            <h3>${showAllHistorical ? "All Historical Run Records" : "Model Standings"}</h3>
-            <span class="muted">${showAllHistorical ? "Every matching historical run (newest first)" : "Latest run per (model, thinking, agent, game) in cohort"}</span>
+            <h3>Model Standings</h3>
+            <span class="muted">Latest run per (model, thinking, agent, game) in cohort</span>
           </div>
           <div id="lb-table-host"></div>
         </section>
 
-        ${
-          !showAllHistorical && partialEntries.length > 0
-            ? `<section class="panel" id="lb-partial-panel">
-          <div class="panel-head">
-            <h3>Partial Coverage</h3>
-            <span class="muted">Not ranked on the full board: these models have not completed all ${requiredGameCount} game(s) of this cohort</span>
-          </div>
-          <div id="lb-partial-host"></div>
-        </section>`
-            : ""
-        }
-
-        <section id="lb-charts-host"></section>
         <section id="lb-heatmap-host"></section>
+
+        <section class="panel" id="lb-scoring-panel">
+          <div class="panel-head">
+            <h3>Evaluation &amp; Scoring Criteria</h3>
+            <span class="muted">
+              Rules v2.0 · Suite v1.3 ·
+              <a href="https://github.com/PureGameBenchmark/PureGameBenchmark" target="_blank" rel="noopener noreferrer">github.com/PureGameBenchmark/PureGameBenchmark</a>
+            </span>
+          </div>
+          <div class="scoring-grid">
+            <div class="scoring-card">
+              <h4>Difficulty Weighting &amp; Speed Bonus (80% / 20%)</h4>
+              <ul class="scoring-list">
+                <li><strong>Solved Level Score:</strong> <code>w + 0.25 × w × f(t)</code>; unsolved or timed-out levels score <code>0</code>.</li>
+                <li><strong>Base Weights (w):</strong> <code>easy = 1</code>, <code>medium = 2</code>, <code>hard = 3</code> (max speed bonus: <code>0.25</code>, <code>0.50</code>, <code>0.75</code>).</li>
+                <li><strong>Per-Level Max:</strong> <code>easy 1.25</code>, <code>medium 2.50</code>, <code>hard 3.75</code>.</li>
+                <li><strong>Per-Game Max (15 levels):</strong> <code>37.5</code> pts (<code>30</code> base + <code>7.5</code> speed).</li>
+                <li><strong>Core Overall Max (12 games, 180 puzzles):</strong> <code>450.0</code> pts (<code>360</code> base + <code>90</code> speed).</li>
+              </ul>
+            </div>
+            <div class="scoring-card">
+              <h4>Time Limit &amp; Speed Schedule f(t)</h4>
+              <ul class="scoring-list">
+                <li><strong>Unified Limit:</strong> <code>600s</code> (10 min) per level across all tiers and games.</li>
+                <li><strong>Effective Duration t:</strong> Excludes discarded <code>api_retry</code> stream-drop retries and backoff wait time.</li>
+                <li><strong>Step Schedule f(t):</strong> <code>≤30s: 1.0</code> · <code>≤60s: 0.8</code> · <code>≤120s: 0.6</code> · <code>≤240s: 0.4</code> · <code>≤420s: 0.2</code> · <code>420–600s: 0.0</code>.</li>
+                <li><strong>Cohort Isolation:</strong> Standings are grouped by <code>(rules_version, game_file_hash)</code>; suite bumps that only add opt-in games stay unified.</li>
+              </ul>
+            </div>
+            <div class="scoring-card">
+              <h4>Tie-Breakers &amp; Ranking Rules</h4>
+              <ol class="scoring-list">
+                <li>Higher <strong>weighted total score</strong> (<code>weighted_score</code>) ranks first.</li>
+                <li>Fewer <strong>total tokens</strong> (<code>input + output</code>, including cache reads) ranks first.</li>
+                <li>Shorter <strong>total duration</strong> (<code>total_duration_ms</code>) ranks first.</li>
+                <li>Fewer <strong>total steps</strong> (<code>total_steps</code>) ranks first.</li>
+              </ol>
+              <p class="scoring-note">Full standings require completing all 12 core games (<code>is_complete = 1</code>). Agents (<code>PGB</code>, <code>Claude</code>, <code>Codex</code>) are ranked independently.</p>
+            </div>
+          </div>
+        </section>
       </div>
     `;
 
     const tableHost = root.querySelector<HTMLElement>("#lb-table-host")!;
-    const chartsHost = root.querySelector<HTMLElement>("#lb-charts-host")!;
     const heatmapHost = root.querySelector<HTMLElement>("#lb-heatmap-host")!;
 
-    if (showAllHistorical) {
-      renderHistoricalRunsTable(tableHost, filteredRuns);
-    } else {
-      renderAggregatedLeaderboardTable(tableHost, entries, visibleGames, {
-        includeIncomplete,
-      });
-      const partialHost = root.querySelector<HTMLElement>("#lb-partial-host");
-      if (partialHost) {
-        renderAggregatedLeaderboardTable(partialHost, partialEntries, visibleGames, {
-          includeIncomplete,
-        });
-      }
-    }
-    renderEfficiencyCharts(chartsHost, entries);
+    renderAggregatedLeaderboardTable(tableHost, entries, visibleGames, {
+      includeIncomplete: false,
+    });
     renderPassRateHeatmap(heatmapHost, entries, visibleGames);
-
-    root.querySelectorAll<HTMLButtonElement>("[data-suite]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        suiteType = btn.dataset.suite as "official" | "custom" | "legacy";
-        render();
-      });
-    });
-
-    root.querySelector<HTMLSelectElement>("#lb-cohort")?.addEventListener("change", (ev) => {
-      cohortIdx = Number((ev.target as HTMLSelectElement).value);
-      render();
-    });
-    root.querySelector<HTMLSelectElement>("#lb-custom-suite")?.addEventListener("change", (ev) => {
-      customSuiteId = (ev.target as HTMLSelectElement).value;
-      render();
-    });
-    root.querySelector<HTMLSelectElement>("#lb-agent")?.addEventListener("change", (ev) => {
-      agentFilter = (ev.target as HTMLSelectElement).value;
-      render();
-    });
-    root.querySelector<HTMLSelectElement>("#lb-thinking")?.addEventListener("change", (ev) => {
-      thinkingFilter = (ev.target as HTMLSelectElement).value;
-      render();
-    });
-    root.querySelector<HTMLSelectElement>("#lb-game")?.addEventListener("change", (ev) => {
-      gameFilter = (ev.target as HTMLSelectElement).value;
-      render();
-    });
-    root.querySelector<HTMLInputElement>("#lb-incomplete")?.addEventListener("change", (ev) => {
-      includeIncomplete = (ev.target as HTMLInputElement).checked;
-      render();
-    });
-    root.querySelector<HTMLInputElement>("#lb-history")?.addEventListener("change", (ev) => {
-      showAllHistorical = (ev.target as HTMLInputElement).checked;
-      render();
-    });
   };
 
   fetchStaticIndex()
@@ -560,8 +396,7 @@ export function mountLeaderboardPage(root: HTMLElement): PageHandle {
         root.innerHTML = `
           <div class="empty-state">
             <div class="empty-title">No Static Leaderboard Export Found</div>
-            <p class="empty-sub">This server looks like a live arena server or an unbuilt static directory. Export results with <code>pgb leaderboard build</code>, or switch to the Live Arena.</p>
-            <div style="margin-top:1rem;"><a class="btn-primary" href="#/live">Go to Live Arena</a></div>
+            <p class="empty-sub">Export leaderboard data with <code>pgb leaderboard build</code> to populate this site.</p>
           </div>
         `;
       } else {

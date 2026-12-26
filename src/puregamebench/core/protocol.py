@@ -21,7 +21,7 @@ TIER_WEIGHTS: dict[Tier, int] = {
 
 SCORING_RULES_VERSION: str = "2.0"
 
-OFFICIAL_SUITE_VERSION: str = "v1.2"
+OFFICIAL_SUITE_VERSION: str = "v1.3"
 OFFICIAL_PUZZLES_PER_TIER: int = 5
 OFFICIAL_PUZZLES_PER_GAME: int = OFFICIAL_PUZZLES_PER_TIER * 3
 
@@ -54,19 +54,22 @@ DEFAULT_TIER_TIMEOUTS: dict[Tier, int] = {
 # explicitly named via ``--games``.
 OPT_IN_ONLY_GAMES: frozenset[str] = frozenset(
     {
+        "atomix",
+        "baba_is_you",
         "bridges",
         "dominosa",
         "flip",
         "kakuro",
         "marble_run",
+        "rush_hour",
         "sudoku",
         "yinyang",
     }
 )
 
-# Historical frozen official suite game rosters so earlier cohort runs (e.g. v1.0 16-game
-# or v1.1 19-game records in local SQLite DBs) retain exact full-board / partial-board semantics
-# after suites/official/manifest.json advances to v1.2+.
+# Historical frozen official suite game rosters so earlier cohort runs (e.g. v1.0 16-game,
+# v1.1 19-game, or v1.2 19-game records in local SQLite DBs) retain exact full-board /
+# partial-board semantics after suites/official/manifest.json advances to v1.3+.
 ORIGINAL_V1_0_GAMES: frozenset[str] = frozenset(
     {
         "blackbox",
@@ -92,9 +95,12 @@ ORIGINAL_V1_1_GAMES: frozenset[str] = ORIGINAL_V1_0_GAMES | frozenset(
     {"kakuro", "yinyang", "marble_run"}
 )
 
+ORIGINAL_V1_2_GAMES: frozenset[str] = ORIGINAL_V1_1_GAMES
+
 HISTORICAL_OFFICIAL_MANIFEST_GAMES: dict[str, frozenset[str]] = {
     "v1.0": ORIGINAL_V1_0_GAMES,
     "v1.1": ORIGINAL_V1_1_GAMES,
+    "v1.2": ORIGINAL_V1_2_GAMES,
 }
 
 # Fixed pre-generated neutral codes presented to LLMs in prompts/tool descriptions/feedback
@@ -120,6 +126,9 @@ GAME_PROMPT_CODES: dict[str, str] = {
     "kakuro": "game17",
     "yinyang": "game18",
     "marble_run": "game19",
+    "atomix": "game20",
+    "rush_hour": "game21",
+    "baba_is_you": "game22",
 }
 
 

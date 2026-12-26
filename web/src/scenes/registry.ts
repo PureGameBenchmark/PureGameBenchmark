@@ -17,6 +17,9 @@ import "./pegs.ts";
 import "./kakuro.ts";
 import "./yinyang.ts";
 import "./marble_run.ts";
+import "./atomix.ts";
+import "./rush_hour.ts";
+import "./baba_is_you.ts";
 
 export {
   createSceneRenderer,

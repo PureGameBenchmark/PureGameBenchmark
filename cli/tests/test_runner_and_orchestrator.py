@@ -107,6 +107,7 @@ def main() -> int:
         has_claudecode_env = (
             "CLAUDECODE" in os.environ or "CLAUDE_CODE_ENTRYPOINT" in os.environ
         )
+        has_effort_env = "CLAUDE_CODE_EFFORT_LEVEL" in os.environ
 
         # Read task prompt from stdin
         prompt_text = sys.stdin.read()
@@ -154,6 +155,7 @@ def main() -> int:
                 "in_temp": in_temp,
                 "outside_repo": outside_repo,
                 "has_claudecode_env": has_claudecode_env,
+                "has_effort_env": has_effort_env,
                 "prompt_nonempty": bool(prompt_text.strip()),
                 "effort": effort,
                 "model": model,
@@ -1346,4 +1348,362 @@ def test_doctor_exit_codes_and_resume_cmd_formatting(
     assert "--config /tmp/cfg.yaml" in cmd_str
     assert "--claude-bin /usr/local/bin/claude" in cmd_str
     assert "--codex-bin /usr/local/bin/codex" in cmd_str
+
+
+def test_cli_thinking_flags_precedence_conflicts_and_resume_override(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify --thinking / --effort parsing, conflicts, env strip, and --resume."""
+    from puregamebench_cli.cli import (
+        _resolve_resume_targets,
+        _resolve_thinking_override,
+        build_parser,
+        main as cli_main,
+    )
+
+    parser = build_parser()
+
+    # 1. Parser + _resolve_thinking_override matrix
+    assert _resolve_thinking_override(parser.parse_args(["run"])) is None
+    assert _resolve_thinking_override(parser.parse_args(["run", "--thinking"])) == "max"
+    assert (
+        _resolve_thinking_override(parser.parse_args(["run", "--thinking", "high"]))
+        == "high"
+    )
+    assert (
+        _resolve_thinking_override(parser.parse_args(["run", "--thinking", "none"]))
+        == "none"
+    )
+    assert (
+        _resolve_thinking_override(parser.parse_args(["run", "--effort", "medium"]))
+        == "medium"
+    )
+    assert (
+        _resolve_thinking_override(
+            parser.parse_args(["run", "--thinking", "medium", "--effort", "medium"])
+        )
+        == "medium"
+    )
+
+    # --no-thinking is not exposed on cli/run_cli.py
+    with pytest.raises(SystemExit) as exc_no_thinking:
+        parser.parse_args(["run", "--no-thinking"])
+    assert exc_no_thinking.value.code == 2
+    capsys.readouterr()
+
+    rc_bad = cli_main(
+        ["run", "--targets", "claude:m", "--thinking", "low", "--effort", "high"]
+    )
+    err_bad = capsys.readouterr().err
+    assert rc_bad == 2
+    assert "Error:" in err_bad
+
+    # 2. Resume target resolution: preserves saved effort unless explicitly overridden
+    saved_batch = {"models_json": "[]"}
+    saved_args = {"targets": ["claude:opus@medium", "codex:gpt@low"]}
+    restored_keep = _resolve_resume_targets(saved_batch, saved_args, "max")
+    assert [(t.backend, t.model, t.effort) for t in restored_keep] == [
+        ("claude", "opus", "medium"),
+        ("codex", "gpt", "low"),
+    ]
+    restored_override = _resolve_resume_targets(
+        saved_batch, saved_args, "high", thinking_override="high"
+    )
+    assert [(t.backend, t.model, t.effort, t.applied_effort) for t in restored_override] == [
+        ("claude", "opus", "high", "high"),
+        ("codex", "gpt", "high", "high"),
+    ]
+
+    # 3. End-to-end run with --thinking high + per-target @low override + --no-thinking env strip
+    suite = load_suite("official", resolve_paths(), games=["sokoban"], verify_hash=True)
+    puzzle = suite.puzzles_by_game["sokoban"][0]
+    witness_map = {puzzle.id: puzzle.witness["tool_calls"]}
+
+    claude_home = tmp_path / "claude_home"
+    codex_home = tmp_path / "codex_home"
+    claude_home.mkdir()
+    codex_home.mkdir()
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(claude_home))
+    monkeypatch.setenv("CODEX_HOME", str(codex_home))
+    monkeypatch.setenv("CLAUDE_CODE_EFFORT_LEVEL", "max")
+
+    lock_file = tmp_path / "active.lock"
+    audit_file = tmp_path / "audit.jsonl"
+    fake_claude = _make_fake_claude_script(
+        tmp_path / "fake_claude.py",
+        claude_home=claude_home,
+        lock_file=lock_file,
+        audit_file=audit_file,
+        witness_by_puzzle_id=witness_map,
+    )
+    fake_codex = _make_fake_codex_script(
+        tmp_path / "fake_codex.py",
+        codex_home=codex_home,
+        lock_file=lock_file,
+        audit_file=audit_file,
+        witness_by_puzzle_id=witness_map,
+    )
+
+    data_dir_a = tmp_path / "data_thinking"
+    rc_a = cli_main(
+        [
+            "run",
+            "--targets",
+            "claude:m-cli@low",
+            "codex:m-cli",
+            "--thinking",
+            "high",
+            "--games",
+            "sokoban",
+            "--levels",
+            puzzle.id,
+            "--display",
+            "none",
+            "--quiet",
+            "--data-dir",
+            str(data_dir_a),
+            "--claude-bin",
+            str(fake_claude),
+            "--codex-bin",
+            str(fake_codex),
+        ]
+    )
+    assert rc_a == 0
+
+    audits_a = [
+        json.loads(line)
+        for line in audit_file.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len(audits_a) == 2
+    claude_audit_a = next(a for a in audits_a if a["backend"] == "claude")
+    codex_audit_a = next(a for a in audits_a if a["backend"] == "codex")
+    assert claude_audit_a["effort"] == "low"
+    assert claude_audit_a["has_effort_env"] is False
+    assert codex_audit_a["effort"] == "high"
+
+    with BenchmarkDB(data_dir_a / "benchmark.db") as db:
+        runs_a = db.query_all_runs()
+        by_type_a = {r["llm_type"]: r for r in runs_a}
+        assert by_type_a[LLM_TYPE_CLAUDE_CODE]["thinking"] == "low"
+        assert by_type_a[LLM_TYPE_CODEX]["thinking"] == "high"
+
+    # --thinking none disables thinking: Claude omits --effort & strips env; Codex gets "none"
+    data_dir_b = tmp_path / "data_no_thinking"
+    before_b = len(audits_a)
+    rc_b = cli_main(
+        [
+            "run",
+            "--targets",
+            "claude:m-none",
+            "codex:m-none",
+            "--thinking",
+            "none",
+            "--games",
+            "sokoban",
+            "--levels",
+            puzzle.id,
+            "--display",
+            "none",
+            "--quiet",
+            "--data-dir",
+            str(data_dir_b),
+            "--claude-bin",
+            str(fake_claude),
+            "--codex-bin",
+            str(fake_codex),
+        ]
+    )
+    assert rc_b == 0
+
+    audits_b = [
+        json.loads(line)
+        for line in audit_file.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ][before_b:]
+    assert len(audits_b) == 2
+    claude_audit_b = next(a for a in audits_b if a["backend"] == "claude")
+    codex_audit_b = next(a for a in audits_b if a["backend"] == "codex")
+    assert claude_audit_b["effort"] is None
+    assert claude_audit_b["has_effort_env"] is False
+    assert codex_audit_b["effort"] == "none"
+
+    with BenchmarkDB(data_dir_b / "benchmark.db") as db:
+        runs_b = db.query_all_runs()
+        assert len(runs_b) == 2
+        assert all(r["thinking"] == "none" for r in runs_b)
+
+
+def test_cli_eco_mode_validation_backfill_and_resume_after_halt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify cli/run_cli.py --eco validation, backfill, real-run preservation, and halt/resume."""
+    from puregamebench.storage.eco import ECO_ASSUMED_STATUS
+    from puregamebench_cli.cli import main as cli_main
+
+    # 1. --eco requires explicit --games (reject omitted or 'all')
+    for bad_argv in (
+        ["run", "--targets", "codex:gpt-6.3-astra", "--thinking", "low", "--eco"],
+        ["run", "--targets", "codex:gpt-6.3-astra", "--thinking", "low", "--games", "all", "--eco"],
+    ):
+        rc_bad = cli_main(bad_argv)
+        err_bad = capsys.readouterr().err
+        assert rc_bad == 2
+        assert "--eco requires explicit --games" in err_bad
+
+    # 2. Fake Codex run with --eco: halt on quota -> no backfill yet; resume -> backfills untested core games
+    suite = load_suite("official", resolve_paths(), games=["sokoban", "cube"], verify_hash=True)
+    soko_puzzle = suite.puzzles_by_game["sokoban"][0]
+    witness_map = {soko_puzzle.id: soko_puzzle.witness["tool_calls"]}
+
+    claude_home = tmp_path / "claude_home"
+    codex_home = tmp_path / "codex_home"
+    claude_home.mkdir()
+    codex_home.mkdir()
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(claude_home))
+    monkeypatch.setenv("CODEX_HOME", str(codex_home))
+
+    lock_file = tmp_path / "eco.lock"
+    audit_file = tmp_path / "eco_audit.jsonl"
+    behavior_file = tmp_path / "eco_behavior.json"
+    fake_claude = _make_fake_claude_script(
+        tmp_path / "fake_claude.py",
+        claude_home=claude_home,
+        lock_file=lock_file,
+        audit_file=audit_file,
+        witness_by_puzzle_id=witness_map,
+        behavior_file=behavior_file,
+    )
+    fake_codex = _make_fake_codex_script(
+        tmp_path / "fake_codex.py",
+        codex_home=codex_home,
+        lock_file=lock_file,
+        audit_file=audit_file,
+        witness_by_puzzle_id=witness_map,
+        behavior_file=behavior_file,
+    )
+
+    data_dir = tmp_path / "data_eco"
+    # Pre-seed an existing REAL complete run for cube under Codex + low thinking
+    with BenchmarkDB(data_dir / "benchmark.db") as db:
+        db.upsert_batch(
+            "prior_codex_cube",
+            suite_type="official",
+            suite_id=suite.suite_id,
+            games=["cube"],
+            models=[{"model": "gpt-6.3-astra", "thinking": "low", "llm_type": LLM_TYPE_CODEX}],
+            status="complete",
+        )
+        cube_puzzles = suite.puzzles_by_game["cube"]
+        db.upsert_run(
+            "real-codex-cube",
+            batch_id="prior_codex_cube",
+            game_id="cube",
+            model="gpt-6.3-astra",
+            llm_type=LLM_TYPE_CODEX,
+            thinking="low",
+            suite_type="official",
+            suite_id=suite.suite_id,
+            suite_version=suite.suite_version,
+            rules_version="2.0",
+            game_file_hash=suite.game_file_hashes["cube"],
+            suite_manifest_hash=suite.manifest_hash,
+            expected_count=len(cube_puzzles),
+            is_complete=True,
+            started_at="2026-12-20T00:00:00.000Z",
+            finished_at="2026-12-20T00:05:00.000Z",
+            status="complete",
+            passed_count=14,
+            total_count=len(cube_puzzles),
+            weighted_score=31.5,
+            max_weighted_score=37.5,
+            total_input_tokens=3000,
+            total_output_tokens=600,
+            total_duration_ms=50_000,
+            total_steps=45,
+        )
+        db.flush()
+
+    # First run hits quota -> halted target must NOT be eco-backfilled
+    behavior_file.write_text(json.dumps({"codex": ["quota_exhausted"]}), encoding="utf-8")
+    rc1 = cli_main(
+        [
+            "run",
+            "--targets",
+            "codex:gpt-6.3-astra",
+            "--thinking",
+            "low",
+            "--games",
+            "sokoban",
+            "--levels",
+            soko_puzzle.id,
+            "--eco",
+            "--no-wait-on-limit",
+            "--display",
+            "none",
+            "--data-dir",
+            str(data_dir),
+            "--claude-bin",
+            str(fake_claude),
+            "--codex-bin",
+            str(fake_codex),
+        ]
+    )
+    assert rc1 == 1
+    capsys.readouterr()
+
+    with BenchmarkDB(data_dir / "benchmark.db") as db:
+        batches = [b for b in db.query_batches() if b["batch_id"] != "prior_codex_cube"]
+        assert len(batches) == 1
+        batch_id = str(batches[0]["batch_id"])
+        assert json.loads(batches[0]["cli_args_json"])["eco"] is True
+        eco_runs_before = [
+            r for r in db.query_all_runs(batch_id=batch_id) if r["status"] == ECO_ASSUMED_STATUS
+        ]
+        assert eco_runs_before == []
+
+    # Resume WITHOUT repeating --eco -> restores eco=True, solves sokoban, backfills 10 other core games (preserving real cube!)
+    behavior_file.write_text(json.dumps({"codex": ["solve"]}), encoding="utf-8")
+    rc2 = cli_main(
+        [
+            "run",
+            "--resume",
+            batch_id,
+            "--display",
+            "none",
+            "--data-dir",
+            str(data_dir),
+            "--claude-bin",
+            str(fake_claude),
+            "--codex-bin",
+            str(fake_codex),
+        ]
+    )
+    assert rc2 == 0
+    out2 = capsys.readouterr().out
+    assert "Eco mode: backfilled 10 untested core game run(s)" in out2
+    assert "preserved 1 existing real complete run(s)" in out2
+
+    with BenchmarkDB(data_dir / "benchmark.db") as db:
+        eco_runs_after = [
+            r for r in db.query_all_runs(batch_id=batch_id) if r["status"] == ECO_ASSUMED_STATUS
+        ]
+        assert len(eco_runs_after) == 10
+        eco_gids = {r["game_id"] for r in eco_runs_after}
+        assert "sokoban" not in eco_gids
+        assert "cube" not in eco_gids
+        assert all(
+            r["llm_type"] == LLM_TYPE_CODEX
+            and r["thinking"] == "low"
+            and r["is_complete"] == 1
+            and r["passed_count"] == 15
+            and r["total_count"] == 15
+            and r["weighted_score"] == 37.5
+            and r["total_input_tokens"] == 0
+            and r["total_output_tokens"] == 0
+            and r["total_duration_ms"] == 0
+            for r in eco_runs_after
+        )
+
+
 

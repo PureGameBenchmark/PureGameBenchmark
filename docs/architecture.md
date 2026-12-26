@@ -8,8 +8,8 @@ PureGameBenchmark (`pgb`) is a multi-turn LLM reasoning benchmark platform built
 
 ```mermaid
 flowchart TD
-    CLI["CLI Entry (pgb / run.py compat layer)"] --> Reg["GameRegistry (19 built-in plugins)"]
-    CLI --> SuiteMgr["Suites Module (official v1.2 / custom)"]
+    CLI["CLI Entry (pgb / run.py compat layer)"] --> Reg["GameRegistry (22 built-in plugins)"]
+    CLI --> SuiteMgr["Suites Module (official v1.3 / custom)"]
     CLI --> Orch["Orchestrator (1..N concurrent models)"]
 
     Orch --> Runner["run_level Main Loop (Tool Use / budget & terminal adjudication)"]
@@ -37,7 +37,7 @@ src/puregamebench/
 ├── cli.py                  # Unified CLI entry point (list-games / run / generate / verify-suite / leaderboard / db)
 ├── core/                   # Core protocol, LLM client, context manager, event bus, orchestrator, and level runner
 │   ├── protocol.py         # GamePlugin / GameInstance / PuzzleSpec / LevelLimits / TerminalReason
-│   ├── registry.py         # Auto-discovery of 19 built-in game plugins (12 core + 7 opt-in)
+│   ├── registry.py         # Auto-discovery of 22 built-in game plugins (12 core + 10 opt-in)
 │   ├── config.py           # config.yaml parsing and environment variable token loading
 │   ├── paths.py            # Dual-mode path resolution for source repo and wheel _bundled resources
 │   ├── llm_client.py       # Unified wrapper for three API protocols, streaming output, and thinking config
@@ -54,7 +54,7 @@ src/puregamebench/
 │   ├── replay.py           # write_replay_atomic (compact 3D replay JSON, summary truncated to 2000 chars)
 │   └── exporter.py         # export_static_site / serve_static_site (strict sanitization)
 ├── display/                # Headless / Rich TUI / WebLiveServer (HTTP + WebSocket)
-└── games/                  # 19 pure Python game plugins + shared solvers
+└── games/                  # 22 pure Python game plugins + shared solvers
     ├── _solvers/           # exact_cover.py (DLX), exact_sqrt2.py (Q(sqrt(2))), union_find.py
     └── <game_id>/          # __init__.py / engine.py / generator.py / render.py / plugin.py
 ```
@@ -74,9 +74,9 @@ src/puregamebench/
 
 ### 3.1 Dual Suite Lifecycle (`official` vs `custom`)
 
-- **`official` public frozen suite**: Located at `suites/official/` (packaged into the wheel as `puregamebench/_bundled/official`). The current version is **`v1.2`**, containing **19 games × 15 puzzles = 285 puzzles** (5 per `easy/medium/hard` tier for each game; 12 core games = 180 puzzles + 7 `OPT_IN_ONLY_GAMES` = 105 puzzles). `cli.py` continues to support historical `v1.0` / `v1.1` leaderboard cohort semantics via `HISTORICAL_OFFICIAL_MANIFEST_GAMES`. `manifest.json` records the SHA-256 hash of each game's JSON; every puzzle carries a `puzzle_hash` (computed from canonical JSON of `game_id`, `payload`, and `rules_version`) and a `witness` reference solution. Overwriting the `official` suite is forbidden by default (only allowed when explicitly passing `--freeze-official --force` to re-freeze).
+- **`official` public frozen suite**: Located at `suites/official/` (packaged into the wheel as `puregamebench/_bundled/official`). The current version is **`v1.3`**, containing **22 games × 15 puzzles = 330 puzzles** (5 per `easy/medium/hard` tier for each game; 12 core games = 180 puzzles + 10 `OPT_IN_ONLY_GAMES` = 150 puzzles). All 19 pre-existing `v1.2` JSON files remain byte-for-byte identical. `cli.py` continues to support historical `v1.0` / `v1.1` / `v1.2` leaderboard cohort semantics via `HISTORICAL_OFFICIAL_MANIFEST_GAMES`. `manifest.json` records the SHA-256 hash of each game's JSON; every puzzle carries a `puzzle_hash` (computed from canonical JSON of `game_id`, `payload`, and `rules_version`) and a `witness` reference solution. Overwriting the `official` suite is forbidden by default (only allowed when explicitly passing `--freeze-official --force` to re-freeze).
 - **`custom` on-demand random suite**: Generated via `pgb generate` into `suites/custom/` (or `<data_dir>/custom_suite/` outside the wheel). The generator uses a multiprocess worker pool to deterministically derive per-puzzle seeds (`_derive_task_seed`), writes to a temporary directory first, runs full validation via `verify_puzzle`, `verify_witness_budget`, and `check_monotonic_tiers`, and then atomically replaces the target directory.
-- **Leaderboard cohort isolation**: `BenchmarkDB.query_official_leaderboard()` only queries runs with `suite_type = 'official' AND is_complete = 1`, strictly isolating cohorts by `(suite_version, rules_version, game_file_hash)`. Data from `custom`, `legacy`, or different rule versions is never mixed in rankings.
+- **Leaderboard cohort isolation**: `BenchmarkDB.query_official_leaderboard()` only queries runs with `suite_type = 'official' AND is_complete = 1`, strictly isolating cohorts by `(rules_version, game_file_hash)` (and `suite_version` for `rules_version < 2.0` or explicit `--suite-version` filters); `v2.0+` opt-in-only suite bumps (such as `v1.2` → `v1.3`) that keep the 12 core game JSONs and hashes identical merge into a single unified core cohort (`suite_versions: ["v1.2", "v1.3"]`). Data from `custom`, `legacy`, conflicting puzzle hashes, or different rule versions is never mixed in rankings.
 
 ### 3.2 512K Turn-Atomic Context Management (`ContextManager`)
 
@@ -125,6 +125,12 @@ Adding a new game requires integrating the backend plugin protocol, contract tes
 ---
 
 ## 5. Full Suite Generation Benchmark
+
+### `official v1.3` Incremental Freeze (3 new Phase 6 games, total 22 games × 15 puzzles = 330 puzzles, `seed=20261225`)
+
+- **Incremental generation** (`PYTHONPATH=src .venv/bin/python -m puregamebench generate --freeze-official --force --games atomix,rush_hour,baba_is_you --per-tier 5 --suite-version v1.3 --seed 20261225`): **`3.852s`** (3 games, 45 puzzles; 19 prior `v1.2` files unchanged)
+- **Full verification** (`PYTHONPATH=src .venv/bin/python -m puregamebench verify-suite --suite official`): **`12.321s`** (22 games, 330 puzzles; hashes, witnesses, budgets, and 3-tier difficulty monotonicity all passed)
+- **Total wall-clock time (generate + verify)**: **`16.173s`**
 
 ### `official v1.2` (19 games × 15 puzzles = 285 puzzles, `seed=20261213`)
 

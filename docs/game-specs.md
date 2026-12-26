@@ -1,6 +1,6 @@
-# PureGameBenchmark 19-Game Specifications Quick Reference (`rules_version = "1.0"`)
+# PureGameBenchmark 22-Game Specifications Quick Reference (`rules_version = "1.0"`)
 
-This document summarizes the rules, coordinate conventions, Tool Schemas, terminal conditions, uniqueness/verification methods, and default resource budgets (`LevelLimits`) for all **19 games** in the `official v1.2` benchmark (5 puzzles per `easy/medium/hard` tier, 285 puzzles total). Seven games—`bridges`, `dominosa`, `flip`, `kakuro`, `marble_run`, `sudoku`, and `yinyang`—are marked **opt-in**: they are excluded from default / `--games all` runs and the `v2.0` official leaderboard (12 core games = 180 puzzles, max score `450`), and run only when explicitly specified via `--games`. All games are configured with `max_empty_retries = 3` and `fixed_initial_context() == True`.
+This document summarizes the rules, coordinate conventions, Tool Schemas, terminal conditions, uniqueness/verification methods, and default resource budgets (`LevelLimits`) for all **22 games** in the `official v1.3` benchmark (5 puzzles per `easy/medium/hard` tier, 330 puzzles total). Ten games—`atomix`, `baba_is_you`, `bridges`, `dominosa`, `flip`, `kakuro`, `marble_run`, `rush_hour`, `sudoku`, and `yinyang`—are marked **opt-in**: they are excluded from default / `--games all` runs and the `v2.0` official leaderboard (12 core games = 180 puzzles, max score `450`), and run only when explicitly specified via `--games`. All games are configured with `max_empty_retries = 3` and `fixed_initial_context() == True`.
 
 ---
 
@@ -29,6 +29,9 @@ The default `LevelLimits` tuple format is `(max_duration_sec, max_tool_calls, ma
 | 5 | `kakuro` (opt-in) | Kakuro | No | `600s, 40, 100, 40, 1` | `600s, 80, 200, 60, 1` | `600s, 140, 320, 80, 1` |
 | 5 | `yinyang` (opt-in) | Yin-Yang | No | `600s, 40, 100, 40, 1` | `600s, 80, 200, 60, 1` | `600s, 140, 320, 80, 1` |
 | 5 | `marble_run` (opt-in) | Marble Run | No | `600s, 30, 120, 24, 1` | `600s, 50, 220, 36, 1` | `600s, 80, 340, 48, 1` |
+| 6 | `atomix` (opt-in) | Atomix | No | `600s, 60, 80, 20, 3` | `600s, 90, 140, 20, 3` | `600s, 140, 220, 20, 3` |
+| 6 | `rush_hour` (opt-in) | Rush Hour | No | `600s, 60, 90, 20, 1` | `600s, 100, 160, 20, 1` | `600s, 160, 280, 20, 1` |
+| 6 | `baba_is_you` (opt-in) | Baba Is You | No | `600s, 60, 120, 20, 3` | `600s, 90, 200, 20, 3` | `600s, 140, 300, 20, 3` |
 
 > **Common Terminal Reasons**: In addition to the game-specific terminal conditions listed below, when any game exceeds its resource budget or is interrupted, the shared runner adjudicates it as `out_of_calls`, `out_of_steps`, `out_of_time`, `context_overflow`, `empty_response_limit`, `api_error`, or `interrupted`.
 
@@ -222,10 +225,40 @@ The default `LevelLimits` tuple format is `(max_duration_sec, max_tool_calls, ma
 
 ---
 
-## 7. Acknowledgments & Rule Attribution
+## 7. Phase 6: Opt-In Extension Puzzles (3 Games)
+
+### `atomix` — Atomix (`game20`, opt-in)
+- **Difficulty Tiers**: `easy` (optimal slides `7..11`), `medium` (optimal slides `15..23`), `hard` (optimal slides `26..35`) in narrow switchyard grids with fixed wall cutouts.
+- **Coordinates & Input**: 0-indexed `(row, col)`; tiles are `##` (wall), `..` (open floor), and movable pieces `P1..Pk` with type (`A`, `B`, `C`, or `D`) and fixed directional connectors from `N/E/S/W` (rotations do not match; identical `(type, connectors)` pieces are interchangeable). Directions are `U` (-row), `D` (+row), `L` (-col), `R` (+col).
+- **Tool Schema**:
+  - `slide(moves)`: 1..20 sequential `{piece, dir}` entries. Each piece slides continuously until hitting a wall or another piece (`1` step if distance >= 1). A 0-distance blocked slide costs `0` steps, stops the remainder of the batch, and preserves earlier valid slides.
+  - `restart()`: Abandons the current chance and resets all pieces to their starting coordinates (`1` chance consumed, `0` steps).
+- **Win & Terminal**: Matching the target pattern solves immediately (`solved`). Exhausting a chance's step budget resets the board and consumes 1 chance (`max_chances = 3`).
+- **Verification**: Exact canonical forward BFS in `verify_puzzle()` verifies optimal slide count, tier monotonicity, and executable `witness`.
+
+### `rush_hour` — Rush Hour (`game21`, opt-in)
+- **Difficulty Tiers**: Fixed `8×8` board (`exit_row = 3`, zero interior static walls), `easy` (optimal `14..22` whole slides), `medium` (optimal `26..33`), `hard` (optimal `42..43`).
+- **Coordinates & Input**: 0-indexed `(row, col)` (0..7). Rectangular `1×2`/`1×3` axis-locked pieces: `'X'` (horizontal `1×2` target piece) and `'A'..'R'` (blocking pieces). `'H'` pieces slide only `L/R`; `'V'` pieces slide only `U/D`.
+- **Tool Schema**:
+  - `move(moves)`: 1..20 sequential `{piece, dir, steps?}` entries (`steps` integer >= 1, default `1`). **1 valid unobstructed multi-cell slide = 1 step** regardless of distance `k`. Off-axis directions reject the entire call upfront (`0` steps, no state change); dynamic collisions stop the batch without moving the colliding piece while preserving earlier valid slides. No `restart` tool (`max_chances = 1`).
+- **Win & Terminal**: Target piece `'X'` reaching `(3, 6)` (flush with the east-edge exit on row 3) solves immediately (`solved`).
+- **Verification**: Full `8×8` closed-component enumeration and exact whole-slide forward BFS in `verify_puzzle()` verify optimal move count and `witness`.
+
+### `baba_is_you` — Baba Is You (`game22`, opt-in)
+- **Difficulty Tiers**: `easy` (optimal `10..12` steps), `medium` (optimal `20..25`), `hard` (optimal `38..40`).
+- **Coordinates & Input**: 0-indexed `(row, col)` with fixed 5-character cells and `Stacked Cells:` readout. Vocabulary uses 7 nouns (`AGENT`, `WALL`, `ROCK`, `KEY`, `DOOR`, `FLAG`, `LAVA` — `AGENT` replaces `BABA`), connector `IS`, and 7 properties (`YOU`, `WIN`, `STOP`, `PUSH`, `DEFEAT`, `OPEN`, `SHUT`). Contiguous 3-cell horizontal/vertical word triples activate rules (chained triples activate all valid triples).
+- **Tool Schema**:
+  - `move(moves)`: 1..20 sequential `U/D/L/R` characters (e.g., `"RRUL"`). All `YOU` objects move simultaneously front-to-back (`PUSH` overrides `STOP`; word blocks are always `PUSH` and immutable). `OPEN`/`SHUT` pairs destroy each other atomically; single-pass `NOUN_A IS NOUN_B` transforms respect reflexive `NOUN_A IS NOUN_A` locks; `DEFEAT`, `WIN`, and zero-`YOU` soft-lock reset are evaluated each step. Blocked steps cost `1` step and halt the remainder of the batch.
+  - `restart()`: Abandons the current chance and resets to the initial layout (`1` chance consumed; `max_chances = 3`).
+- **Win & Terminal**: At least one surviving `YOU` object holding or sharing a cell with `WIN` solves immediately (`solved`); losing all `YOU` objects triggers an automatic chance reset (`soft_lock`).
+- **Verification**: Exact canonical BFS plus restricted-BFS non-triviality checking verify optimal step count and chunked `witness`.
+
+---
+
+## 8. Acknowledgments & Rule Attribution
 
 The gameplay rules for the 8 logic puzzles added in Phase 3 and Phase 4 (`blackbox`, `bridges`, `loopy`, `dominosa`, `guess`, `pattern`, `flip`, `pegs`) are adapted from and gratefully acknowledge **Simon Tatham's Portable Puzzle Collection** (MIT License, homepage: [https://www.chiark.greenend.org.uk/~sgtatham/puzzles/](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/)).
 
 The rules for the 3 opt-in puzzles added in Phase 5 gratefully acknowledge `sen-ltd/kakuro` (MIT), `SKR-35/Kakuro-Generator` (Apache-2.0), `robx/pzprjs` (MIT), and `Nurgak/Endless-Marble-Run` (MIT).
 
-All 19 game engines, solvers, puzzle generators, and 3D rendering scenes in PureGameBenchmark are **clean-room pure Python / TypeScript implementations** built for LLM Tool Use evaluation, without containing or copying any upstream source code.
+All 22 game engines, solvers, puzzle generators, and 3D rendering scenes in PureGameBenchmark are **clean-room pure Python / TypeScript implementations** built for LLM Tool Use evaluation, without containing or copying any upstream source code.

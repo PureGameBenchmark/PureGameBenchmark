@@ -56,7 +56,13 @@ from puregamebench.storage.db import (
     _representative_llm_type,
     agent_label_for_llm_type,
     backup_database,
+    check_resume_suite_mismatch,
     rename_model,
+)
+from puregamebench.storage.eco import (
+    EcoTarget,
+    backfill_eco_runs,
+    load_eco_untested_suite,
 )
 from puregamebench.storage.exporter import export_static_site, serve_static_site
 from puregamebench.suites.generator import generate_suite
@@ -393,26 +399,7 @@ def _cmd_list_games(args: argparse.Namespace) -> int:
     return 0
 
 
-def _resume_suite_mismatch(
-    db: BenchmarkDB, batch_id: str, batch_row: dict[str, Any], suite: Any
-) -> str | None:
-    """Return a reason string if the reloaded suite differs from the batch's recorded suite."""
-    recorded_type = str(batch_row.get("suite_type") or "")
-    if recorded_type and suite.suite_type and recorded_type != suite.suite_type:
-        return f"suite_type changed ({recorded_type!r} -> {suite.suite_type!r})"
-    recorded_id = str(batch_row.get("suite_id") or "")
-    if recorded_id and recorded_id != suite.suite_id:
-        return f"suite_id changed ({recorded_id!r} -> {suite.suite_id!r})"
-    for run in db.query_all_runs(batch_id=batch_id):
-        gid = str(run.get("game_id") or "")
-        recorded_manifest = str(run.get("suite_manifest_hash") or "")
-        if recorded_manifest and suite.manifest_hash and recorded_manifest != suite.manifest_hash:
-            return f"suite manifest hash changed for game {gid!r}"
-        recorded_file = str(run.get("game_file_hash") or "")
-        current_file = str(suite.game_file_hashes.get(gid) or "")
-        if recorded_file and current_file and recorded_file != current_file:
-            return f"suite file hash changed for game {gid!r}"
-    return None
+_resume_suite_mismatch = check_resume_suite_mismatch
 
 
 def _resolve_resume_level_ids(
@@ -483,15 +470,25 @@ def _cmd_run(args: argparse.Namespace) -> int:
         custom_dir=args.custom_dir,
     )
 
-    requested_games = _split_csv_args(args.games)
-    if requested_games == ["all"]:
-        requested_games = []
+    raw_games = _split_csv_args(args.games)
+    explicit_all_games = len(raw_games) == 1 and raw_games[0].lower() == "all"
+    requested_games = [] if explicit_all_games else raw_games
     exclude_opt_in = (not args.resume) and (not requested_games)
     requested_models = _split_csv_args(args.models)
     if requested_models == ["all"]:
         requested_models = []
     levels_list = _split_csv_args(args.levels)
     levels_filter = None if (not levels_list or "all" in levels_list) else set(levels_list)
+
+    if bool(getattr(args, "eco", False)) and (
+        explicit_all_games or (not args.resume and not requested_games)
+    ):
+        print(
+            "Error: --eco requires explicit --games (e.g. --games freecell,klotski,minesweeper,pegs); "
+            "do not omit --games or pass 'all'.",
+            file=sys.stderr,
+        )
+        return 2
 
     try:
         all_models = load_models(paths.config_path)
@@ -507,6 +504,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
 
     with BenchmarkDB(paths.db_path) as db:
         suite_type: str = args.suite or "official"
+        eco_mode = bool(getattr(args, "eco", False))
         if args.resume:
             batch_row = db.get_batch(args.resume)
             if batch_row is None:
@@ -515,11 +513,25 @@ def _cmd_run(args: argparse.Namespace) -> int:
                     file=sys.stderr,
                 )
                 return 1
+            raw_saved_cli = batch_row.get("cli_args_json")
+            if isinstance(raw_saved_cli, str) and raw_saved_cli.strip():
+                try:
+                    parsed_saved_cli = json.loads(raw_saved_cli)
+                    if isinstance(parsed_saved_cli, dict) and parsed_saved_cli.get("eco"):
+                        eco_mode = True
+                except json.JSONDecodeError:
+                    pass
             if args.suite is None:
                 suite_type = str(batch_row["suite_type"])
             if not requested_games:
                 saved_games = json.loads(batch_row.get("games_json") or "[]")
                 requested_games = [str(g) for g in saved_games]
+            if eco_mode and not requested_games:
+                print(
+                    "Error: --eco requires explicit --games (cannot backfill without a tested game subset).",
+                    file=sys.stderr,
+                )
+                return 2
             try:
                 models = _resolve_resume_models(
                     all_models,
@@ -607,6 +619,18 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 print("Error: no puzzles matched the requested filters.", file=sys.stderr)
             return 1
 
+        eco_suite = None
+        if eco_mode:
+            try:
+                eco_suite = load_eco_untested_suite(
+                    loaded_suite,
+                    paths,
+                    [plugin.meta.id for plugin, _ in games_and_puzzles],
+                )
+            except (FileNotFoundError, ValueError) as exc:
+                print(f"Error loading suite for --eco: {exc}", file=sys.stderr)
+                return 1
+
         has_visual = ("tui" in display_modes) or ("web" in display_modes)
         if has_visual:
             if args.concurrency is not None and args.concurrency > 3:
@@ -684,14 +708,17 @@ def _cmd_run(args: argparse.Namespace) -> int:
                         data_dir=paths.data_dir,
                     )
                     try:
-                        summary = orchestrator.run_batch(
-                            models=models,
-                            games_and_puzzles=games_and_puzzles,
-                            suite_meta=loaded_suite,
-                            display_concurrency=display_concurrency,
-                            resume_batch_id=args.resume,
-                            stop_event=stop_event,
-                        )
+                        run_kwargs: dict[str, Any] = {
+                            "models": models,
+                            "games_and_puzzles": games_and_puzzles,
+                            "suite_meta": loaded_suite,
+                            "display_concurrency": display_concurrency,
+                            "resume_batch_id": args.resume,
+                            "stop_event": stop_event,
+                        }
+                        if eco_mode:
+                            run_kwargs["cli_args_extra"] = {"eco": True}
+                        summary = orchestrator.run_batch(**run_kwargs)
                     except KeyboardInterrupt:
                         stop_event.set()
                     except BaseException as exc:  # noqa: BLE001
@@ -767,6 +794,37 @@ def _cmd_run(args: argparse.Namespace) -> int:
                         file=sys.stderr,
                     )
                 return 1
+            if eco_mode and session_id:
+                api_err_models = {
+                    (m.model, m.thinking)
+                    for m in summary.models
+                    for att in getattr(m, "attempts", ())
+                    if getattr(att, "terminal", None) == TerminalReason.API_ERROR
+                }
+                eco_targets = [
+                    EcoTarget(
+                        model=m.llm_model,
+                        thinking=m.thinking,
+                        llm_type=m.llm_type,
+                    )
+                    for m in models
+                    if (m.llm_model, m.thinking) not in api_err_models
+                ]
+                eco_report = backfill_eco_runs(
+                    db=db,
+                    batch_id=session_id,
+                    eco_suite=eco_suite,
+                    registry=registry,
+                    targets=eco_targets,
+                )
+                if not args.quiet and (
+                    eco_report.total_written or eco_report.total_preserved
+                ):
+                    print(
+                        f"Eco mode: backfilled {eco_report.total_written} untested core "
+                        f"game run(s) with full score (preserved {eco_report.total_preserved} "
+                        "existing real complete run(s))."
+                    )
             if api_err_count > 0 and session_id:
                 print(
                     f"Warning: {api_err_count} level(s) ended with api_error. Session ID: {session_id}\n"
@@ -1080,10 +1138,13 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
                 )
                 for e in partial:
                     agent = e.get("agent") or agent_label_for_llm_type(e.get("llm_type"))
+                    resume_id = e.get("resume_batch_id")
+                    resume_suffix = f"  --resume {resume_id}" if resume_id else ""
                     print(
                         f"  {e['rank']:>2}. [{agent}] {e['model']} [{e['thinking']}]  "
                         f"games {e['games_completed']}/{required_n}  "
                         f"score {float(e['weighted_score']):.2f}/{float(e['max_weighted_score']):.2f}"
+                        f"{resume_suffix}"
                     )
             groups = result.get("groups", [])
             if len(groups) > 1:
@@ -1266,13 +1327,15 @@ def _cmd_leaderboard_serve(args: argparse.Namespace) -> int:
 
 def _cmd_leaderboard_rename(args: argparse.Namespace) -> int:
     paths = resolve_paths(config=args.config, data_dir=args.data_dir)
-    price = _load_optional_price_map(paths.config_path).get(args.old)
+    price_map = _load_optional_price_map(paths.config_path)
     try:
-        run_count = rename_model(paths.db_path, args.old, args.new, price=price)
+        resolved_old, run_count = rename_model(
+            paths.db_path, args.old, args.new, price_map=price_map
+        )
     except (OSError, sqlite3.Error, ValueError) as exc:
         print(f"Error renaming model in {paths.db_path}: {exc}", file=sys.stderr)
         return 1
-    print(f"Renamed {args.old!r} to {args.new!r} ({run_count} runs updated)")
+    print(f"Renamed {resolved_old!r} to {args.new!r} ({run_count} runs updated)")
     return 0
 
 
@@ -1369,6 +1432,14 @@ def build_parser() -> argparse.ArgumentParser:
         choices=list(EFFORT_LEVELS),
         help="Set reasoning effort level (minimal|low|medium|high|xhigh|max; enables thinking)",
     )
+    p_run.add_argument(
+        "--eco",
+        action="store_true",
+        help=(
+            "Eco mode (requires explicit --games): record untested default core games "
+            "as full-score complete runs (0 tokens/0ms) without overwriting existing real runs"
+        ),
+    )
     p_run.add_argument("--quiet", action="store_true", help="Suppress headless progress output")
     p_run.add_argument("--resume", default=None, metavar="BATCH_ID", help="Resume an interrupted/errored batch")
     p_run.add_argument("--config", default=None, help="Path to config.yaml")
@@ -1438,7 +1509,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_lb_serve.set_defaults(handler=_cmd_leaderboard_serve)
 
     p_lb_rename = lb_sub.add_parser("rename", help="Rename a model in saved benchmark results")
-    p_lb_rename.add_argument("old", metavar="OLD", help="Exact model name in the database")
+    p_lb_rename.add_argument(
+        "old",
+        metavar="OLD",
+        help="Exact model name or glob pattern (*, ?, []) matching a single model in the database",
+    )
     p_lb_rename.add_argument("new", metavar="NEW", help="New model name")
     p_lb_rename.add_argument("--config", default=None, help="Path to config.yaml for the original llm_price")
     p_lb_rename.add_argument("--data-dir", default=None, help="Path to data directory")

@@ -1,23 +1,23 @@
 # PureGameBenchmark (`pgb`)
 
-面向大语言模型（LLM）纯粹推理能力与 Token/步数效率的多轮交互评测基准。系统基于 **纯文本状态输入 + 标准 Tool Use 动作反馈**，内置 **19 款纯 Python 零外部编译依赖游戏引擎**、不可篡改的 `official v1.2` 精简标准题库（19 款 × 15 题 = 285 题，`easy/medium/hard` 各 5 题；`rules_version = 2.0` 缺省/`all` 评测 **12 款核心游戏** = 180 题，满分 **450** = 基础分 360 + 速度分 90；`bridges`、`dominosa`、`flip`、`kakuro`、`marble_run`、`sudoku`、`yinyang` 共 7 款为 opt-in 可选游戏，仅支持显式单独指定，全部 19 款合计满分 **712.5**）、本地 SQLite WAL 持久化，以及无需后台托管服务的静态排行榜与 **3 路并行 3D 回放网站**。
+面向大语言模型（LLM）纯粹推理能力与 Token/步数效率的多轮交互评测基准。系统基于 **纯文本状态输入 + 标准 Tool Use 动作反馈**，内置 **22 款纯 Python 零外部编译依赖游戏引擎**、不可篡改的 `official v1.3` 精简标准题库（22 款 × 15 题 = 330 题，`easy/medium/hard` 各 5 题；`rules_version = 2.0` 缺省/`all` 评测 **12 款核心游戏** = 180 题，满分 **450** = 基础分 360 + 速度分 90；`atomix`、`baba_is_you`、`bridges`、`dominosa`、`flip`、`kakuro`、`marble_run`、`rush_hour`、`sudoku`、`yinyang` 共 10 款为 opt-in 可选游戏，仅支持显式单独指定，全部 22 款合计满分 **825.0**）、本地 SQLite WAL 持久化，以及无需后台托管服务的静态排行榜与 **3 路并行 3D 回放网站**。
 
 ---
 
 ## 核心特性
 
-- **19 款纯 Python 游戏引擎**：涵盖原有 3 款（结构力学/魔方/推箱子）、经典 5 款（空当接龙/华容道/扫雷/数独/零浮点 `Q(sqrt(2))` 七巧板）、8 款 SGT 经典数理逻辑谜题及 Phase 5 新增的 3 款可选谜题（数和/阴阳/3D 离散体素轨道），除 `bridge_lab` 使用 `numpy` 加速有限元求解（含纯标准库回退）外全部仅依赖 Python 标准库实现，零自定义 C/WASM 编译负担。
+- **22 款纯 Python 游戏引擎**：涵盖原有 3 款（结构力学/魔方/推箱子）、经典 5 款（空当接龙/华容道/扫雷/数独/零浮点 `Q(sqrt(2))` 七巧板）、8 款 SGT 经典数理逻辑谜题、Phase 5 新增的 3 款可选谜题（数和/阴阳/3D 离散体素轨道）以及 Phase 6 新增的 3 款可选谜题（滑块拼装/8×8 轴锁滑块逃脱/动态词块规则操控），除 `bridge_lab` 使用 `numpy` 加速有限元求解（含纯标准库回退）外全部仅依赖 Python 标准库实现，零自定义 C/WASM 编译负担。
 - **双题库严格隔离**：
-  - **`official v1.2` 公开题库**：已冻结 19 款 × 15 题 = **285 题**（`easy/medium/hard` 各 5 题），带 SHA-256 清单锁与精确 `witness` 检验，不同题库版本、规则版本与哈希队列严格隔离计分。`v2.0` 缺省/`--games all` 仅运行 **12 款核心游戏（180 题）**，7 款 opt-in 游戏（`bridges`、`dominosa`、`flip`、`kakuro`、`marble_run`、`sudoku`、`yinyang`）需通过 `--games` 显式指定。
+  - **`official v1.3` 公开题库**：已冻结 22 款 × 15 题 = **330 题**（`easy/medium/hard` 各 5 题），带 SHA-256 清单锁与精确 `witness` 检验（原有 19 个 `v1.2` 题库文件字节级零改动），不同题库版本、规则版本与哈希队列严格隔离计分。`v2.0` 缺省/`--games all` 仅运行 **12 款核心游戏（180 题）**，10 款 opt-in 游戏（`atomix`、`baba_is_you`、`bridges`、`dominosa`、`flip`、`kakuro`、`marble_run`、`rush_hour`、`sudoku`、`yinyang`）需通过 `--games` 显式指定。
   - **`custom` 随机私有题库**：按次调用 `pgb generate` 生成全新防刷题种子集（默认每档 5 题，支持 `--per-tier K` 自定义），支持原子替换与单调难度校验。
-- **LLM 侧提示词去名化（`game1`–`game19`）**：为防止模型按名称匹配已知求解器，所有发往 LLM 的 `system_prompt`、`initial_message`、`tools` 描述与运行时反馈均隐藏真实游戏名、经典别名、`puzzle.id`、棋盘变体名（`pegs`）及嵌套内部字段（`bridge_lab` 递归剥离 `version`/`generatorVersion`），统一以 `GAME_PROMPT_CODES` 预生成的 **`game1`–`game19`** 标识（`game1`–`game16` 编号固定不变），同时完整保留规则、公式、坐标系与 Tool Schema。内部 `game_id`、CLI、DB、榜单与 3D 回放均保持不变。
+- **LLM 侧提示词去名化（`game1`–`game22`）**：为防止模型按名称匹配已知求解器，所有发往 LLM 的 `system_prompt`、`initial_message`、`tools` 描述与运行时反馈均隐藏真实游戏名、经典别名、`puzzle.id`、棋盘变体名（`pegs`）及嵌套内部字段（`bridge_lab` 递归剥离 `version`/`generatorVersion`），统一以 `GAME_PROMPT_CODES` 预生成的 **`game1`–`game22`** 标识（`game1`–`game19` 编号固定不变），同时完整保留规则、公式、坐标系与 Tool Schema。内部 `game_id`、CLI、DB、榜单与 3D 回放均保持不变。
 - **512K 完整多轮上下文与推理控制**：默认保留完整历史对话复用 Prefix Cache；默认开启 **`thinking = max`**，多轮请求**不回传**历史 `thinking` / `reasoning_content`（完整思维链仅落盘至本地 `data/logs/` 原始 JSONL 审计日志）。输入逼近 512K 上限时，按完整 `(assistant, tool_result)` 回合原子裁剪最早轮次并合并单条截断声明，带滞回一次降至阈值的 75% 以下，避免逐回合反复截断导致 Prompt Cache 失效。
 - **多模型实时对比、断流重试与断点续跑**：支持并发评测多模型（实时展示上限 3 路并发），提供 `none` / `tui` / `web` / `tui,web` 展示模式；内置瞬时 SSE 断流/过载自动重试（重试作废流与退避耗时不计入 `v2.0` 速度分）；支持 `--resume <BATCH_ID>` 断点续跑并自动恢复原批次保存的 `--games` / `--levels` 子集，中断时按共同完成关卡交集输出 `#1/#2/#3` 实时排名。
 - **纯静态 3 路并行 3D 回放站点**：`pgb leaderboard build` 将本地 SQLite 数据导出为自包含静态站点（`data/site/`），严格剥离原始完整 `logs/` 对话消息，使用单 `WebGLRenderer` 分屏渲染最多 3 个模型的同题 3D 回放（按 `puzzle_hash` 匹配），支持 **Step Sync** 与全局空闲压缩 **Time Sync**。
 
 ---
 
-## 19 款内置游戏一览（12 核心 + 7 Opt-In）
+## 22 款内置游戏一览（12 核心 + 10 Opt-In）
 
 | Phase | Game ID | Prompt 代号 | 名称 | 核心考察能力 | 隐藏状态 | 唯一性 / 验证机制 |
 | :---: | :--- | :---: | :--- | :--- | :---: | :--- |
@@ -40,6 +40,9 @@
 | 5 | `kakuro`（opt-in） | `game17` | Kakuro | 数和交叉求和约束传播与回溯 | 否 | 和组合位掩码域传播 + MRV 回溯唯一解校验 |
 | 5 | `yinyang`（opt-in） | `game18` | Yin-Yang | 阴阳双色单连通与禁 2×2 拓扑推导 | 否 | 2×2/连通性约束传播 + 回溯唯一解校验 |
 | 5 | `marble_run`（opt-in） | `game19` | Marble Run | 3D 离散体素轨道装配与动量规划 | 否 | 确定性 `(z, momentum)` 严格递减仿真校验 `witness` |
+| 6 | `atomix`（opt-in） | `game20` | Atomix | 固定接口组件滑行拼装 | 否 | 规范化精确前向 BFS 最短滑行步数校验 |
+| 6 | `rush_hour`（opt-in） | `game21` | Rush Hour | 固定 8×8 轴锁整段滑行逃脱 | 否 | 全 8×8 闭连通分量 + 精确整段滑行 BFS 校验 |
+| 6 | `baba_is_you`（opt-in） | `game22` | Baba Is You | 可推动词块组合规则操控 | 否 | 精确规范化 BFS + 受限 BFS 非平凡性校验 |
 
 ---
 
@@ -82,17 +85,17 @@ cp config.yaml.example config.yaml
 ### 3. 运行评测与查看排行榜
 
 ```bash
-# 查看 19 款内置游戏（12 核心 + 7 opt-in）及默认资源预算
+# 查看 22 款内置游戏（12 核心 + 10 opt-in）及默认资源预算
 pgb list-games
 
-# 校验 official v1.2 题库完整性（19 款游戏，285 题）
+# 校验 official v1.3 题库完整性（22 款游戏，330 题）
 pgb verify-suite --suite official
 
-# 缺省全量评测（12 款核心游戏 × 15 题 = 180 题，official v1.2，TUI 实时展示，3 路并发）
+# 缺省全量评测（12 款核心游戏 × 15 题 = 180 题，official v1.3，TUI 实时展示，3 路并发）
 pgb run --models deepseek-flash
 
-# 显式运行 Phase 5 opt-in 可选游戏
-pgb run --games kakuro,yinyang,marble_run --models deepseek-flash
+# 显式运行 Phase 5 / Phase 6 opt-in 可选游戏
+pgb run --games kakuro,yinyang,marble_run,atomix,rush_hour,baba_is_you --models deepseek-flash
 
 # 运行单款或多款游戏的多模型实时对比（TUI + Web 实时观战）
 pgb run --games sokoban,pattern --models claude-opus-5-5,deepseek-reasoner --display tui,web --keep-web
@@ -111,14 +114,14 @@ pgb leaderboard serve --port 8080
 
 | 命令 | 核心作用与常用选项 |
 | :--- | :--- |
-| `pgb list-games [--json]` | 列出全部 19 款注册游戏、阶段、是否默认运行（`Default: yes/opt-in`，JSON 字段 `default_run`）、隐藏状态与 E/M/H 默认预算 |
-| `pgb run` | 运行评测：`--games`（省略或 `all` 运行 12 款核心游戏；`bridges`/`dominosa`/`flip`/`kakuro`/`marble_run`/`sudoku`/`yinyang` 仅支持显式指定） / `--models`（支持 `real(alias)` 简称与内联 `model@prov` 逐模型指定 `llm_prov`，省略 `@prov` 取首个匹配项，`all` 跳过逗号分隔多模型条目） / `--suite {official,custom}` / `--tier {all,easy,medium,hard}` / `--levels` / `--game-opt KEY=VALUE` / `--display {none,tui,web,tui,web}` / `--concurrency` / `--thinking [none\|minimal\|low\|medium\|high\|xhigh\|max]` / `--no-thinking` / `--effort {minimal,low,medium,high,xhigh,max}` / `--resume BATCH_ID`（恢复原批次游戏与关卡子集） / `--config` / `--data-dir` / `--custom-dir` / `--quiet` / `--export-json PATH` |
+| `pgb list-games [--json]` | 列出全部 22 款注册游戏、阶段、是否默认运行（`Default: yes/opt-in`，JSON 字段 `default_run`）、隐藏状态与 E/M/H 默认预算 |
+| `pgb run` | 运行评测：`--games`（省略或 `all` 运行 12 款核心游戏；`atomix`/`baba_is_you`/`bridges`/`dominosa`/`flip`/`kakuro`/`marble_run`/`rush_hour`/`sudoku`/`yinyang` 仅支持显式指定） / `--models`（支持 `real(alias)` 简称与内联 `model@prov` 逐模型指定 `llm_prov`，省略 `@prov` 取首个匹配项，`all` 跳过逗号分隔多模型条目） / `--suite {official,custom}` / `--tier {all,easy,medium,hard}` / `--levels` / `--game-opt KEY=VALUE` / `--display {none,tui,web,tui,web}` / `--concurrency` / `--thinking [none\|minimal\|low\|medium\|high\|xhigh\|max]` / `--no-thinking` / `--effort {minimal,low,medium,high,xhigh,max}` / `--eco`（须显式传 `--games`；未测默认核心游戏按满分 `37.5/37.5`、`0` Token/`0ms`、`is_complete=1` 写入榜单，保留已有真实完整记录不覆盖） / `--resume BATCH_ID`（恢复原批次游戏与关卡子集） / `--config` / `--data-dir` / `--custom-dir` / `--quiet` / `--export-json PATH` |
 | `pgb generate` | 生成随机题库：`--games all` / `--per-tier 5` / `--seed INT` / `--workers N` / `--timeout SEC`（默认写入 `custom`，加 `--freeze-official --force` 可重建 `official`） |
 | `pgb verify-suite` | 校验题库哈希、参考解 `witness`、预算充足性与难度单调性：`--suite {official,custom}` / `--games ...` |
-| `pgb leaderboard show` | 终端展示榜单：`--suite {official,custom}` / `--suite-version` / `--rules-version` / `--include-incomplete` / `--json` / `--config`（按模型单价和 token 用量估算费用） |
+| `pgb leaderboard show` | 终端展示榜单：`--suite {official,custom}` / `--suite-version` / `--rules-version` / `--include-incomplete` / `--json` / `--config`（按模型单价和 token 用量估算费用；`Partial coverage` 每行附带可续跑的 `--resume <BATCH_ID>` / JSON `resume_batch_id`） |
 | `pgb leaderboard build` | 导出静态站点到 `data/site`（支持 `--data-dir`、`--out`、`--web-dist`） |
 | `pgb leaderboard serve` | 启动内置 HTTP 静态站点预览服务（`--host 127.0.0.1 --port 8080`） |
-| `pgb leaderboard rename OLD NEW` | 按完整模型名更新已有运行记录和批次榜单，并沿用原模型单价（支持 `--data-dir`、`--config`，目标名已存在时退出） |
+| `pgb leaderboard rename OLD NEW` | 按完整模型名或唯一匹配的通配符（`*`、`?`、`[]`）更新已有运行记录和批次榜单，并沿用原模型单价（支持 `--data-dir`、`--config`；匹配多个模型或目标名已存在时报错退出） |
 | `pgb leaderboard backup OUTPUT.sql.gz` | 将整个 `benchmark.db` 导出为 gzip 压缩的 SQL 文件，目标文件须为新文件（支持 `--data-dir`） |
 | `pgb db import-legacy` | 将旧版 `results/*.json` 幂等导入 SQLite 数据库并标记 `has_replay=0`（`--dir <path> [--data-dir <path>]`） |
 
@@ -145,7 +148,9 @@ pgb leaderboard serve --port 8080
 .venv/bin/python cli/run_cli.py doctor
 
 # 运行 Claude Code / Codex 官方 CLI 评测（严格全局单实例逐关串行，无并发）
-.venv/bin/python cli/run_cli.py run --targets claude:claude-opus-5-5@max --games sokoban --display tui
+# 支持通过 --thinking / --effort（默认 max）或逐目标 '@<effort>' 设定思考级别
+# 加 --eco（须显式传 --games）可将未测默认核心游戏按满分补齐入榜（保留已有真实完整记录不覆盖）
+.venv/bin/python cli/run_cli.py run --targets claude:claude-opus-5-5 --thinking high --games sokoban --display tui
 .venv/bin/python cli/run_cli.py run --targets codex:gpt-6.2-sol@max --games guess --levels guess-easy-01 --display none
 
 # 中断或触发配额/鉴权/连续异常熔断后，按终端打印的 Session ID 断点续跑（可省略 --targets）
@@ -154,7 +159,7 @@ pgb leaderboard serve --port 8080
 
 - **严格隔离与反作弊**：每关在系统临时目录创建独立空工作目录 `work/` 与 `0o700` `private/` 目录，使用极简 `benchmark.md` 系统提示词（Codex 额外显式禁止搜索与非游戏工具），关闭无关内置工具、Skills、Plugins、MCP 与规则；原生会话日志与 stdout 均执行工具白名单审计，任何非 `game` 工具调用直接硬判作废（`FAILED_FINAL_ATTEMPT`、`score = 0.0`）。
 - **单实例串行、限额等待与熔断**：不提供 `--concurrency` / `--level-workers`，任意时刻至多运行 1 个官方 CLI 子进程。默认在检测到 `quota_exhausted` 或 `rate_limited`（且本关未进入游戏终态）时自动解析 CLI 结构化日志或错误文本中的重置时间（含 `resetsAt` / `rate_limits.resets_at`、`resets 4:10am (TZ)`、`try again in ...` 等；`rate_limited` 无明确时间时按指数退避），等待期间可随时 `Ctrl+C` 中断且**完全不计入单关/总榜耗时与速度分**，醒来后丢弃失败尝试并原地重跑当前关（可通过 `--max-limit-wait-sec` 默认 `21600`/6h、`--max-limit-retries` 默认 `5`、`--no-wait-on-limit` 调整）。遇到 `auth_failed`、无重置时间/超等待上限的配额耗尽、或达到 `--max-consecutive-errors`（默认 `3`，`0` 禁用）时即刻熔断当前目标并输出精确 `--resume` 命令。
-- **计时、Effort 与日志融合**：以 MCP `init` 为 `t = 0`、以侧车终态 `terminal` 截断耗时与 `replay.turns[]`（剥离终态后总结轮次，保留全量 Token 至总计与 `data/logs/*.jsonl`）；按后端自动映射不支持的 `--effort`（如 Codex `max -> xhigh`、Claude `minimal -> low` / `none` 省略），榜单中仍保留逻辑 `thinking` 档位并在 `extra_metrics.cli_applied_effort` 记录实际下发档位。
+- **计时、Effort 与日志融合**：以 MCP `init` 为 `t = 0`、以侧车终态 `terminal` 截断耗时与 `replay.turns[]`（剥离终态后总结轮次，保留全量 Token 至总计与 `data/logs/*.jsonl`）；支持通过 `--thinking [none|minimal|low|medium|high|xhigh|max]`、`--effort <level>` 或逐目标 `<backend>:<model>@<effort>` 设定思考级别（默认 `max`），按后端自动映射不支持的档位（如 Codex `max -> xhigh`、Claude `minimal -> low` / `none` 省略），榜单中仍保留逻辑 `thinking` 档位并在 `extra_metrics.cli_applied_effort` 记录实际下发档位。
 - **Codex `0.178.0` 说明**：`codex 0.178.0` 全部内置模型均固化 `tool_mode = code_mode_only`，MCP 游戏工具需经内置 `code_mode_host`（`exec` V8 沙箱）并配合 `-c mcp_servers.game.enabled_tools` / `approval_mode="approve"` 转发；解析器对 `exec` 脚本文本执行 Fail-Closed 白名单审计（仅允许静态字面量调用 `mcp__game__*` 与 `ALL_TOOLS` 元数据查询，拦截任何动态/非游戏工具调用及 `for`/`while`/`function`/自定义箭头函数等 V8 求解器脚本作弊），同时完整保留原始 `exec` 载荷至 `data/logs/*.jsonl` 供审计。
 - **榜单共存与向后兼容**：数据库不改写 `runs.model` 与 `runs.thinking`，仅通过 `runs.llm_type`（`claude_code_cli` -> `Claude`、`codex_cli` -> `Codex`、其余 API 协议及历史记录 -> `PGB`）区分；榜单按 `(model, thinking, agent, game_id)` 聚合去重，Web 榜单与 3D 回放支持 `Agent` 筛选与标识。
 
@@ -162,11 +167,11 @@ pgb leaderboard serve --port 8080
 
 ## 计分与排名规则
 
-- **统一限时（`rules_version = "2.0"`）**：全部 19 款游戏的 `easy / medium / hard` 默认单关限时统一为 **`600s`（10 分钟）**；题目插件哈希保持 `puzzle rules_version = "1.0"`，同时运行记录自动写入 `rules_version = "2.0"` 与 `suite_version = "v1.2"`，按 `(suite_version, rules_version, game_file_hash)` 严格隔离历史队列。
+- **统一限时（`rules_version = "2.0"`）**：全部 22 款游戏的 `easy / medium / hard` 默认单关限时统一为 **`600s`（10 分钟）**；题目插件哈希保持 `puzzle rules_version = "1.0"`，同时运行记录自动写入 `rules_version = "2.0"` 与 `suite_version = "v1.3"`，按 `(rules_version, game_file_hash)` 严格隔离历史队列，仅新增 opt-in 游戏且 12 款核心题库哈希完全一致的版本（如 `v1.2` 与 `v1.3`）自动同榜合并。
 - **难度加权 + 速度加分（80% 正确率 + 20% 速度）**：
   - 未通关（含超时）记 **`0` 分**；通关得 `w + 0.25 × w × f(t)`，其中基础权重 `easy = 1`、`medium = 2`、`hard = 3`，速度满分 `0.25 × w`（`easy 0.25`、`medium 0.50`、`hard 0.75`，每档速度严格占 **`20%`**）。
   - 有效耗时 `t` 扣除 `api_retry` 断流作废流与退避等待时间；速度系数 `f(t)` 采用 6 档非均匀阶梯：`≤30s: 1.0`、`≤60s: 0.8`、`≤120s: 0.6`、`≤240s: 0.4`、`≤420s: 0.2`、`420–600s: 0.0`。
-  - 单关满分：`easy 1.25`、`medium 2.50`、`hard 3.75`；单款游戏（`5 + 5 + 5 = 15` 题）满分 **`37.5`** 分（基础分 `30` + 速度分 `7.5`）；`v1.2 / rules 2.0` 缺省/`all`（12 款核心游戏，180 题）总榜满分为 **`450` 分**（基础分 `360` + 速度分 `90`）；7 款 opt-in 游戏（`bridges`、`dominosa`、`flip`、`kakuro`、`marble_run`、`sudoku`、`yinyang`）不计入缺省总榜（仅显式 `--games` 单独运行，全部 19 款基础分合计 `570`、`v2.0` 满分 `712.5`）。
+  - 单关满分：`easy 1.25`、`medium 2.50`、`hard 3.75`；单款游戏（`5 + 5 + 5 = 15` 题）满分 **`37.5`** 分（基础分 `30` + 速度分 `7.5`）；`v1.3 / rules 2.0` 缺省/`all`（12 款核心游戏，180 题）总榜满分为 **`450` 分**（基础分 `360` + 速度分 `90`）；10 款 opt-in 游戏（`atomix`、`baba_is_you`、`bridges`、`dominosa`、`flip`、`kakuro`、`marble_run`、`rush_hour`、`sudoku`、`yinyang`）不计入缺省总榜（仅显式 `--games` 单独运行，全部 22 款基础分合计 `660`、`v2.0` 满分 `825.0`）。
 - **同分决胜优先级（Tie-breakers）**：
   1. **加权总分**（`weighted_score`）高者居前；
   2. **总消耗 Token 数**（`total_input_tokens + total_output_tokens`，含缓存读取）少者居前；
@@ -178,8 +183,8 @@ pgb leaderboard serve --port 8080
 
 ## 进阶文档
 
-- [系统架构与开发者指南 (`docs/architecture.md`)](docs/architecture.md)：整体架构图、依赖隔离边界、512K 上下文裁剪与双模式 3D 回放原理、新增游戏插件指南以及全量 `v1.2` 题库生成实测耗时。
-- [19 款游戏规则与 Tool Schema 速查 (`docs/game-specs.md`)](docs/game-specs.md)：逐款列出坐标系、工具参数 Schema、终局判定与锁定 `LevelLimits`。
+- [系统架构与开发者指南 (`docs/architecture.md`)](docs/architecture.md)：整体架构图、依赖隔离边界、512K 上下文裁剪与双模式 3D 回放原理、新增游戏插件指南以及 `v1.3` 题库生成实测耗时。
+- [22 款游戏规则与 Tool Schema 速查 (`docs/game-specs.md`)](docs/game-specs.md)：逐款列出坐标系、工具参数 Schema、终局判定与锁定 `LevelLimits`。
 
 ---
 

@@ -811,6 +811,7 @@ class Orchestrator:
         display_concurrency: int = 3,
         resume_batch_id: str | None = None,
         stop_event: threading.Event | None = None,
+        cli_args_extra: Mapping[str, Any] | None = None,
     ) -> BatchSummary:
         """Execute a batch across 1..N models with bounded display slots and ranking."""
         meta = _extract_suite_meta(suite_meta)
@@ -835,16 +836,16 @@ class Orchestrator:
             self._db.get_completed_levels(batch_id) if is_resume else set()
         )
 
-        saved_cli_args = (
-            None
-            if is_resume
-            else {
+        saved_cli_args: dict[str, Any] | None = None
+        if not is_resume:
+            saved_cli_args = {
                 "level_ids_by_game": {
                     plugin.meta.id: [p.id for p in puzzles]
                     for plugin, puzzles in game_items
                 }
             }
-        )
+            if cli_args_extra:
+                saved_cli_args.update(cli_args_extra)
         self._db.upsert_batch(
             batch_id,
             suite_type=meta.suite_type,

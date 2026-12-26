@@ -1,7 +1,7 @@
 # Design Document: Adding 3 Opt-In Games (`kakuro`, `yinyang`, `marble_run`)
 
 - **Date:** 2026-12-06
-- **Status:** Approved (4 independent review corrections incorporated; user pre-authorized default recommendations and swarm implementation)
+- **Status:** Approved historical v1.1 design (4 independent review corrections incorporated). The execution authorization applied to the original implementation.
 - **Baseline:** `main @ eeb02a4` (16 games / 12 default core + 4 opt-in / `official v1.0` 432 puzzles)
 - **Target:** `official v1.1` (19 games / 12 default core + 7 opt-in / 513 puzzles)
 

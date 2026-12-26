@@ -40,6 +40,7 @@ from puregamebench_cli.sidecar import SidecarTailer, read_sidecar
 _ENV_STRIP_KEYS: tuple[str, ...] = (
     "CLAUDECODE",
     "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_EFFORT_LEVEL",
 )
 
 

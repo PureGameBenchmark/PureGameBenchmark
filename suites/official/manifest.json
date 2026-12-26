@@ -1,10 +1,32 @@
 {
   "schema_version": 1,
   "suite_type": "official",
-  "suite_id": "v1.2",
-  "suite_version": "v1.2",
-  "generated_at": "2026-12-13T16:05:55Z",
+  "suite_id": "v1.3",
+  "suite_version": "v1.3",
+  "generated_at": "2026-12-25T15:33:35Z",
   "games": {
+    "atomix": {
+      "file": "atomix.json",
+      "file_hash": "337e45fc288fb245ee0365465e26c47b6a6424554167bd3a53ae6aada8901f6f",
+      "rules_version": "1.0",
+      "puzzle_count": 15,
+      "counts_by_tier": {
+        "easy": 5,
+        "medium": 5,
+        "hard": 5
+      }
+    },
+    "baba_is_you": {
+      "file": "baba_is_you.json",
+      "file_hash": "0d1e07e44117d15e4115e1e43fad95d7546d2f381d24db9df9047a74c2c73121",
+      "rules_version": "1.0",
+      "puzzle_count": 15,
+      "counts_by_tier": {
+        "easy": 5,
+        "medium": 5,
+        "hard": 5
+      }
+    },
     "blackbox": {
       "file": "blackbox.json",
       "file_hash": "f6bf6656fb6ab26a8e0774dc64924e7d86fa3c4bdba3821bf09d27f047d5ea32",
@@ -162,6 +184,17 @@
     "pegs": {
       "file": "pegs.json",
       "file_hash": "391e38e0bf0c1a832e04bb59c4564402c8ccbfd42edb3c5920c131ada5782bff",
+      "rules_version": "1.0",
+      "puzzle_count": 15,
+      "counts_by_tier": {
+        "easy": 5,
+        "medium": 5,
+        "hard": 5
+      }
+    },
+    "rush_hour": {
+      "file": "rush_hour.json",
+      "file_hash": "42bb0b4e0500c454c02404ff864584ad63bc0f759d7c53e4b2ae5eaddec81106",
       "rules_version": "1.0",
       "puzzle_count": 15,
       "counts_by_tier": {

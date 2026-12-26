@@ -1,6 +1,6 @@
 # Phase 3: Simon Tatham P0 Selection (5 Games) & Dedicated 3D Scenes Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Historical implementation plan:** Retained for design and verification history. Current requirements are defined by the implementation, tests, and maintained project documentation.
 
 **Goal:** Clean-room implement the 5 SGT P0 puzzles (`blackbox`, `bridges`, `loopy`, `dominosa`, `guess`) in pure Python (including strict unique-solution / observational-equivalence verification, 3-tier generators, ASCII/Rich rendering, and 5 dedicated Three.js 3D scenes), and freeze `official v0.3` (cumulative **351 puzzles**).
 

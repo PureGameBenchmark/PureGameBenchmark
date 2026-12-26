@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import closing
 from datetime import datetime, timezone
+import fnmatch
 import gzip
 import hashlib
 import json
@@ -393,6 +394,127 @@ def _build_hash_profiles(bucket_runs: list[dict[str, Any]]) -> list[dict[str, st
     return collapsed
 
 
+def _select_resume_batch_id(
+    group_runs: Sequence[Mapping[str, Any]],
+    required_games: set[str],
+    batches_by_id: Mapping[str, Mapping[str, Any]] | None = None,
+) -> str | None:
+    """Pick the best resumable batch_id for a partial-coverage leaderboard entry."""
+    runs_by_batch: dict[str, list[Mapping[str, Any]]] = {}
+    for run in group_runs:
+        bid = str(run.get("batch_id") or "").strip()
+        if not bid:
+            continue
+        if batches_by_id is not None and bid not in batches_by_id:
+            continue
+        runs_by_batch.setdefault(bid, []).append(run)
+
+    if not runs_by_batch:
+        return None
+
+    all_completed_games = {str(r.get("game_id") or "") for r in group_runs}
+    missing_overall = required_games - all_completed_games
+
+    def _batch_rank_key(bid: str) -> tuple[Any, ...]:
+        runs = runs_by_batch[bid]
+        batch = batches_by_id.get(bid) if batches_by_id is not None else None
+        batch_games: set[str] = set()
+        if batch is not None:
+            raw_games = batch.get("games_json")
+            if isinstance(raw_games, str) and raw_games.strip():
+                try:
+                    parsed = json.loads(raw_games)
+                except json.JSONDecodeError:
+                    parsed = None
+                if isinstance(parsed, list):
+                    batch_games = {str(g) for g in parsed if isinstance(g, str) and g}
+        effective_targets = batch_games if batch_games else set(required_games)
+        completed_in_batch = {str(r.get("game_id") or "") for r in runs}
+        covered_required = effective_targets & required_games
+        missing_covered = len(effective_targets & missing_overall)
+        remaining_in_batch = len(covered_required - completed_in_batch)
+        latest_run_ts = max(
+            (str(r.get("finished_at") or ""), str(r.get("started_at") or ""))
+            for r in runs
+        )
+        batch_started_at = str(batch.get("started_at") or "") if batch is not None else ""
+        return (
+            missing_covered,
+            -remaining_in_batch,
+            latest_run_ts,
+            batch_started_at,
+            bid,
+        )
+
+    return max(runs_by_batch, key=_batch_rank_key)
+
+
+def _suite_version_sort_key(ver: str) -> tuple[int, tuple[int, ...], str]:
+    """Order semantic suite versions like 'v1.2' < 'v1.3' deterministically."""
+    stripped = ver.lstrip("vV")
+    parts = stripped.split(".")
+    if parts and all(p.isdigit() for p in parts):
+        return (1, tuple(int(p) for p in parts), ver)
+    return (0, (), ver)
+
+
+def _merge_compatible_v2_candidates(
+    candidates: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Merge v2.0+ cohorts across suite_versions whose core games & hashes match.
+
+    Allows opt-in-only suite bumps (e.g. v1.2 -> v1.3 adding opt-in games while keeping
+    the 12 core game JSONs byte-for-byte identical) to rank on one leaderboard without
+    mixing different rules_version, conflicting game_file_hash, or unrelated suites.
+    """
+    ordered = sorted(candidates, key=lambda c: c["min_row_idx"])
+    merged: list[dict[str, Any]] = []
+    for cand in ordered:
+        cand_hashes: dict[str, str] = cand["target_hashes"]
+        cand_core = {g: h for g, h in cand_hashes.items() if g not in OPT_IN_ONLY_GAMES}
+        cand_manifest = cand["core_manifest"]
+        target: dict[str, Any] | None = None
+        for existing in merged:
+            if existing["rules_version"] != cand["rules_version"]:
+                continue
+            if existing["core_manifest"] != cand_manifest:
+                continue
+            ex_hashes: dict[str, str] = existing["target_hashes"]
+            if any(
+                ex_hashes[g] != cand_hashes[g]
+                for g in ex_hashes.keys() & cand_hashes.keys()
+            ):
+                continue
+            ex_core = {g: h for g, h in ex_hashes.items() if g not in OPT_IN_ONLY_GAMES}
+            shared_core_match = any(
+                ex_core.get(g) == h for g, h in cand_core.items()
+            )
+            opt_in_only_attach = bool(cand_manifest) and (not cand_core or not ex_core)
+            if shared_core_match or opt_in_only_attach:
+                target = existing
+                break
+
+        if target is None:
+            merged.append(cand)
+        else:
+            target["min_row_idx"] = min(target["min_row_idx"], cand["min_row_idx"])
+            target["suite_versions"].update(cand["suite_versions"])
+            target["suite_version"] = max(
+                target["suite_versions"], key=_suite_version_sort_key
+            )
+            target["target_hashes"].update(cand_hashes)
+            if cand["extra_req"] is not None:
+                if target["extra_req"] is None:
+                    target["extra_req"] = set(cand["extra_req"])
+                else:
+                    target["extra_req"].update(cand["extra_req"])
+            target["indexed_runs"] = sorted(
+                target["indexed_runs"] + cand["indexed_runs"],
+                key=lambda item: item[0],
+            )
+    return merged
+
+
 def _aggregate_leaderboard_cohort(
     bucket_runs: list[tuple[int, dict[str, Any]]],
     suite_ver: str,
@@ -400,6 +522,8 @@ def _aggregate_leaderboard_cohort(
     target_hashes: dict[str, str],
     extra_required_games: Iterable[str] | None = None,
     excluded_games: frozenset[str] = frozenset(),
+    batches_by_id: Mapping[str, Mapping[str, Any]] | None = None,
+    suite_versions: Iterable[str] | None = None,
 ) -> tuple[int, dict[str, Any]] | None:
     """Aggregate and rank latest official runs for one coherent version+hash cohort."""
     latest_per_game: dict[tuple[str, str, str, str], dict[str, Any]] = {}
@@ -480,6 +604,12 @@ def _aggregate_leaderboard_cohort(
     ) - excluded_games
     full_entries = [e for e in entries if required_games.issubset(e["game_ids"])]
     partial_entries = [e for e in entries if not required_games.issubset(e["game_ids"])]
+    for entry in partial_entries:
+        entry["resume_batch_id"] = _select_resume_batch_id(
+            list(entry["games"].values()),
+            required_games,
+            batches_by_id,
+        )
     _rank_leaderboard_entries(full_entries)
     _rank_leaderboard_entries(partial_entries, by_coverage=True)
 
@@ -487,6 +617,9 @@ def _aggregate_leaderboard_cohort(
         min_row_idx,
         {
             "suite_version": suite_ver,
+            "suite_versions": sorted(set(suite_versions))
+            if suite_versions is not None
+            else [suite_ver],
             "rules_version": rules_ver,
             "game_file_hashes": dict(sorted(target_hashes.items())),
             "required_game_ids": sorted(required_games),
@@ -544,27 +677,74 @@ def _rename_model_entries(raw: str | None, old: str, new: str) -> str | None:
     return json.dumps(entries, ensure_ascii=False) if changed else raw
 
 
+def _extract_model_names(raw: str | None) -> set[str]:
+    entries = json.loads(raw) if raw else None
+    if not isinstance(entries, list):
+        return set()
+    names: set[str] = set()
+    for entry in entries:
+        name = entry.get("model") if isinstance(entry, dict) else entry
+        if isinstance(name, str) and name:
+            names.add(name)
+    return names
+
+
+def _resolve_rename_source(old: str, existing_models: set[str]) -> str:
+    if old in existing_models:
+        return old
+    if any(ch in old for ch in "*?["):
+        matches = sorted(m for m in existing_models if fnmatch.fnmatchcase(m, old))
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            raise ValueError(
+                f"Multiple models match {old!r}: {', '.join(matches)}"
+            )
+    raise ValueError(f"Model not found: {old!r}")
+
+
 def rename_model(
-    db_path: Path, old: str, new: str, *, price: tuple[float, float] | None = None
-) -> int:
-    """Rename an exact model identity throughout an existing benchmark database."""
+    db_path: Path,
+    old: str,
+    new: str,
+    *,
+    price: tuple[float, float] | None = None,
+    price_map: Mapping[str, tuple[float, float]] | None = None,
+) -> tuple[str, int]:
+    """Rename a model (exact name or unique glob pattern) throughout an existing database."""
     if not old.strip() or not new.strip() or old == new:
         raise ValueError("The old and new model names must be non-empty and different.")
 
     uri = f"{db_path.resolve().as_uri()}?mode=rw"
     with closing(sqlite3.connect(uri, uri=True)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
+        batches = conn.execute(
+            "SELECT batch_id, models_json, ranking_json FROM batches"
+        ).fetchall()
+        existing_models = {
+            row[0]
+            for row in conn.execute("SELECT DISTINCT model FROM runs").fetchall()
+            if isinstance(row[0], str) and row[0]
+        }
+        for _, models, ranking in batches:
+            existing_models.update(_extract_model_names(models))
+            existing_models.update(_extract_model_names(ranking))
+
+        resolved_old = _resolve_rename_source(old, existing_models)
+        if resolved_old == new:
+            raise ValueError(
+                "The old and new model names must be non-empty and different."
+            )
         if conn.execute("SELECT 1 FROM runs WHERE model = ? LIMIT 1", (new,)).fetchone():
             raise ValueError(f"Model already exists: {new!r}")
         run_count = conn.execute(
-            "UPDATE runs SET model = ? WHERE model = ?", (new, old)
+            "UPDATE runs SET model = ? WHERE model = ?", (new, resolved_old)
         ).rowcount
 
         batch_count = 0
-        batches = conn.execute("SELECT batch_id, models_json, ranking_json FROM batches").fetchall()
         for batch_id, models, ranking in batches:
-            updated_models = _rename_model_entries(models, old, new)
-            updated_ranking = _rename_model_entries(ranking, old, new)
+            updated_models = _rename_model_entries(models, resolved_old, new)
+            updated_ranking = _rename_model_entries(ranking, resolved_old, new)
             if (updated_models, updated_ranking) != (models, ranking):
                 conn.execute(
                     "UPDATE batches SET models_json = ?, ranking_json = ? WHERE batch_id = ?",
@@ -576,13 +756,80 @@ def rename_model(
 
         conn.execute(_RENAMED_MODEL_PRICES_SQL)
         moved_price = conn.execute(
-            "UPDATE renamed_model_prices SET model = ? WHERE model = ?", (new, old)
+            "UPDATE renamed_model_prices SET model = ? WHERE model = ?",
+            (new, resolved_old),
         ).rowcount
-        if not moved_price and price is not None:
+        resolved_price = (
+            price
+            if price is not None
+            else (price_map.get(resolved_old) if price_map is not None else None)
+        )
+        if not moved_price and resolved_price is not None:
             conn.execute(
-                "INSERT INTO renamed_model_prices VALUES (?, ?, ?)", (new, *price)
+                "INSERT INTO renamed_model_prices VALUES (?, ?, ?)",
+                (new, *resolved_price),
             )
-    return run_count
+    return resolved_old, run_count
+
+
+def check_resume_suite_mismatch(
+    db: BenchmarkDB, batch_id: str, batch_row: Mapping[str, Any], suite: Any
+) -> str | None:
+    """Return a reason string if the reloaded suite differs from the batch's recorded suite.
+
+    For official suites, an opt-in-only suite bump (e.g. v1.2 -> v1.3) is compatible as
+    long as every recorded run's game still exists with an identical ``game_file_hash``.
+    """
+    recorded_type = str(batch_row.get("suite_type") or "")
+    if recorded_type and suite.suite_type and recorded_type != suite.suite_type:
+        return f"suite_type changed ({recorded_type!r} -> {suite.suite_type!r})"
+
+    runs = db.query_all_runs(batch_id=batch_id)
+    is_official = recorded_type == "official" and suite.suite_type == "official"
+    recorded_id = str(batch_row.get("suite_id") or "")
+    suite_id_changed = bool(recorded_id and recorded_id != suite.suite_id)
+
+    if suite_id_changed and not is_official:
+        return f"suite_id changed ({recorded_id!r} -> {suite.suite_id!r})"
+
+    for run in runs:
+        gid = str(run.get("game_id") or "")
+        recorded_file = str(run.get("game_file_hash") or "")
+        current_file = str(suite.game_file_hashes.get(gid) or "")
+        same_official_file = bool(
+            is_official and recorded_file and current_file and recorded_file == current_file
+        )
+        recorded_manifest = str(run.get("suite_manifest_hash") or "")
+        if (
+            not suite_id_changed
+            and recorded_manifest
+            and suite.manifest_hash
+            and recorded_manifest != suite.manifest_hash
+            and not same_official_file
+        ):
+            return f"suite manifest hash changed for game {gid!r}"
+        if recorded_file and current_file and recorded_file != current_file:
+            return f"suite file hash changed for game {gid!r}"
+        if is_official and suite_id_changed:
+            if not current_file:
+                return f"game {gid!r} is missing from reloaded suite {suite.suite_id!r}"
+            if not recorded_file:
+                return f"suite_id changed ({recorded_id!r} -> {suite.suite_id!r})"
+
+    if is_official and suite_id_changed and not runs:
+        raw_games = batch_row.get("games_json")
+        planned: list[str] = []
+        if isinstance(raw_games, str) and raw_games.strip():
+            try:
+                parsed = json.loads(raw_games)
+                if isinstance(parsed, list):
+                    planned = [str(g) for g in parsed if isinstance(g, str) and g]
+            except json.JSONDecodeError:
+                planned = []
+        if not planned or any(g not in suite.game_file_hashes for g in planned):
+            return f"suite_id changed ({recorded_id!r} -> {suite.suite_id!r})"
+
+    return None
 
 
 def backup_database(db_path: Path, output: Path) -> None:
@@ -1443,6 +1690,12 @@ class BenchmarkDB:
         """
         with closing(self._open_read_conn()) as conn:
             rows = conn.execute(sql, params).fetchall()
+            batches_by_id: dict[str, dict[str, Any]] = {}
+            if rows:
+                batch_rows = conn.execute(
+                    "SELECT batch_id, started_at, status, suite_type, games_json FROM batches;"
+                ).fetchall()
+                batches_by_id = {str(br["batch_id"]): dict(br) for br in batch_rows}
 
         version_buckets: dict[tuple[str, str], list[tuple[int, dict[str, Any]]]] = {}
         for row_idx, row in enumerate(rows):
@@ -1455,6 +1708,7 @@ class BenchmarkDB:
             version_buckets.setdefault(vkey, []).append((row_idx, run))
 
         ranked_groups: list[tuple[int, dict[str, Any]]] = []
+        v2_merge_candidates: list[dict[str, Any]] = []
         explicit_hashes = (
             dict(sorted(game_file_hashes.items()))
             if game_file_hashes is not None
@@ -1476,7 +1730,38 @@ class BenchmarkDB:
                 if explicit_hashes is None and is_v2_scoring_rules(rv)
                 else frozenset()
             )
+            can_merge_v2 = (
+                suite_version is None
+                and explicit_hashes is None
+                and is_v2_scoring_rules(rv)
+            )
             for profile in profiles:
+                if can_merge_v2:
+                    profile_runs = [
+                        (ridx, r)
+                        for ridx, r in indexed_runs
+                        if r["game_id"] in profile
+                        and r["game_file_hash"] == profile[r["game_id"]]
+                    ]
+                    if not profile_runs:
+                        continue
+                    v2_merge_candidates.append(
+                        {
+                            "min_row_idx": profile_runs[0][0],
+                            "suite_version": sv,
+                            "suite_versions": {sv},
+                            "rules_version": rv,
+                            "target_hashes": dict(profile),
+                            "extra_req": set(extra_req) if extra_req is not None else None,
+                            "core_manifest": (
+                                frozenset(extra_req) - OPT_IN_ONLY_GAMES
+                                if extra_req is not None
+                                else None
+                            ),
+                            "indexed_runs": profile_runs,
+                        }
+                    )
+                    continue
                 cohort = _aggregate_leaderboard_cohort(
                     indexed_runs,
                     sv,
@@ -1484,9 +1769,24 @@ class BenchmarkDB:
                     profile,
                     extra_required_games=extra_req,
                     excluded_games=excluded,
+                    batches_by_id=batches_by_id,
                 )
                 if cohort is not None:
                     ranked_groups.append(cohort)
+
+        for cand in _merge_compatible_v2_candidates(v2_merge_candidates):
+            cohort = _aggregate_leaderboard_cohort(
+                cand["indexed_runs"],
+                cand["suite_version"],
+                cand["rules_version"],
+                cand["target_hashes"],
+                extra_required_games=cand["extra_req"],
+                excluded_games=OPT_IN_ONLY_GAMES,
+                batches_by_id=batches_by_id,
+                suite_versions=cand["suite_versions"],
+            )
+            if cohort is not None:
+                ranked_groups.append(cohort)
 
         ranked_groups.sort(key=lambda item: item[0])
         groups = [group for _, group in ranked_groups]

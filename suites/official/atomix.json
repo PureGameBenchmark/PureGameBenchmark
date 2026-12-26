@@ -1,0 +1,2884 @@
+{
+  "schema_version": 1,
+  "game_id": "atomix",
+  "rules_version": "1.0",
+  "suite_type": "official",
+  "suite_id": "v1.3",
+  "generated_at": "2026-12-25T15:11:54Z",
+  "puzzles": [
+    {
+      "id": "atomix-easy-01",
+      "game_id": "atomix",
+      "tier": "easy",
+      "seed": 586772936,
+      "difficulty_metrics": {
+        "primary": 9,
+        "num_pieces": 4,
+        "open_cells": 18,
+        "board_rows": 7,
+        "board_cols": 8
+      },
+      "payload": {
+        "rows": 7,
+        "cols": 8,
+        "walls": [
+          "########",
+          "###.##.#",
+          "##...#.#",
+          "#.##...#",
+          "#....#.#",
+          "#.#.##.#",
+          "########"
+        ],
+        "pieces": [
+          {
+            "id": "P1",
+            "kind": "A",
+            "bonds": "N",
+            "r": 1,
+            "c": 3
+          },
+          {
+            "id": "P2",
+            "kind": "B",
+            "bonds": "W",
+            "r": 3,
+            "c": 6
+          },
+          {
+            "id": "P3",
+            "kind": "C",
+            "bonds": "ES",
+            "r": 4,
+            "c": 1
+          },
+          {
+            "id": "P4",
+            "kind": "D",
+            "bonds": "EW",
+            "r": 3,
+            "c": 4
+          }
+        ],
+        "target": [
+          {
+            "kind": "C",
+            "bonds": "ES",
+            "dr": 0,
+            "dc": 0
+          },
+          {
+            "kind": "D",
+            "bonds": "EW",
+            "dr": 0,
+            "dc": 1
+          },
+          {
+            "kind": "B",
+            "bonds": "W",
+            "dr": 0,
+            "dc": 2
+          },
+          {
+            "kind": "A",
+            "bonds": "N",
+            "dr": 1,
+            "dc": 0
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "3ee042bfa97733cfa28650151addcd1de814ffb6843ad8a312fd462a6af8fd05"
+    },
+    {
+      "id": "atomix-easy-02",
+      "game_id": "atomix",
+      "tier": "easy",
+      "seed": 1361769990,
+      "difficulty_metrics": {
+        "primary": 7,
+        "num_pieces": 3,
+        "open_cells": 13,
+        "board_rows": 7,
+        "board_cols": 8
+      },
+      "payload": {
+        "rows": 7,
+        "cols": 8,
+        "walls": [
+          "########",
+          "###...##",
+          "#####..#",
+          "##....##",
+          "###.#..#",
+          "######.#",
+          "########"
+        ],
+        "pieces": [
+          {
+            "id": "P1",
+            "kind": "A",
+            "bonds": "W",
+            "r": 2,
+            "c": 6
+          },
+          {
+            "id": "P2",
+            "kind": "B",
+            "bonds": "S",
+            "r": 4,
+            "c": 6
+          },
+          {
+            "id": "P3",
+            "kind": "D",
+            "bonds": "NE",
+            "r": 1,
+            "c": 4
+          }
+        ],
+        "target": [
+          {
+            "kind": "B",
+            "bonds": "S",
+            "dr": 0,
+            "dc": 0
+          },
+          {
+            "kind": "D",
+            "bonds": "NE",
+            "dr": 1,
+            "dc": 0
+          },
+          {
+            "kind": "A",
+            "bonds": "W",
+            "dr": 1,
+            "dc": 1
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P2",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "c37fc382e2e521eef883092d93250309793b199a6f57b7f54c8911418cd8fa4f"
+    },
+    {
+      "id": "atomix-easy-03",
+      "game_id": "atomix",
+      "tier": "easy",
+      "seed": 3145304793,
+      "difficulty_metrics": {
+        "primary": 9,
+        "num_pieces": 3,
+        "open_cells": 16,
+        "board_rows": 7,
+        "board_cols": 8
+      },
+      "payload": {
+        "rows": 7,
+        "cols": 8,
+        "walls": [
+          "########",
+          "##...###",
+          "#..#..##",
+          "#.###..#",
+          "#.###.##",
+          "###....#",
+          "########"
+        ],
+        "pieces": [
+          {
+            "id": "P1",
+            "kind": "A",
+            "bonds": "E",
+            "r": 3,
+            "c": 6
+          },
+          {
+            "id": "P2",
+            "kind": "B",
+            "bonds": "NW",
+            "r": 5,
+            "c": 4
+          },
+          {
+            "id": "P3",
+            "kind": "C",
+            "bonds": "S",
+            "r": 2,
+            "c": 5
+          }
+        ],
+        "target": [
+          {
+            "kind": "C",
+            "bonds": "S",
+            "dr": 0,
+            "dc": 1
+          },
+          {
+            "kind": "A",
+            "bonds": "E",
+            "dr": 1,
+            "dc": 0
+          },
+          {
+            "kind": "B",
+            "bonds": "NW",
+            "dr": 1,
+            "dc": 1
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P1",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "9b37fa989383ba685e73612db17fc221842df89581e2ba8f6686bb8713e1232c"
+    },
+    {
+      "id": "atomix-easy-04",
+      "game_id": "atomix",
+      "tier": "easy",
+      "seed": 1918729670,
+      "difficulty_metrics": {
+        "primary": 11,
+        "num_pieces": 3,
+        "open_cells": 14,
+        "board_rows": 7,
+        "board_cols": 7
+      },
+      "payload": {
+        "rows": 7,
+        "cols": 7,
+        "walls": [
+          "#######",
+          "####.##",
+          "###...#",
+          "##.##.#",
+          "#.....#",
+          "#.#.#.#",
+          "#######"
+        ],
+        "pieces": [
+          {
+            "id": "P1",
+            "kind": "A",
+            "bonds": "N",
+            "r": 2,
+            "c": 3
+          },
+          {
+            "id": "P2",
+            "kind": "C",
+            "bonds": "S",
+            "r": 4,
+            "c": 4
+          },
+          {
+            "id": "P3",
+            "kind": "D",
+            "bonds": "NS",
+            "r": 2,
+            "c": 5
+          }
+        ],
+        "target": [
+          {
+            "kind": "C",
+            "bonds": "S",
+            "dr": 0,
+            "dc": 0
+          },
+          {
+            "kind": "D",
+            "bonds": "NS",
+            "dr": 1,
+            "dc": 0
+          },
+          {
+            "kind": "A",
+            "bonds": "N",
+            "dr": 2,
+            "dc": 0
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P2",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "R"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "faae1e1e78d0588ce061cdc1e66610bbcd4a6e7fc9c927669dc2592fde77d04f"
+    },
+    {
+      "id": "atomix-easy-05",
+      "game_id": "atomix",
+      "tier": "easy",
+      "seed": 286208171,
+      "difficulty_metrics": {
+        "primary": 9,
+        "num_pieces": 3,
+        "open_cells": 18,
+        "board_rows": 7,
+        "board_cols": 7
+      },
+      "payload": {
+        "rows": 7,
+        "cols": 7,
+        "walls": [
+          "#######",
+          "##.#.##",
+          "#.....#",
+          "##.#.##",
+          "#.....#",
+          "#....##",
+          "#######"
+        ],
+        "pieces": [
+          {
+            "id": "P1",
+            "kind": "A",
+            "bonds": "E",
+            "r": 2,
+            "c": 5
+          },
+          {
+            "id": "P2",
+            "kind": "C",
+            "bonds": "NW",
+            "r": 5,
+            "c": 3
+          },
+          {
+            "id": "P3",
+            "kind": "D",
+            "bonds": "S",
+            "r": 4,
+            "c": 1
+          }
+        ],
+        "target": [
+          {
+            "kind": "D",
+            "bonds": "S",
+            "dr": 0,
+            "dc": 1
+          },
+          {
+            "kind": "A",
+            "bonds": "E",
+            "dr": 1,
+            "dc": 0
+          },
+          {
+            "kind": "C",
+            "bonds": "NW",
+            "dr": 1,
+            "dc": 1
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P1",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "R"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "e8d0d047b709985829043d005a74c9ecf2b640973ef1800b2b03588241a5c839"
+    },
+    {
+      "id": "atomix-medium-01",
+      "game_id": "atomix",
+      "tier": "medium",
+      "seed": 136435562,
+      "difficulty_metrics": {
+        "primary": 23,
+        "num_pieces": 6,
+        "open_cells": 12,
+        "board_rows": 8,
+        "board_cols": 9
+      },
+      "payload": {
+        "rows": 8,
+        "cols": 9,
+        "walls": [
+          "#########",
+          "#######.#",
+          "#####.#.#",
+          "####..#.#",
+          "#####.#.#",
+          "#####...#",
+          "######.##",
+          "#########"
+        ],
+        "pieces": [
+          {
+            "id": "P1",
+            "kind": "A",
+            "bonds": "ESW",
+            "r": 5,
+            "c": 7
+          },
+          {
+            "id": "P2",
+            "kind": "A",
+            "bonds": "S",
+            "r": 1,
+            "c": 7
+          },
+          {
+            "id": "P3",
+            "kind": "A",
+            "bonds": "S",
+            "r": 6,
+            "c": 6
+          },
+          {
+            "id": "P4",
+            "kind": "B",
+            "bonds": "NE",
+            "r": 4,
+            "c": 7
+          },
+          {
+            "id": "P5",
+            "kind": "C",
+            "bonds": "NW",
+            "r": 3,
+            "c": 7
+          },
+          {
+            "id": "P6",
+            "kind": "D",
+            "bonds": "N",
+            "r": 4,
+            "c": 5
+          }
+        ],
+        "target": [
+          {
+            "kind": "A",
+            "bonds": "S",
+            "dr": 0,
+            "dc": 0
+          },
+          {
+            "kind": "A",
+            "bonds": "S",
+            "dr": 0,
+            "dc": 2
+          },
+          {
+            "kind": "B",
+            "bonds": "NE",
+            "dr": 1,
+            "dc": 0
+          },
+          {
+            "kind": "A",
+            "bonds": "ESW",
+            "dr": 1,
+            "dc": 1
+          },
+          {
+            "kind": "C",
+            "bonds": "NW",
+            "dr": 1,
+            "dc": 2
+          },
+          {
+            "kind": "D",
+            "bonds": "N",
+            "dr": 2,
+            "dc": 1
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                }
+              ]
+            }
+          },
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P1",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "D"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "58b7c837bb4c286c039d30cbcba513fd9c552cb3fde0d4f081ad879a983453d0"
+    },
+    {
+      "id": "atomix-medium-02",
+      "game_id": "atomix",
+      "tier": "medium",
+      "seed": 874195158,
+      "difficulty_metrics": {
+        "primary": 20,
+        "num_pieces": 5,
+        "open_cells": 11,
+        "board_rows": 8,
+        "board_cols": 9
+      },
+      "payload": {
+        "rows": 8,
+        "cols": 9,
+        "walls": [
+          "#########",
+          "#########",
+          "###..####",
+          "##..##.##",
+          "###....##",
+          "##..#####",
+          "#########",
+          "#########"
+        ],
+        "pieces": [
+          {
+            "id": "P1",
+            "kind": "A",
+            "bonds": "S",
+            "r": 3,
+            "c": 6
+          },
+          {
+            "id": "P2",
+            "kind": "B",
+            "bonds": "NES",
+            "r": 3,
+            "c": 3
+          },
+          {
+            "id": "P3",
+            "kind": "C",
+            "bonds": "EW",
+            "r": 2,
+            "c": 3
+          },
+          {
+            "id": "P4",
+            "kind": "C",
+            "bonds": "W",
+            "r": 4,
+            "c": 6
+          },
+          {
+            "id": "P5",
+            "kind": "D",
+            "bonds": "N",
+            "r": 4,
+            "c": 5
+          }
+        ],
+        "target": [
+          {
+            "kind": "A",
+            "bonds": "S",
+            "dr": 0,
+            "dc": 0
+          },
+          {
+            "kind": "B",
+            "bonds": "NES",
+            "dr": 1,
+            "dc": 0
+          },
+          {
+            "kind": "C",
+            "bonds": "EW",
+            "dr": 1,
+            "dc": 1
+          },
+          {
+            "kind": "C",
+            "bonds": "W",
+            "dr": 1,
+            "dc": 2
+          },
+          {
+            "kind": "D",
+            "bonds": "N",
+            "dr": 2,
+            "dc": 0
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P2",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "L"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "22d2495a7b5b373165932087a409fdf7fec11aa8f024ae786c06ea3ddf4d6db7"
+    },
+    {
+      "id": "atomix-medium-03",
+      "game_id": "atomix",
+      "tier": "medium",
+      "seed": 1467441911,
+      "difficulty_metrics": {
+        "primary": 17,
+        "num_pieces": 5,
+        "open_cells": 9,
+        "board_rows": 8,
+        "board_cols": 8
+      },
+      "payload": {
+        "rows": 8,
+        "cols": 8,
+        "walls": [
+          "########",
+          "########",
+          "####.###",
+          "####..##",
+          "#####.##",
+          "###....#",
+          "#####.##",
+          "########"
+        ],
+        "pieces": [
+          {
+            "id": "P1",
+            "kind": "A",
+            "bonds": "E",
+            "r": 4,
+            "c": 5
+          },
+          {
+            "id": "P2",
+            "kind": "A",
+            "bonds": "W",
+            "r": 5,
+            "c": 4
+          },
+          {
+            "id": "P3",
+            "kind": "B",
+            "bonds": "NESW",
+            "r": 5,
+            "c": 3
+          },
+          {
+            "id": "P4",
+            "kind": "C",
+            "bonds": "S",
+            "r": 3,
+            "c": 4
+          },
+          {
+            "id": "P5",
+            "kind": "D",
+            "bonds": "N",
+            "r": 5,
+            "c": 6
+          }
+        ],
+        "target": [
+          {
+            "kind": "C",
+            "bonds": "S",
+            "dr": 0,
+            "dc": 1
+          },
+          {
+            "kind": "A",
+            "bonds": "E",
+            "dr": 1,
+            "dc": 0
+          },
+          {
+            "kind": "B",
+            "bonds": "NESW",
+            "dr": 1,
+            "dc": 1
+          },
+          {
+            "kind": "A",
+            "bonds": "W",
+            "dr": 1,
+            "dc": 2
+          },
+          {
+            "kind": "D",
+            "bonds": "N",
+            "dr": 2,
+            "dc": 1
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "D"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "b4c4fcf74e2f07c37a84d0bebb144f7f8bbfbbbe26775a7b3f1d5a2dfc67774c"
+    },
+    {
+      "id": "atomix-medium-04",
+      "game_id": "atomix",
+      "tier": "medium",
+      "seed": 794063674,
+      "difficulty_metrics": {
+        "primary": 17,
+        "num_pieces": 6,
+        "open_cells": 9,
+        "board_rows": 9,
+        "board_cols": 9
+      },
+      "payload": {
+        "rows": 9,
+        "cols": 9,
+        "walls": [
+          "#########",
+          "#####.###",
+          "#####.###",
+          "#####.###",
+          "#####.###",
+          "####....#",
+          "#####.###",
+          "#########",
+          "#########"
+        ],
+        "pieces": [
+          {
+            "id": "P1",
+            "kind": "A",
+            "bonds": "NESW",
+            "r": 3,
+            "c": 5
+          },
+          {
+            "id": "P2",
+            "kind": "B",
+            "bonds": "E",
+            "r": 5,
+            "c": 4
+          },
+          {
+            "id": "P3",
+            "kind": "B",
+            "bonds": "S",
+            "r": 2,
+            "c": 5
+          },
+          {
+            "id": "P4",
+            "kind": "C",
+            "bonds": "EW",
+            "r": 5,
+            "c": 6
+          },
+          {
+            "id": "P5",
+            "kind": "C",
+            "bonds": "W",
+            "r": 4,
+            "c": 5
+          },
+          {
+            "id": "P6",
+            "kind": "D",
+            "bonds": "N",
+            "r": 6,
+            "c": 5
+          }
+        ],
+        "target": [
+          {
+            "kind": "B",
+            "bonds": "S",
+            "dr": 0,
+            "dc": 1
+          },
+          {
+            "kind": "B",
+            "bonds": "E",
+            "dr": 1,
+            "dc": 0
+          },
+          {
+            "kind": "A",
+            "bonds": "NESW",
+            "dr": 1,
+            "dc": 1
+          },
+          {
+            "kind": "C",
+            "bonds": "EW",
+            "dr": 1,
+            "dc": 2
+          },
+          {
+            "kind": "C",
+            "bonds": "W",
+            "dr": 1,
+            "dc": 3
+          },
+          {
+            "kind": "D",
+            "bonds": "N",
+            "dr": 2,
+            "dc": 1
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "c82c97a925c18146b3d98db629c8ced9a25802825ba8b17432a09cfe21582cdd"
+    },
+    {
+      "id": "atomix-medium-05",
+      "game_id": "atomix",
+      "tier": "medium",
+      "seed": 2573416565,
+      "difficulty_metrics": {
+        "primary": 15,
+        "num_pieces": 6,
+        "open_cells": 11,
+        "board_rows": 8,
+        "board_cols": 9
+      },
+      "payload": {
+        "rows": 8,
+        "cols": 9,
+        "walls": [
+          "#########",
+          "#########",
+          "#########",
+          "#####..##",
+          "###.#.###",
+          "###.....#",
+          "#####.#.#",
+          "#########"
+        ],
+        "pieces": [
+          {
+            "id": "P1",
+            "kind": "A",
+            "bonds": "E",
+            "r": 5,
+            "c": 6
+          },
+          {
+            "id": "P2",
+            "kind": "A",
+            "bonds": "S",
+            "r": 3,
+            "c": 5
+          },
+          {
+            "id": "P3",
+            "kind": "B",
+            "bonds": "NESW",
+            "r": 5,
+            "c": 3
+          },
+          {
+            "id": "P4",
+            "kind": "C",
+            "bonds": "N",
+            "r": 5,
+            "c": 4
+          },
+          {
+            "id": "P5",
+            "kind": "D",
+            "bonds": "EW",
+            "r": 4,
+            "c": 5
+          },
+          {
+            "id": "P6",
+            "kind": "D",
+            "bonds": "W",
+            "r": 5,
+            "c": 7
+          }
+        ],
+        "target": [
+          {
+            "kind": "A",
+            "bonds": "S",
+            "dr": 0,
+            "dc": 1
+          },
+          {
+            "kind": "A",
+            "bonds": "E",
+            "dr": 1,
+            "dc": 0
+          },
+          {
+            "kind": "B",
+            "bonds": "NESW",
+            "dr": 1,
+            "dc": 1
+          },
+          {
+            "kind": "D",
+            "bonds": "EW",
+            "dr": 1,
+            "dc": 2
+          },
+          {
+            "kind": "D",
+            "bonds": "W",
+            "dr": 1,
+            "dc": 3
+          },
+          {
+            "kind": "C",
+            "bonds": "N",
+            "dr": 2,
+            "dc": 1
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P2",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "R"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "2be034302326d8d50815fd651b5600f5faa871dc5af30d5fc7a8d3e7d2ab9656"
+    },
+    {
+      "id": "atomix-hard-01",
+      "game_id": "atomix",
+      "tier": "hard",
+      "seed": 135561494,
+      "difficulty_metrics": {
+        "primary": 27,
+        "num_pieces": 7,
+        "open_cells": 11,
+        "board_rows": 10,
+        "board_cols": 10
+      },
+      "payload": {
+        "rows": 10,
+        "cols": 10,
+        "walls": [
+          "##########",
+          "##########",
+          "#..#.#####",
+          "##...#####",
+          "##.#.#####",
+          "####.#####",
+          "####..####",
+          "##########",
+          "##########",
+          "##########"
+        ],
+        "pieces": [
+          {
+            "id": "P1",
+            "kind": "A",
+            "bonds": "N",
+            "r": 3,
+            "c": 3
+          },
+          {
+            "id": "P2",
+            "kind": "A",
+            "bonds": "N",
+            "r": 6,
+            "c": 4
+          },
+          {
+            "id": "P3",
+            "kind": "B",
+            "bonds": "NES",
+            "r": 4,
+            "c": 4
+          },
+          {
+            "id": "P4",
+            "kind": "C",
+            "bonds": "NSW",
+            "r": 3,
+            "c": 4
+          },
+          {
+            "id": "P5",
+            "kind": "D",
+            "bonds": "EW",
+            "r": 2,
+            "c": 4
+          },
+          {
+            "id": "P6",
+            "kind": "D",
+            "bonds": "S",
+            "r": 2,
+            "c": 1
+          },
+          {
+            "id": "P7",
+            "kind": "D",
+            "bonds": "S",
+            "r": 2,
+            "c": 2
+          }
+        ],
+        "target": [
+          {
+            "kind": "D",
+            "bonds": "S",
+            "dr": 0,
+            "dc": 0
+          },
+          {
+            "kind": "D",
+            "bonds": "S",
+            "dr": 0,
+            "dc": 2
+          },
+          {
+            "kind": "B",
+            "bonds": "NES",
+            "dr": 1,
+            "dc": 0
+          },
+          {
+            "kind": "D",
+            "bonds": "EW",
+            "dr": 1,
+            "dc": 1
+          },
+          {
+            "kind": "C",
+            "bonds": "NSW",
+            "dr": 1,
+            "dc": 2
+          },
+          {
+            "kind": "A",
+            "bonds": "N",
+            "dr": 2,
+            "dc": 0
+          },
+          {
+            "kind": "A",
+            "bonds": "N",
+            "dr": 2,
+            "dc": 2
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P1",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "U"
+                }
+              ]
+            }
+          },
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "U"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "08e68b247f393a637a1e94e4e91180d1dd8e97e1bf7b6f2df4a5dd8737ecd7f1"
+    },
+    {
+      "id": "atomix-hard-02",
+      "game_id": "atomix",
+      "tier": "hard",
+      "seed": 299742500,
+      "difficulty_metrics": {
+        "primary": 35,
+        "num_pieces": 8,
+        "open_cells": 10,
+        "board_rows": 9,
+        "board_cols": 10
+      },
+      "payload": {
+        "rows": 9,
+        "cols": 10,
+        "walls": [
+          "##########",
+          "##########",
+          "###.######",
+          "###...####",
+          "##..#.####",
+          "###...####",
+          "##########",
+          "##########",
+          "##########"
+        ],
+        "pieces": [
+          {
+            "id": "P1",
+            "kind": "A",
+            "bonds": "NE",
+            "r": 5,
+            "c": 3
+          },
+          {
+            "id": "P2",
+            "kind": "B",
+            "bonds": "ES",
+            "r": 3,
+            "c": 5
+          },
+          {
+            "id": "P3",
+            "kind": "B",
+            "bonds": "NW",
+            "r": 5,
+            "c": 5
+          },
+          {
+            "id": "P4",
+            "kind": "C",
+            "bonds": "NS",
+            "r": 3,
+            "c": 4
+          },
+          {
+            "id": "P5",
+            "kind": "C",
+            "bonds": "NS",
+            "r": 4,
+            "c": 3
+          },
+          {
+            "id": "P6",
+            "kind": "D",
+            "bonds": "EW",
+            "r": 4,
+            "c": 2
+          },
+          {
+            "id": "P7",
+            "kind": "D",
+            "bonds": "EW",
+            "r": 5,
+            "c": 4
+          },
+          {
+            "id": "P8",
+            "kind": "D",
+            "bonds": "SW",
+            "r": 4,
+            "c": 5
+          }
+        ],
+        "target": [
+          {
+            "kind": "B",
+            "bonds": "ES",
+            "dr": 0,
+            "dc": 0
+          },
+          {
+            "kind": "D",
+            "bonds": "EW",
+            "dr": 0,
+            "dc": 1
+          },
+          {
+            "kind": "D",
+            "bonds": "SW",
+            "dr": 0,
+            "dc": 2
+          },
+          {
+            "kind": "C",
+            "bonds": "NS",
+            "dr": 1,
+            "dc": 0
+          },
+          {
+            "kind": "C",
+            "bonds": "NS",
+            "dr": 1,
+            "dc": 2
+          },
+          {
+            "kind": "A",
+            "bonds": "NE",
+            "dr": 2,
+            "dc": 0
+          },
+          {
+            "kind": "D",
+            "bonds": "EW",
+            "dr": 2,
+            "dc": 1
+          },
+          {
+            "kind": "B",
+            "bonds": "NW",
+            "dr": 2,
+            "dc": 2
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P4",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P8",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P8",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P8",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P8",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "D"
+                }
+              ]
+            }
+          },
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P8",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P8",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P8",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "D"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "4dc37a9abddb50833780170923c66193edd58755a6ec15da7e607030525577ad"
+    },
+    {
+      "id": "atomix-hard-03",
+      "game_id": "atomix",
+      "tier": "hard",
+      "seed": 1375048168,
+      "difficulty_metrics": {
+        "primary": 26,
+        "num_pieces": 7,
+        "open_cells": 10,
+        "board_rows": 9,
+        "board_cols": 9
+      },
+      "payload": {
+        "rows": 9,
+        "cols": 9,
+        "walls": [
+          "#########",
+          "#########",
+          "#..######",
+          "#.#.#####",
+          "#....####",
+          "#.#.#####",
+          "#########",
+          "#########",
+          "#########"
+        ],
+        "pieces": [
+          {
+            "id": "P1",
+            "kind": "A",
+            "bonds": "NSW",
+            "r": 4,
+            "c": 3
+          },
+          {
+            "id": "P2",
+            "kind": "B",
+            "bonds": "NES",
+            "r": 4,
+            "c": 2
+          },
+          {
+            "id": "P3",
+            "kind": "C",
+            "bonds": "N",
+            "r": 3,
+            "c": 3
+          },
+          {
+            "id": "P4",
+            "kind": "C",
+            "bonds": "N",
+            "r": 5,
+            "c": 1
+          },
+          {
+            "id": "P5",
+            "kind": "D",
+            "bonds": "EW",
+            "r": 4,
+            "c": 1
+          },
+          {
+            "id": "P6",
+            "kind": "D",
+            "bonds": "S",
+            "r": 3,
+            "c": 1
+          },
+          {
+            "id": "P7",
+            "kind": "D",
+            "bonds": "S",
+            "r": 5,
+            "c": 3
+          }
+        ],
+        "target": [
+          {
+            "kind": "D",
+            "bonds": "S",
+            "dr": 0,
+            "dc": 0
+          },
+          {
+            "kind": "D",
+            "bonds": "S",
+            "dr": 0,
+            "dc": 2
+          },
+          {
+            "kind": "B",
+            "bonds": "NES",
+            "dr": 1,
+            "dc": 0
+          },
+          {
+            "kind": "D",
+            "bonds": "EW",
+            "dr": 1,
+            "dc": 1
+          },
+          {
+            "kind": "A",
+            "bonds": "NSW",
+            "dr": 1,
+            "dc": 2
+          },
+          {
+            "kind": "C",
+            "bonds": "N",
+            "dr": 2,
+            "dc": 0
+          },
+          {
+            "kind": "C",
+            "bonds": "N",
+            "dr": 2,
+            "dc": 2
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P1",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "R"
+                }
+              ]
+            }
+          },
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P4",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "D"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "64fb0510bf5d5d43185f770e1f766db26cb9c39805511b0d0b2288340d6420bc"
+    },
+    {
+      "id": "atomix-hard-04",
+      "game_id": "atomix",
+      "tier": "hard",
+      "seed": 1402004049,
+      "difficulty_metrics": {
+        "primary": 32,
+        "num_pieces": 7,
+        "open_cells": 10,
+        "board_rows": 9,
+        "board_cols": 10
+      },
+      "payload": {
+        "rows": 9,
+        "cols": 10,
+        "walls": [
+          "##########",
+          "#######.##",
+          "####....##",
+          "#####..###",
+          "####..####",
+          "####.#####",
+          "##########",
+          "##########",
+          "##########"
+        ],
+        "pieces": [
+          {
+            "id": "P1",
+            "kind": "A",
+            "bonds": "E",
+            "r": 4,
+            "c": 4
+          },
+          {
+            "id": "P2",
+            "kind": "A",
+            "bonds": "E",
+            "r": 4,
+            "c": 5
+          },
+          {
+            "id": "P3",
+            "kind": "A",
+            "bonds": "SW",
+            "r": 3,
+            "c": 5
+          },
+          {
+            "id": "P4",
+            "kind": "B",
+            "bonds": "ESW",
+            "r": 3,
+            "c": 6
+          },
+          {
+            "id": "P5",
+            "kind": "C",
+            "bonds": "NES",
+            "r": 2,
+            "c": 5
+          },
+          {
+            "id": "P6",
+            "kind": "D",
+            "bonds": "NW",
+            "r": 2,
+            "c": 4
+          },
+          {
+            "id": "P7",
+            "kind": "D",
+            "bonds": "NW",
+            "r": 2,
+            "c": 6
+          }
+        ],
+        "target": [
+          {
+            "kind": "A",
+            "bonds": "E",
+            "dr": 0,
+            "dc": 0
+          },
+          {
+            "kind": "B",
+            "bonds": "ESW",
+            "dr": 0,
+            "dc": 1
+          },
+          {
+            "kind": "A",
+            "bonds": "SW",
+            "dr": 0,
+            "dc": 2
+          },
+          {
+            "kind": "C",
+            "bonds": "NES",
+            "dr": 1,
+            "dc": 1
+          },
+          {
+            "kind": "D",
+            "bonds": "NW",
+            "dr": 1,
+            "dc": 2
+          },
+          {
+            "kind": "A",
+            "bonds": "E",
+            "dr": 2,
+            "dc": 0
+          },
+          {
+            "kind": "D",
+            "bonds": "NW",
+            "dr": 2,
+            "dc": 1
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "U"
+                }
+              ]
+            }
+          },
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P5",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "L"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "b950dc1fbb7a1bc9058f498b6a110f53994ff5b049d79967075784cc20cabc99"
+    },
+    {
+      "id": "atomix-hard-05",
+      "game_id": "atomix",
+      "tier": "hard",
+      "seed": 1682781131,
+      "difficulty_metrics": {
+        "primary": 26,
+        "num_pieces": 8,
+        "open_cells": 10,
+        "board_rows": 9,
+        "board_cols": 9
+      },
+      "payload": {
+        "rows": 9,
+        "cols": 9,
+        "walls": [
+          "#########",
+          "##...####",
+          "#..#.####",
+          "##...####",
+          "####.####",
+          "#########",
+          "#########",
+          "#########",
+          "#########"
+        ],
+        "pieces": [
+          {
+            "id": "P1",
+            "kind": "A",
+            "bonds": "EW",
+            "r": 1,
+            "c": 2
+          },
+          {
+            "id": "P2",
+            "kind": "A",
+            "bonds": "EW",
+            "r": 2,
+            "c": 4
+          },
+          {
+            "id": "P3",
+            "kind": "A",
+            "bonds": "SW",
+            "r": 3,
+            "c": 4
+          },
+          {
+            "id": "P4",
+            "kind": "B",
+            "bonds": "ES",
+            "r": 2,
+            "c": 1
+          },
+          {
+            "id": "P5",
+            "kind": "B",
+            "bonds": "NW",
+            "r": 3,
+            "c": 2
+          },
+          {
+            "id": "P6",
+            "kind": "C",
+            "bonds": "NS",
+            "r": 1,
+            "c": 4
+          },
+          {
+            "id": "P7",
+            "kind": "C",
+            "bonds": "NS",
+            "r": 2,
+            "c": 2
+          },
+          {
+            "id": "P8",
+            "kind": "D",
+            "bonds": "NE",
+            "r": 1,
+            "c": 3
+          }
+        ],
+        "target": [
+          {
+            "kind": "B",
+            "bonds": "ES",
+            "dr": 0,
+            "dc": 0
+          },
+          {
+            "kind": "A",
+            "bonds": "EW",
+            "dr": 0,
+            "dc": 1
+          },
+          {
+            "kind": "A",
+            "bonds": "SW",
+            "dr": 0,
+            "dc": 2
+          },
+          {
+            "kind": "C",
+            "bonds": "NS",
+            "dr": 1,
+            "dc": 0
+          },
+          {
+            "kind": "C",
+            "bonds": "NS",
+            "dr": 1,
+            "dc": 2
+          },
+          {
+            "kind": "D",
+            "bonds": "NE",
+            "dr": 2,
+            "dc": 0
+          },
+          {
+            "kind": "A",
+            "bonds": "EW",
+            "dr": 2,
+            "dc": 1
+          },
+          {
+            "kind": "B",
+            "bonds": "NW",
+            "dr": 2,
+            "dc": 2
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P5",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P8",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P8",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P2",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P7",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P8",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "D"
+                }
+              ]
+            }
+          },
+          {
+            "name": "slide",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "P4",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P8",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P5",
+                  "dir": "U"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "fc82c33e23a0ae48c0249df93a539a215ea0feeabf4ac13b101c8dff2afb3a11"
+    }
+  ]
+}

@@ -93,6 +93,7 @@ export interface LeaderboardEntry {
 
 export interface OfficialCohortGroup {
   suite_version: string;
+  suite_versions?: string[];
   rules_version: string;
   game_file_hashes: Record<string, string>;
   per_game_runs: RunRecord[];

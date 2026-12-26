@@ -550,6 +550,7 @@ def test_exporter_and_cli_leaderboard_include_agent(
     assert "Claude" in off_txt and "Codex" in off_txt and "PGB" in off_txt
     partial_sec = off_txt.split("Partial coverage", 1)[1]
     assert "[Claude]" in partial_sec and "partial-model" in partial_sec
+    assert "--resume b_off" in partial_sec
 
     assert cli.main(["leaderboard", "show", "--suite", "official", "--include-incomplete", "--data-dir", str(data_dir)]) == 0
     inc_txt = capsys.readouterr().out

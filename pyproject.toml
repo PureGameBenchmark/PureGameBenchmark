@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "puregamebench"
 version = "0.1.0"
-description = "Pure Python benchmark for multi-turn LLM reasoning across 19 games (12 core + 7 opt-in)"
+description = "Pure Python benchmark for multi-turn LLM reasoning across 22 games (12 core + 10 opt-in)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }

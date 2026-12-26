@@ -34,7 +34,12 @@ from puregamebench.display import (
     parse_display_modes,
     render_podium_ascii,
 )
-from puregamebench.storage.db import BenchmarkDB
+from puregamebench.storage.db import BenchmarkDB, check_resume_suite_mismatch
+from puregamebench.storage.eco import (
+    EcoTarget,
+    backfill_eco_runs,
+    load_eco_untested_suite,
+)
 from puregamebench.suites.loader import LoadedSuite, load_suite
 
 from puregamebench_cli.backends.base import CliBackend
@@ -171,30 +176,7 @@ def select_suite_games(
     return selected, skipped_opt_in
 
 
-def _resume_suite_mismatch(
-    db: BenchmarkDB, batch_id: str, batch_row: Mapping[str, Any], suite: LoadedSuite
-) -> str | None:
-    """Return a reason string if the reloaded suite differs from the batch's recorded suite."""
-    recorded_type = str(batch_row.get("suite_type") or "")
-    if recorded_type and suite.suite_type and recorded_type != suite.suite_type:
-        return f"suite_type changed ({recorded_type!r} -> {suite.suite_type!r})"
-    recorded_id = str(batch_row.get("suite_id") or "")
-    if recorded_id and recorded_id != suite.suite_id:
-        return f"suite_id changed ({recorded_id!r} -> {suite.suite_id!r})"
-    for run in db.query_all_runs(batch_id=batch_id):
-        gid = str(run.get("game_id") or "")
-        recorded_manifest = str(run.get("suite_manifest_hash") or "")
-        if (
-            recorded_manifest
-            and suite.manifest_hash
-            and recorded_manifest != suite.manifest_hash
-        ):
-            return f"suite manifest hash changed for game {gid!r}"
-        recorded_file = str(run.get("game_file_hash") or "")
-        current_file = str(suite.game_file_hashes.get(gid) or "")
-        if recorded_file and current_file and recorded_file != current_file:
-            return f"suite file hash changed for game {gid!r}"
-    return None
+_resume_suite_mismatch = check_resume_suite_mismatch
 
 
 def _parse_json_object(raw: Any) -> dict[str, Any]:
@@ -223,10 +205,25 @@ def _parse_json_list(raw: Any) -> list[Any]:
     return []
 
 
+def _resolve_thinking_override(args: argparse.Namespace) -> str | None:
+    """Resolve CLI ``--thinking`` / ``--effort`` into a single level."""
+    thinking = getattr(args, "thinking", None)
+    effort = getattr(args, "effort", None)
+    if effort is not None:
+        if thinking is not None and thinking != effort:
+            raise ValueError(
+                f"--thinking {thinking!r} conflicts with --effort {effort!r}."
+            )
+        return str(effort)
+    return str(thinking) if thinking is not None else None
+
+
 def _resolve_resume_targets(
     batch_row: Mapping[str, Any],
     saved_cli_args: Mapping[str, Any],
     default_effort: str,
+    *,
+    thinking_override: str | None = None,
 ) -> list[CliTarget]:
     """Reconstruct ``CliTarget`` list from saved ``cli_args_json`` or ``models_json``."""
     raw_targets = saved_cli_args.get("targets")
@@ -234,7 +231,13 @@ def _resolve_resume_targets(
         targets: list[CliTarget] = []
         for spec in raw_targets:
             if isinstance(spec, str) and spec.strip():
-                targets.append(parse_target_spec(spec.strip(), default_effort=default_effort))
+                parsed = parse_target_spec(spec.strip(), default_effort=default_effort)
+                if thinking_override is not None and parsed.effort != thinking_override:
+                    parsed = parse_target_spec(
+                        f"{parsed.backend}:{parsed.model}@{thinking_override}",
+                        default_effort=thinking_override,
+                    )
+                targets.append(parsed)
         if targets:
             return targets
 
@@ -246,7 +249,11 @@ def _resolve_resume_targets(
         model = str(entry.get("model") or "").strip()
         if not model:
             continue
-        thinking = str(entry.get("thinking") or default_effort).strip() or default_effort
+        thinking = (
+            thinking_override
+            if thinking_override is not None
+            else (str(entry.get("thinking") or default_effort).strip() or default_effort)
+        )
         backend = str(entry.get("backend") or "").strip().lower()
         if backend not in ("claude", "codex"):
             llm_type = str(entry.get("llm_type") or "").strip().lower()
@@ -400,9 +407,11 @@ def _cmd_run(args: argparse.Namespace) -> int:
         display_modes = parse_display_modes(args.display)
         tiers_filter = _parse_tiers(args.tier if args.tier is not None else "all")
         game_opts = _parse_game_opts(args.game_opt)
+        thinking_override = _resolve_thinking_override(args)
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
+    default_effort = thinking_override if thinking_override is not None else "max"
 
     if "web" in display_modes:
         try:
@@ -418,14 +427,24 @@ def _cmd_run(args: argparse.Namespace) -> int:
     )
     repo_root = paths.repo_root or Path(__file__).resolve().parents[2]
 
-    requested_games = _split_csv_args(args.games)
-    if len(requested_games) == 1 and requested_games[0].lower() == "all":
-        requested_games = []
+    raw_games = _split_csv_args(args.games)
+    explicit_all_games = len(raw_games) == 1 and raw_games[0].lower() == "all"
+    requested_games = [] if explicit_all_games else raw_games
     levels_list = _split_csv_args(args.levels)
     levels_filter = (
         None if (not levels_list or "all" in levels_list) else set(levels_list)
     )
     requested_target_specs = _split_csv_args(args.targets)
+
+    if bool(getattr(args, "eco", False)) and (
+        explicit_all_games or (not args.resume and not requested_games)
+    ):
+        print(
+            "Error: --eco requires explicit --games (e.g. --games freecell klotski minesweeper pegs); "
+            "do not omit --games or pass 'all'.",
+            file=sys.stderr,
+        )
+        return 2
 
     if not args.resume and not requested_target_specs:
         print(
@@ -444,6 +463,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             return 1
 
         suite_type: str = args.suite or "official"
+        eco_mode = bool(getattr(args, "eco", False))
         batch_row: dict[str, Any] | None = None
         saved_cli_args: dict[str, Any] = {}
 
@@ -456,20 +476,31 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 )
                 return 1
             saved_cli_args = _parse_json_object(batch_row.get("cli_args_json"))
+            if saved_cli_args.get("eco"):
+                eco_mode = True
             if args.suite is None:
                 suite_type = str(batch_row.get("suite_type") or "official")
             if not requested_games:
                 saved_games = _parse_json_list(batch_row.get("games_json"))
                 requested_games = [str(g) for g in saved_games if str(g).strip()]
+            if eco_mode and not requested_games:
+                print(
+                    "Error: --eco requires explicit --games (cannot backfill without a tested game subset).",
+                    file=sys.stderr,
+                )
+                return 2
             try:
                 if requested_target_specs:
                     targets = [
-                        parse_target_spec(spec, default_effort=args.effort)
+                        parse_target_spec(spec, default_effort=default_effort)
                         for spec in requested_target_specs
                     ]
                 else:
                     targets = _resolve_resume_targets(
-                        batch_row, saved_cli_args, args.effort
+                        batch_row,
+                        saved_cli_args,
+                        default_effort,
+                        thinking_override=thinking_override,
                     )
             except ValueError as exc:
                 print(f"Error: {exc}", file=sys.stderr)
@@ -484,7 +515,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         else:
             try:
                 targets = [
-                    parse_target_spec(spec, default_effort=args.effort)
+                    parse_target_spec(spec, default_effort=default_effort)
                     for spec in requested_target_specs
                 ]
             except ValueError as exc:
@@ -567,12 +598,26 @@ def _cmd_run(args: argparse.Namespace) -> int:
             gid: plugin.meta.default_limits for gid, plugin in plugins_by_game.items()
         }
 
-        cli_args_meta = {
+        eco_suite = None
+        if eco_mode:
+            try:
+                eco_suite = load_eco_untested_suite(
+                    loaded_suite,
+                    paths,
+                    plugins_by_game.keys(),
+                )
+            except (FileNotFoundError, ValueError) as exc:
+                print(f"Error loading suite for --eco: {exc}", file=sys.stderr)
+                return 1
+
+        cli_args_meta: dict[str, Any] = {
             "targets": [f"{t.backend}:{t.model}@{t.effort}" for t in targets],
             "level_ids_by_game": {
                 gid: [p.id for p in puzzles] for gid, puzzles in puzzles_by_game.items()
             },
         }
+        if eco_mode:
+            cli_args_meta["eco"] = True
 
         backends: dict[BackendName, CliBackend] = {
             "claude": ClaudeCodeBackend(executable=args.claude_bin),
@@ -755,6 +800,39 @@ def _cmd_run(args: argparse.Namespace) -> int:
                     )
                 return 130
 
+            if eco_mode and session_id and summary.status != "failed":
+                api_err_targets = {
+                    (m.model, m.thinking, m.llm_type)
+                    for m in summary.models
+                    for att in getattr(m, "attempts", ())
+                    if getattr(att, "terminal", None) == TerminalReason.API_ERROR
+                }
+                eco_targets = [
+                    EcoTarget(
+                        model=t.model,
+                        thinking=t.effort,
+                        llm_type=t.llm_type,
+                    )
+                    for t in targets
+                    if f"{t.backend}:{t.model}@{t.effort}" not in halted_targets
+                    and (t.model, t.effort, t.llm_type) not in api_err_targets
+                ]
+                eco_report = backfill_eco_runs(
+                    db=db,
+                    batch_id=session_id,
+                    eco_suite=eco_suite,
+                    registry=registry,
+                    targets=eco_targets,
+                )
+                if not args.quiet and (
+                    eco_report.total_written or eco_report.total_preserved
+                ):
+                    print(
+                        f"Eco mode: backfilled {eco_report.total_written} untested core "
+                        f"game run(s) with full score (preserved {eco_report.total_preserved} "
+                        "existing real complete run(s))."
+                    )
+
             if halted_targets:
                 print("Circuit breaker halted target(s):", file=sys.stderr)
                 for t_key, reason in halted_targets.items():
@@ -910,10 +988,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Target specs '<backend>:<model>[@<effort>]' (claude|cc|codex|cx); optional with --resume",
     )
     p_run.add_argument(
-        "--effort",
-        default="max",
+        "--thinking",
+        nargs="?",
+        const="max",
+        default=None,
         choices=list(VALID_EFFORTS),
-        help="Default reasoning effort level written to runs.thinking (default: max)",
+        help=(
+            "Default thinking/reasoning effort level written to runs.thinking "
+            "(none|minimal|low|medium|high|xhigh|max; default: max; "
+            "overridden per target by '@<effort>')"
+        ),
+    )
+    p_run.add_argument(
+        "--effort",
+        default=None,
+        choices=list(VALID_EFFORTS),
+        help="Alias for --thinking; default reasoning effort level written to runs.thinking (default: max)",
     )
     p_run.add_argument(
         "--suite",
@@ -964,6 +1054,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--keep-web",
         action="store_true",
         help="Keep web live server open after finish until Ctrl+C",
+    )
+    p_run.add_argument(
+        "--eco",
+        action="store_true",
+        help=(
+            "Eco mode (requires explicit --games): record untested default core games "
+            "as full-score complete runs (0 tokens/0ms) without overwriting existing real runs"
+        ),
     )
     p_run.add_argument(
         "--quiet",

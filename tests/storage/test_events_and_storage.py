@@ -1510,3 +1510,256 @@ def test_query_official_leaderboard_v2_excludes_opt_in_games_while_v1_keeps_all(
             manifest_games_by_version={"v9.9": {"cube", "bridges", "sudoku"}},
         )
         assert empty_v2["required_game_ids"] == ["cube"]
+
+
+def test_query_official_leaderboard_merges_compatible_v2_opt_in_suite_bumps(
+    tmp_path: Path,
+) -> None:
+    """v2.0 cohorts sharing core games & hashes (e.g. v1.2 -> v1.3 opt-in bump) rank together,
+    while conflicting hashes (e.g. v1.1) and explicit suite_version filters stay isolated."""
+    manifest_games = {
+        "v1.1": {"sokoban", "cube", "sudoku"},
+        "v1.2": {"sokoban", "cube", "sudoku"},
+        "v1.3": {"sokoban", "cube", "sudoku", "atomix"},
+    }
+    with BenchmarkDB(tmp_path / "benchmark.db") as db:
+        db.upsert_batch("b-v11", suite_type="official", suite_id="v1.1")
+        db.upsert_batch("b-v12", suite_type="official", suite_id="v1.2")
+        db.upsert_batch("b-v13", suite_type="official", suite_id="v1.3")
+
+        # Historical v1.1/2.0 with different hashes (9/9/9 vs 5/5/5) -> must stay isolated.
+        for gid in ("sokoban", "cube"):
+            db.upsert_run(
+                f"r-v11-{gid}",
+                batch_id="b-v11",
+                game_id=gid,
+                model="m-v11",
+                thinking="max",
+                suite_type="official",
+                suite_id="v1.1",
+                suite_version="v1.1",
+                rules_version="2.0",
+                game_file_hash=f"h999-{gid}",
+                expected_count=27,
+                total_count=27,
+                passed_count=27,
+                weighted_score=67.5,
+                max_weighted_score=67.5,
+                finished_at="2026-12-10T01:00:00Z",
+                status="complete",
+            )
+
+        # v1.2/2.0 full core models (m-old and m-rerun).
+        for model, sc in (("m-old", 35.0), ("m-rerun", 25.0)):
+            for gid in ("sokoban", "cube"):
+                db.upsert_run(
+                    f"r-v12-{model}-{gid}",
+                    batch_id="b-v12",
+                    game_id=gid,
+                    model=model,
+                    thinking="max",
+                    suite_type="official",
+                    suite_id="v1.2",
+                    suite_version="v1.2",
+                    rules_version="2.0",
+                    game_file_hash=f"h555-{gid}",
+                    expected_count=15,
+                    total_count=15,
+                    passed_count=12,
+                    weighted_score=sc,
+                    max_weighted_score=37.5,
+                    finished_at="2026-12-20T01:00:00Z",
+                    status="complete",
+                )
+
+        # v1.3/2.0: partial new model (sokoban only) + newer rerun of m-rerun on cube + opt-in atomix.
+        db.upsert_run(
+            "r-v13-new-sok",
+            batch_id="b-v13",
+            game_id="sokoban",
+            model="m-new",
+            thinking="max",
+            suite_type="official",
+            suite_id="v1.3",
+            suite_version="v1.3",
+            rules_version="2.0",
+            game_file_hash="h555-sokoban",
+            expected_count=15,
+            total_count=15,
+            passed_count=10,
+            weighted_score=20.0,
+            max_weighted_score=37.5,
+            finished_at="2026-12-25T10:00:00Z",
+            status="complete",
+        )
+        db.upsert_run(
+            "r-v13-rerun-cube",
+            batch_id="b-v13",
+            game_id="cube",
+            model="m-rerun",
+            thinking="max",
+            suite_type="official",
+            suite_id="v1.3",
+            suite_version="v1.3",
+            rules_version="2.0",
+            game_file_hash="h555-cube",
+            expected_count=15,
+            total_count=15,
+            passed_count=15,
+            weighted_score=37.5,
+            max_weighted_score=37.5,
+            finished_at="2026-12-25T11:00:00Z",
+            status="complete",
+        )
+        db.upsert_run(
+            "r-v13-atomix",
+            batch_id="b-v13",
+            game_id="atomix",
+            model="m-optin",
+            thinking="max",
+            suite_type="official",
+            suite_id="v1.3",
+            suite_version="v1.3",
+            rules_version="2.0",
+            game_file_hash="h555-atomix",
+            expected_count=15,
+            total_count=15,
+            passed_count=15,
+            weighted_score=37.5,
+            max_weighted_score=37.5,
+            finished_at="2026-12-25T12:00:00Z",
+            status="complete",
+        )
+        db.flush()
+
+        merged = db.query_official_leaderboard(manifest_games_by_version=manifest_games)
+        assert len(merged["groups"]) == 2
+        primary = merged["groups"][0]
+        assert primary["suite_version"] == "v1.3"
+        assert primary["suite_versions"] == ["v1.2", "v1.3"]
+        assert primary["required_game_ids"] == ["cube", "sokoban"]
+        # m-old (35+35=70) ranks #1; m-rerun (25 from v1.2 + 37.5 from v1.3 = 62.5) ranks #2.
+        assert [(e["model"], e["weighted_score"]) for e in merged["leaderboard"]] == [
+            ("m-old", 70.0),
+            ("m-rerun", 62.5),
+        ]
+        # m-new (1/2) appears in partial_leaderboard; m-optin (atomix only) does not pollute board.
+        assert [e["model"] for e in merged["partial_leaderboard"]] == ["m-new"]
+        # v1.1 with conflicting hashes stays strictly isolated in groups[1].
+        assert merged["groups"][1]["suite_version"] == "v1.1"
+        assert [e["model"] for e in merged["groups"][1]["leaderboard"]] == ["m-v11"]
+
+        # Explicit suite_version filter still isolates v1.2 strictly.
+        v12_only = db.query_official_leaderboard(
+            suite_version="v1.2", manifest_games_by_version=manifest_games
+        )
+        assert [(e["model"], e["weighted_score"]) for e in v12_only["leaderboard"]] == [
+            ("m-old", 70.0),
+            ("m-rerun", 50.0),
+        ]
+        assert v12_only["partial_leaderboard"] == []
+
+
+def test_query_official_leaderboard_opt_in_only_v13_attaches_and_disjoint_v2_stays_isolated(
+    tmp_path: Path,
+) -> None:
+    """Opt-in-only v1.3 run attaches to compatible v1.2 cohort; unrelated disjoint v2 suites stay separate."""
+    manifest_games = {
+        "v1.2": {"sokoban", "cube"},
+        "v1.3": {"sokoban", "cube", "atomix"},
+    }
+    with BenchmarkDB(tmp_path / "benchmark.db") as db:
+        db.upsert_batch("b1", suite_type="official", suite_id="v1.2")
+        db.upsert_batch("b2", suite_type="official", suite_id="v1.3")
+        for gid in ("sokoban", "cube"):
+            db.upsert_run(
+                f"r-v12-{gid}",
+                batch_id="b1",
+                game_id=gid,
+                model="m-core",
+                thinking="max",
+                suite_type="official",
+                suite_id="v1.2",
+                suite_version="v1.2",
+                rules_version="2.0",
+                game_file_hash=f"h-{gid}",
+                expected_count=15,
+                total_count=15,
+                passed_count=15,
+                weighted_score=37.5,
+                max_weighted_score=37.5,
+                finished_at="2026-12-20T01:00:00Z",
+                status="complete",
+            )
+        # Only an opt-in game ran on v1.3 -> must not displace v1.2 with an empty cohort.
+        db.upsert_run(
+            "r-v13-atomix-only",
+            batch_id="b2",
+            game_id="atomix",
+            model="m-optin",
+            thinking="max",
+            suite_type="official",
+            suite_id="v1.3",
+            suite_version="v1.3",
+            rules_version="2.0",
+            game_file_hash="h-atomix",
+            expected_count=15,
+            total_count=15,
+            passed_count=15,
+            weighted_score=37.5,
+            max_weighted_score=37.5,
+            finished_at="2026-12-25T15:00:00Z",
+            status="complete",
+        )
+        db.flush()
+
+        board = db.query_official_leaderboard(manifest_games_by_version=manifest_games)
+        assert len(board["groups"]) == 1
+        assert board["groups"][0]["suite_versions"] == ["v1.2", "v1.3"]
+        assert [e["model"] for e in board["leaderboard"]] == ["m-core"]
+
+    # Without manifest_games_by_version and with disjoint core games, different suite_versions stay isolated.
+    with BenchmarkDB(tmp_path / "disjoint.db") as db2:
+        db2.upsert_batch("b1", suite_type="official", suite_id="v0.1")
+        db2.upsert_batch("b2", suite_type="official", suite_id="v0.2")
+        db2.upsert_run(
+            "r-a",
+            batch_id="b1",
+            game_id="sokoban",
+            model="m1",
+            thinking="max",
+            suite_type="official",
+            suite_id="v0.1",
+            suite_version="v0.1",
+            rules_version="2.0",
+            game_file_hash="h-sok",
+            expected_count=15,
+            total_count=15,
+            passed_count=15,
+            weighted_score=37.5,
+            max_weighted_score=37.5,
+            finished_at="2026-12-20T01:00:00Z",
+            status="complete",
+        )
+        db2.upsert_run(
+            "r-b",
+            batch_id="b2",
+            game_id="cube",
+            model="m1",
+            thinking="max",
+            suite_type="official",
+            suite_id="v0.2",
+            suite_version="v0.2",
+            rules_version="2.0",
+            game_file_hash="h-cube",
+            expected_count=15,
+            total_count=15,
+            passed_count=15,
+            weighted_score=37.5,
+            max_weighted_score=37.5,
+            finished_at="2026-12-21T01:00:00Z",
+            status="complete",
+        )
+        db2.flush()
+        disjoint_board = db2.query_official_leaderboard()
+        assert len(disjoint_board["groups"]) == 2
