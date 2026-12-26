@@ -104,9 +104,8 @@ class RuleStore:
 
         return deleted_ids, added_texts, notices
 
-    def carry_over(self, next_level: int) -> None:
+    def carry_over(self) -> None:
         """Preserve every rule verbatim across level transitions, marking ``carried=True``."""
-        _ = next_level
         for entry in self.rules:
             entry.carried = True
 

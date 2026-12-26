@@ -1162,5 +1162,117 @@ def test_v2_custom_suite_incomplete_query_and_manifest_roster_export(
     assert idx["custom"]["suites"][0]["leaderboard"][0]["oae_std"] == pytest.approx(14.1421, abs=1e-3)
 
 
+def test_v2_default_benchmark_version_and_exporter_resume_dedup_and_meta_truncation(
+    tmp_path: Path,
+) -> None:
+    import json
+    from puregamebench.storage.exporter import export_static_site
+    from puregamebench.storage.replay import DEFAULT_EXCERPT_LIMIT
+
+    db_path = tmp_path / "benchmark_v2.db"
+    replays_dir = tmp_path / "replays"
+    replays_dir.mkdir()
+    web_dist = tmp_path / "web_dist"
+    web_dist.mkdir()
+    (web_dist / "index.html").write_text("<html></html>", encoding="utf-8")
+    site_v2 = tmp_path / "site_v2"
+
+    with BenchmarkDB(db_path, benchmark_ver=2) as db:
+        conn = sqlite3.connect(db_path)
+        try:
+            col_defaults = {
+                row[1]: row[4]
+                for row in conn.execute("PRAGMA table_info(runs);").fetchall()
+            }
+        finally:
+            conn.close()
+        assert col_defaults["benchmark_version"] == "2"
+
+        db.upsert_batch("b_res", suite_type="official", suite_id="official", status="complete")
+        # Omitting benchmark_version on a v2 DB must default to 2 (not 1).
+        db.upsert_run(
+            "v2_r1",
+            batch_id="b_res",
+            game_id="sokoban",
+            model="m1",
+            llm_type="openai_completion",
+            thinking="none",
+            suite_type="official",
+            suite_id="official",
+            suite_version="v2.0",
+            rules_version="v2-oae-1.0",
+            game_file_hash="h_soko",
+            suite_manifest_hash="mh1",
+            is_complete=True,
+            status="complete",
+            passed_count=1,
+            total_count=1,
+            weighted_score=80.0,
+            max_weighted_score=100.0,
+            oae_score=80.0,
+            stop_reason="game_won",
+        )
+        runs = db.query_all_runs(batch_id="b_res")
+        assert runs[0]["benchmark_version"] == 2
+
+        # Record superseded interrupted attempt + resumed winning attempt for same (run_id, level_id).
+        db.record_attempt(
+            "v2_att_old",
+            run_id="v2_r1",
+            game_id="sokoban",
+            level_id="hard-01",
+            puzzle_hash="ph1",
+            tier="hard",
+            passed=False,
+            score=0.0,
+            terminal="interrupted",
+            level_index=1,
+            ref_steps=10,
+            oae_efficiency=0.0,
+            started_at="2026-12-26T01:00:00.000Z",
+            finished_at="2026-12-26T01:01:00.000Z",
+        )
+        db.record_attempt(
+            "v2_att_new",
+            run_id="v2_r1",
+            game_id="sokoban",
+            level_id="hard-01",
+            puzzle_hash="ph1",
+            tier="hard",
+            passed=True,
+            score=80.0,
+            terminal="solved",
+            level_index=1,
+            ref_steps=10,
+            oae_efficiency=0.8,
+            started_at="2026-12-26T01:02:00.000Z",
+            finished_at="2026-12-26T01:03:00.000Z",
+        )
+        (replays_dir / "v2_att_old.json").write_text(
+            json.dumps({"attempt_id": "v2_att_old", "reflections": []}), encoding="utf-8"
+        )
+        (replays_dir / "v2_att_new.json").write_text(
+            json.dumps(
+                {
+                    "attempt_id": "v2_att_new",
+                    "reflections": [{"call_idx": 1, "meta": "X" * (DEFAULT_EXCERPT_LIMIT + 500)}],
+                    "turns": [{"turn_idx": 1, "tool_calls": [{"result": "Y" * (DEFAULT_EXCERPT_LIMIT + 500)}]}],
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        export_static_site(db, replays_dir, web_dist, site_v2, benchmark_ver=2)
+
+    idx = json.loads((site_v2 / "data" / "index.json").read_text(encoding="utf-8"))
+    assert [a["attempt_id"] for a in idx["attempts_index"]] == ["v2_att_new"]
+    assert not (site_v2 / "data" / "replays" / "v2_att_old.json").exists()
+    exported_new = json.loads(
+        (site_v2 / "data" / "replays" / "v2_att_new.json").read_text(encoding="utf-8")
+    )
+    assert len(exported_new["reflections"][0]["meta"]) == DEFAULT_EXCERPT_LIMIT
+    assert len(exported_new["turns"][0]["tool_calls"][0]["result"]) == DEFAULT_EXCERPT_LIMIT
+
+
 
 

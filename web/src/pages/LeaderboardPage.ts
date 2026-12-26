@@ -3,6 +3,7 @@ import { renderPassRateHeatmap } from "../components/efficiencyChart.ts";
 import {
   agentBadgeHtml,
   escHtml,
+  formatCount,
   formatDurationMs,
   formatTokens,
   renderAggregatedLeaderboardTable,
@@ -40,9 +41,42 @@ function sampleStdDdof1(nums: readonly number[]): number | null {
   return Math.sqrt(variance);
 }
 
-function aggregateRunsFrontendV2(runs: readonly RunRecord[]): LeaderboardEntry[] {
+const V2_CORE_GAME_IDS: readonly string[] = [
+  "blackbox",
+  "bridge_lab",
+  "cube",
+  "freecell",
+  "guess",
+  "klotski",
+  "loopy",
+  "minesweeper",
+  "pattern",
+  "pegs",
+  "sokoban",
+  "tangram",
+];
+
+const V2_OPT_IN_GAME_IDS: readonly string[] = [
+  "atomix",
+  "baba_is_you",
+  "bridges",
+  "dominosa",
+  "flip",
+  "kakuro",
+  "marble_run",
+  "rush_hour",
+  "sudoku",
+  "yinyang",
+];
+
+const V2_OPT_IN_GAME_SET = new Set<string>(V2_OPT_IN_GAME_IDS);
+
+function aggregateRunsFrontendV2(
+  runs: readonly RunRecord[],
+  includeOptIn = false,
+): LeaderboardEntry[] {
   const completedRuns = [...runs]
-    .filter((r) => r.is_complete)
+    .filter((r) => r.is_complete && (includeOptIn || !V2_OPT_IN_GAME_SET.has(r.game_id)))
     .sort((a, b) => {
       const fa = a.finished_at ?? "";
       const fb = b.finished_at ?? "";
@@ -237,10 +271,10 @@ function aggregateRunsFrontendV2(runs: readonly RunRecord[]): LeaderboardEntry[]
 
 export function aggregateRunsFrontend(
   runs: readonly RunRecord[],
-  options: { benchmarkVersion?: 1 | 2 } = {},
+  options: { benchmarkVersion?: 1 | 2; includeOptIn?: boolean } = {},
 ): LeaderboardEntry[] {
   if (options.benchmarkVersion === 2) {
-    return aggregateRunsFrontendV2(runs);
+    return aggregateRunsFrontendV2(runs, Boolean(options.includeOptIn));
   }
   const latestPerGame = new Map<string, RunRecord>();
   const sortedRuns = [...runs].sort((a, b) => {
@@ -412,11 +446,6 @@ function oaeCellColor(oaeScore: number): string {
   return "rgba(239, 68, 68, 0.22)";
 }
 
-function formatLevelCount(n: number): string {
-  if (!Number.isFinite(n)) return "0";
-  return Number.isInteger(n) ? String(n) : n.toFixed(1);
-}
-
 function renderV2OaeMatrix(
   container: HTMLElement,
   entries: readonly LeaderboardEntry[],
@@ -449,7 +478,7 @@ function renderV2OaeMatrix(
             typeof run.oae_std === "number" && Number.isFinite(run.oae_std)
               ? ` ±${run.oae_std.toFixed(2)}`
               : "";
-          const passedText = `${formatLevelCount(run.passed_count)}/${formatLevelCount(run.total_count)}`;
+          const passedText = `${formatCount(run.passed_count)}/${formatCount(run.total_count)}`;
           const tip = `${entry.model} [${agent}] (${entry.thinking}) · ${g.name}: ${oae.toFixed(2)}${stdText} OAE · ${passedText}`;
           return `<td class="hm-cell" style="background:${oaeCellColor(oae)}">
             <a class="hm-link" href="#/runs/${encodeURIComponent(run.run_id)}" title="${escHtml(tip)}">
@@ -603,6 +632,12 @@ export function renderLeaderboardData(root: HTMLElement, data: StaticIndexData):
       if (!r.is_complete) return false;
       if (!cohortVersions.has(r.suite_version)) return false;
       if (r.rules_version !== activeCohort.rules_version) return false;
+      if (
+        activeCohort.suite_manifest_hash &&
+        r.suite_manifest_hash !== activeCohort.suite_manifest_hash
+      ) {
+        return false;
+      }
       const cohortHashes = activeCohort.game_file_hashes;
       if (Object.keys(cohortHashes).length > 0) {
         if (!Object.prototype.hasOwnProperty.call(cohortHashes, r.game_id)) {
@@ -637,9 +672,20 @@ export function renderLeaderboardData(root: HTMLElement, data: StaticIndexData):
     filteredRuns = data.runs.filter(
       (r) => r.suite_type === "official" && r.is_complete,
     );
-    entries = aggregateRunsFrontend(filteredRuns, {
-      benchmarkVersion: isV2 ? 2 : 1,
-    });
+    if (isV2) {
+      const requiredCore =
+        data.official?.required_game_ids && data.official.required_game_ids.length > 0
+          ? data.official.required_game_ids
+          : V2_CORE_GAME_IDS;
+      const split = partitionByCoverage(
+        aggregateRunsFrontend(filteredRuns, { benchmarkVersion: 2 }),
+        requiredCore,
+      );
+      entries = split.full;
+      partialEntries = split.partial;
+    } else {
+      entries = aggregateRunsFrontend(filteredRuns, { benchmarkVersion: 1 });
+    }
   }
 
   const optInGameIds = isV2
@@ -653,13 +699,8 @@ export function renderLeaderboardData(root: HTMLElement, data: StaticIndexData):
       ? optInRaw
       : optInGameIds.length > 0
         ? aggregateRunsFrontend(
-            data.runs.filter(
-              (r) =>
-                r.suite_type === "official" &&
-                r.is_complete &&
-                optInGameIds.includes(r.game_id),
-            ),
-            { benchmarkVersion: 2 },
+            filteredRuns.filter((r) => optInGameIds.includes(r.game_id)),
+            { benchmarkVersion: 2, includeOptIn: true },
           )
         : []
     : [];
@@ -732,7 +773,7 @@ export function renderLeaderboardData(root: HTMLElement, data: StaticIndexData):
       ? `
         <section class="panel" id="lb-opt-in-panel">
           <div class="panel-head">
-            <h3>Opt-In Expansion Games (${optInGameIds.length || 10})</h3>
+            <h3>Opt-In Games (${optInGameIds.length || 10})</h3>
             <span class="muted">Reported independently; excluded from the 12 Core OAE mean</span>
           </div>
           ${optInChipsHtml ? `<div class="opt-in-chips">${optInChipsHtml}</div>` : ""}

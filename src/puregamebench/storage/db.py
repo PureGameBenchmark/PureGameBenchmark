@@ -172,7 +172,7 @@ CREATE INDEX IF NOT EXISTS idx_attempts_lookup
 
 
 _RUNS_MIGRATION_COLUMNS: tuple[tuple[str, str], ...] = (
-    ("benchmark_version", "INTEGER NOT NULL DEFAULT 1"),
+    ("benchmark_version", "INTEGER NOT NULL DEFAULT 2"),
     ("seed", "INTEGER NOT NULL DEFAULT 0"),
     ("oae_score", "REAL NOT NULL DEFAULT 0"),
     ("reflection_calls", "INTEGER NOT NULL DEFAULT 0"),
@@ -1189,9 +1189,13 @@ class BenchmarkDB:
                 )
                 self._benchmark_ver = 2 if enable_v2 else 1
                 if enable_v2:
+                    added_benchmark_ver = "benchmark_version" not in run_cols
                     for col, spec in _RUNS_MIGRATION_COLUMNS:
                         if col not in run_cols:
                             conn.execute(f"ALTER TABLE runs ADD COLUMN {col} {spec};")
+                    if added_benchmark_ver:
+                        # Preserve any pre-existing v1 rows when migrating a legacy DB.
+                        conn.execute("UPDATE runs SET benchmark_version = 1;")
                     for col, spec in _ATTEMPTS_MIGRATION_COLUMNS:
                         if col not in attempt_cols:
                             conn.execute(
@@ -1427,40 +1431,42 @@ class BenchmarkDB:
     ) -> None:
         self._enqueue(
             self._do_upsert_run,
-            run_id,
-            batch_id,
-            game_id,
-            model,
-            llm_type,
-            thinking,
-            suite_type,
-            suite_id,
-            suite_version,
-            rules_version,
-            game_file_hash,
-            suite_manifest_hash,
-            expected_count,
-            is_complete,
-            started_at,
-            finished_at,
-            status,
-            passed_count,
-            total_count,
-            weighted_score,
-            max_weighted_score,
-            total_input_tokens,
-            cache_read_tokens,
-            cache_creation_tokens,
-            total_output_tokens,
-            total_duration_ms,
-            total_steps,
-            truncated_levels,
-            benchmark_version,
-            seed,
-            oae_score,
-            reflection_calls,
-            stop_reason,
-            episode_state_json,
+            {
+                "run_id": run_id,
+                "batch_id": batch_id,
+                "game_id": game_id,
+                "model": model,
+                "llm_type": llm_type,
+                "thinking": thinking,
+                "suite_type": suite_type,
+                "suite_id": suite_id,
+                "suite_version": suite_version,
+                "rules_version": rules_version,
+                "game_file_hash": game_file_hash,
+                "suite_manifest_hash": suite_manifest_hash,
+                "expected_count": expected_count,
+                "is_complete": is_complete,
+                "started_at": started_at,
+                "finished_at": finished_at,
+                "status": status,
+                "passed_count": passed_count,
+                "total_count": total_count,
+                "weighted_score": weighted_score,
+                "max_weighted_score": max_weighted_score,
+                "total_input_tokens": total_input_tokens,
+                "cache_read_tokens": cache_read_tokens,
+                "cache_creation_tokens": cache_creation_tokens,
+                "total_output_tokens": total_output_tokens,
+                "total_duration_ms": total_duration_ms,
+                "total_steps": total_steps,
+                "truncated_levels": truncated_levels,
+                "benchmark_version": benchmark_version,
+                "seed": seed,
+                "oae_score": oae_score,
+                "reflection_calls": reflection_calls,
+                "stop_reason": stop_reason,
+                "episode_state_json": episode_state_json,
+            },
         )
 
     def _has_bad_attempt(self, conn: sqlite3.Connection, run_id: str) -> bool:
@@ -1485,41 +1491,13 @@ class BenchmarkDB:
     def _do_upsert_run(
         self,
         conn: sqlite3.Connection,
-        run_id: str,
-        batch_id: str,
-        game_id: str,
-        model: str,
-        llm_type: str | None,
-        thinking: str | None,
-        suite_type: str | None,
-        suite_id: str | None,
-        suite_version: str | None,
-        rules_version: str | None,
-        game_file_hash: str | None,
-        suite_manifest_hash: str | None,
-        expected_count: int | None,
-        is_complete: bool | None,
-        started_at: str | None,
-        finished_at: str | None,
-        status: str,
-        passed_count: int,
-        total_count: int,
-        weighted_score: float,
-        max_weighted_score: float,
-        total_input_tokens: int,
-        cache_read_tokens: int,
-        cache_creation_tokens: int,
-        total_output_tokens: int,
-        total_duration_ms: int,
-        total_steps: int,
-        truncated_levels: int,
-        benchmark_version: int | None,
-        seed: int | None,
-        oae_score: float | None,
-        reflection_calls: int | None,
-        stop_reason: str | None,
-        episode_state_json: str | None,
+        payload: dict[str, Any],
     ) -> None:
+        run_id = payload["run_id"]
+        expected_count = payload["expected_count"]
+        is_complete = payload["is_complete"]
+        total_count = payload["total_count"]
+        started_at = payload["started_at"]
         if expected_count is not None:
             self._expected_counts[run_id] = expected_count
         eff_expected = (
@@ -1541,202 +1519,130 @@ class BenchmarkDB:
             computed_complete = False
 
         insert_started = started_at or _utc_now_iso()
+        cols = [
+            "run_id", "batch_id", "game_id", "model", "llm_type", "thinking",
+            "suite_type", "suite_id", "suite_version", "rules_version",
+            "game_file_hash", "suite_manifest_hash", "is_complete",
+            "started_at", "finished_at", "status",
+            "passed_count", "total_count", "weighted_score", "max_weighted_score",
+            "total_input_tokens", "cache_read_tokens", "cache_creation_tokens",
+            "total_output_tokens", "total_duration_ms", "total_steps", "truncated_levels",
+        ]
+        insert_vals: list[Any] = [
+            run_id,
+            payload["batch_id"],
+            payload["game_id"],
+            payload["model"],
+            payload["llm_type"] or "",
+            payload["thinking"] or "none",
+            payload["suite_type"] or "official",
+            payload["suite_id"] or "",
+            payload["suite_version"] or "",
+            payload["rules_version"] or "",
+            payload["game_file_hash"] or "",
+            payload["suite_manifest_hash"] or "",
+            1 if computed_complete else 0,
+            insert_started,
+            payload["finished_at"],
+            payload["status"],
+            payload["passed_count"],
+            total_count,
+            payload["weighted_score"],
+            payload["max_weighted_score"],
+            payload["total_input_tokens"],
+            payload["cache_read_tokens"],
+            payload["cache_creation_tokens"],
+            payload["total_output_tokens"],
+            payload["total_duration_ms"],
+            payload["total_steps"],
+            payload["truncated_levels"],
+        ]
+        updates = [
+            "batch_id = excluded.batch_id",
+            "game_id = excluded.game_id",
+            "model = excluded.model",
+            "llm_type = COALESCE(?, runs.llm_type)",
+            "thinking = COALESCE(?, runs.thinking)",
+            "suite_type = COALESCE(?, runs.suite_type)",
+            "suite_id = COALESCE(?, runs.suite_id)",
+            "suite_version = COALESCE(?, runs.suite_version)",
+            "rules_version = COALESCE(?, runs.rules_version)",
+            "game_file_hash = COALESCE(?, runs.game_file_hash)",
+            "suite_manifest_hash = COALESCE(?, runs.suite_manifest_hash)",
+            "is_complete = excluded.is_complete",
+            "started_at = COALESCE(?, runs.started_at)",
+            "finished_at = COALESCE(excluded.finished_at, runs.finished_at)",
+            "status = excluded.status",
+            "passed_count = excluded.passed_count",
+            "total_count = excluded.total_count",
+            "weighted_score = excluded.weighted_score",
+            "max_weighted_score = excluded.max_weighted_score",
+            "total_input_tokens = excluded.total_input_tokens",
+            "cache_read_tokens = excluded.cache_read_tokens",
+            "cache_creation_tokens = excluded.cache_creation_tokens",
+            "total_output_tokens = excluded.total_output_tokens",
+            "total_duration_ms = excluded.total_duration_ms",
+            "total_steps = excluded.total_steps",
+            "truncated_levels = excluded.truncated_levels",
+        ]
+        update_vals: list[Any] = [
+            payload["llm_type"],
+            payload["thinking"],
+            payload["suite_type"],
+            payload["suite_id"],
+            payload["suite_version"],
+            payload["rules_version"],
+            payload["game_file_hash"],
+            payload["suite_manifest_hash"],
+            started_at,
+        ]
         if self._benchmark_ver == 2:
-            conn.execute(
-                """
-                INSERT INTO runs (
-                    run_id, batch_id, game_id, model, llm_type, thinking,
-                    suite_type, suite_id, suite_version, rules_version,
-                    game_file_hash, suite_manifest_hash, is_complete,
-                    started_at, finished_at, status,
-                    passed_count, total_count, weighted_score, max_weighted_score,
-                    total_input_tokens, cache_read_tokens, cache_creation_tokens,
-                    total_output_tokens, total_duration_ms, total_steps, truncated_levels,
-                    benchmark_version, seed, oae_score, reflection_calls,
-                    stop_reason, episode_state_json
-                ) VALUES (
-                    ?, ?, ?, ?, ?, ?,
-                    ?, ?, ?, ?,
-                    ?, ?, ?,
-                    ?, ?, ?,
-                    ?, ?, ?, ?,
-                    ?, ?, ?,
-                    ?, ?, ?, ?,
-                    ?, ?, ?, ?,
-                    ?, ?
-                )
-                ON CONFLICT(run_id) DO UPDATE SET
-                    batch_id = excluded.batch_id,
-                    game_id = excluded.game_id,
-                    model = excluded.model,
-                    llm_type = COALESCE(?, runs.llm_type),
-                    thinking = COALESCE(?, runs.thinking),
-                    suite_type = COALESCE(?, runs.suite_type),
-                    suite_id = COALESCE(?, runs.suite_id),
-                    suite_version = COALESCE(?, runs.suite_version),
-                    rules_version = COALESCE(?, runs.rules_version),
-                    game_file_hash = COALESCE(?, runs.game_file_hash),
-                    suite_manifest_hash = COALESCE(?, runs.suite_manifest_hash),
-                    is_complete = excluded.is_complete,
-                    started_at = COALESCE(?, runs.started_at),
-                    finished_at = COALESCE(excluded.finished_at, runs.finished_at),
-                    status = excluded.status,
-                    passed_count = excluded.passed_count,
-                    total_count = excluded.total_count,
-                    weighted_score = excluded.weighted_score,
-                    max_weighted_score = excluded.max_weighted_score,
-                    total_input_tokens = excluded.total_input_tokens,
-                    cache_read_tokens = excluded.cache_read_tokens,
-                    cache_creation_tokens = excluded.cache_creation_tokens,
-                    total_output_tokens = excluded.total_output_tokens,
-                    total_duration_ms = excluded.total_duration_ms,
-                    total_steps = excluded.total_steps,
-                    truncated_levels = excluded.truncated_levels,
-                    benchmark_version = COALESCE(?, runs.benchmark_version),
-                    seed = COALESCE(?, runs.seed),
-                    oae_score = COALESCE(?, runs.oae_score),
-                    reflection_calls = COALESCE(?, runs.reflection_calls),
-                    stop_reason = COALESCE(?, runs.stop_reason),
-                    episode_state_json = COALESCE(?, runs.episode_state_json);
-                """,
-                (
-                    run_id,
-                    batch_id,
-                    game_id,
-                    model,
-                    llm_type or "",
-                    thinking or "none",
-                    suite_type or "official",
-                    suite_id or "",
-                    suite_version or "",
-                    rules_version or "",
-                    game_file_hash or "",
-                    suite_manifest_hash or "",
-                    1 if computed_complete else 0,
-                    insert_started,
-                    finished_at,
-                    status,
-                    passed_count,
-                    total_count,
-                    weighted_score,
-                    max_weighted_score,
-                    total_input_tokens,
-                    cache_read_tokens,
-                    cache_creation_tokens,
-                    total_output_tokens,
-                    total_duration_ms,
-                    total_steps,
-                    truncated_levels,
-                    1 if benchmark_version is None else int(benchmark_version),
+            bv = payload["benchmark_version"]
+            seed = payload["seed"]
+            oae_score = payload["oae_score"]
+            reflection_calls = payload["reflection_calls"]
+            stop_reason = payload["stop_reason"]
+            episode_state_json = payload["episode_state_json"]
+            cols.extend(
+                [
+                    "benchmark_version",
+                    "seed",
+                    "oae_score",
+                    "reflection_calls",
+                    "stop_reason",
+                    "episode_state_json",
+                ]
+            )
+            insert_vals.extend(
+                [
+                    self._benchmark_ver if bv is None else int(bv),
                     0 if seed is None else int(seed),
                     0.0 if oae_score is None else float(oae_score),
                     0 if reflection_calls is None else int(reflection_calls),
                     stop_reason,
                     episode_state_json,
-                    llm_type,
-                    thinking,
-                    suite_type,
-                    suite_id,
-                    suite_version,
-                    rules_version,
-                    game_file_hash,
-                    suite_manifest_hash,
-                    started_at,
-                    benchmark_version,
-                    seed,
-                    oae_score,
-                    reflection_calls,
-                    stop_reason,
-                    episode_state_json,
-                ),
+                ]
             )
-            return
-        conn.execute(
-            """
-            INSERT INTO runs (
-                run_id, batch_id, game_id, model, llm_type, thinking,
-                suite_type, suite_id, suite_version, rules_version,
-                game_file_hash, suite_manifest_hash, is_complete,
-                started_at, finished_at, status,
-                passed_count, total_count, weighted_score, max_weighted_score,
-                total_input_tokens, cache_read_tokens, cache_creation_tokens,
-                total_output_tokens, total_duration_ms, total_steps, truncated_levels
-            ) VALUES (
-                ?, ?, ?, ?, ?, ?,
-                ?, ?, ?, ?,
-                ?, ?, ?,
-                ?, ?, ?,
-                ?, ?, ?, ?,
-                ?, ?, ?,
-                ?, ?, ?, ?
+            updates.extend(
+                [
+                    "benchmark_version = COALESCE(?, runs.benchmark_version)",
+                    "seed = COALESCE(?, runs.seed)",
+                    "oae_score = COALESCE(?, runs.oae_score)",
+                    "reflection_calls = COALESCE(?, runs.reflection_calls)",
+                    "stop_reason = COALESCE(?, runs.stop_reason)",
+                    "episode_state_json = COALESCE(?, runs.episode_state_json)",
+                ]
             )
-            ON CONFLICT(run_id) DO UPDATE SET
-                batch_id = excluded.batch_id,
-                game_id = excluded.game_id,
-                model = excluded.model,
-                llm_type = COALESCE(?, runs.llm_type),
-                thinking = COALESCE(?, runs.thinking),
-                suite_type = COALESCE(?, runs.suite_type),
-                suite_id = COALESCE(?, runs.suite_id),
-                suite_version = COALESCE(?, runs.suite_version),
-                rules_version = COALESCE(?, runs.rules_version),
-                game_file_hash = COALESCE(?, runs.game_file_hash),
-                suite_manifest_hash = COALESCE(?, runs.suite_manifest_hash),
-                is_complete = excluded.is_complete,
-                started_at = COALESCE(?, runs.started_at),
-                finished_at = COALESCE(excluded.finished_at, runs.finished_at),
-                status = excluded.status,
-                passed_count = excluded.passed_count,
-                total_count = excluded.total_count,
-                weighted_score = excluded.weighted_score,
-                max_weighted_score = excluded.max_weighted_score,
-                total_input_tokens = excluded.total_input_tokens,
-                cache_read_tokens = excluded.cache_read_tokens,
-                cache_creation_tokens = excluded.cache_creation_tokens,
-                total_output_tokens = excluded.total_output_tokens,
-                total_duration_ms = excluded.total_duration_ms,
-                total_steps = excluded.total_steps,
-                truncated_levels = excluded.truncated_levels;
-            """,
-            (
-                run_id,
-                batch_id,
-                game_id,
-                model,
-                llm_type or "",
-                thinking or "none",
-                suite_type or "official",
-                suite_id or "",
-                suite_version or "",
-                rules_version or "",
-                game_file_hash or "",
-                suite_manifest_hash or "",
-                1 if computed_complete else 0,
-                insert_started,
-                finished_at,
-                status,
-                passed_count,
-                total_count,
-                weighted_score,
-                max_weighted_score,
-                total_input_tokens,
-                cache_read_tokens,
-                cache_creation_tokens,
-                total_output_tokens,
-                total_duration_ms,
-                total_steps,
-                truncated_levels,
-                llm_type,
-                thinking,
-                suite_type,
-                suite_id,
-                suite_version,
-                rules_version,
-                game_file_hash,
-                suite_manifest_hash,
-                started_at,
-            ),
+            update_vals.extend(
+                [bv, seed, oae_score, reflection_calls, stop_reason, episode_state_json]
+            )
+
+        placeholders = ", ".join("?" for _ in cols)
+        sql = (
+            f"INSERT INTO runs ({', '.join(cols)}) VALUES ({placeholders}) "
+            f"ON CONFLICT(run_id) DO UPDATE SET {', '.join(updates)};"
         )
+        conn.execute(sql, tuple(insert_vals + update_vals))
 
     def record_attempt(
         self,
@@ -1775,227 +1681,103 @@ class BenchmarkDB:
         extra_s = _to_json_str(extra_metrics, extra_metrics_json, None)
         self._enqueue(
             self._do_record_attempt,
-            attempt_id,
-            run_id,
-            game_id,
-            level_id,
-            puzzle_hash,
-            tier,
-            1 if passed else 0,
-            score,
-            str(terminal),
-            steps,
-            tool_calls,
-            chances_used,
-            input_tokens,
-            cache_read_tokens,
-            cache_creation_tokens,
-            output_tokens,
-            duration_ms,
-            truncated_turns,
-            replay_relpath,
-            raw_log_relpath,
-            extra_s,
-            started_at or _utc_now_iso(),
-            finished_at or _utc_now_iso(),
-            1 if has_replay else 0,
-            int(level_index),
-            int(ref_steps),
-            float(oae_efficiency),
-            int(reflection_calls),
-            int(reset_count),
-            self._benchmark_ver == 2,
+            {
+                "attempt_id": attempt_id,
+                "run_id": run_id,
+                "game_id": game_id,
+                "level_id": level_id,
+                "puzzle_hash": puzzle_hash,
+                "tier": tier,
+                "passed_int": 1 if passed else 0,
+                "score": score,
+                "terminal_str": str(terminal),
+                "steps": steps,
+                "tool_calls": tool_calls,
+                "chances_used": chances_used,
+                "input_tokens": input_tokens,
+                "cache_read_tokens": cache_read_tokens,
+                "cache_creation_tokens": cache_creation_tokens,
+                "output_tokens": output_tokens,
+                "duration_ms": duration_ms,
+                "truncated_turns": truncated_turns,
+                "replay_relpath": replay_relpath,
+                "raw_log_relpath": raw_log_relpath,
+                "extra_s": extra_s,
+                "started_at": started_at or _utc_now_iso(),
+                "finished_at": finished_at or _utc_now_iso(),
+                "has_replay_int": 1 if has_replay else 0,
+                "level_index": int(level_index),
+                "ref_steps": int(ref_steps),
+                "oae_efficiency": float(oae_efficiency),
+                "reflection_calls": int(reflection_calls),
+                "reset_count": int(reset_count),
+                "include_v2_cols": self._benchmark_ver == 2,
+            },
         )
 
     @staticmethod
     def _do_record_attempt(
         conn: sqlite3.Connection,
-        attempt_id: str,
-        run_id: str,
-        game_id: str,
-        level_id: str,
-        puzzle_hash: str,
-        tier: str,
-        passed_int: int,
-        score: float,
-        terminal_str: str,
-        steps: int,
-        tool_calls: int,
-        chances_used: int,
-        input_tokens: int,
-        cache_read_tokens: int,
-        cache_creation_tokens: int,
-        output_tokens: int,
-        duration_ms: int,
-        truncated_turns: int,
-        replay_relpath: str | None,
-        raw_log_relpath: str | None,
-        extra_s: str | None,
-        started_at: str,
-        finished_at: str,
-        has_replay_int: int,
-        level_index: int,
-        ref_steps: int,
-        oae_efficiency: float,
-        reflection_calls: int,
-        reset_count: int,
-        include_v2_cols: bool,
+        payload: dict[str, Any],
     ) -> None:
-        if include_v2_cols:
-            conn.execute(
-                """
-                INSERT INTO level_attempts (
-                    attempt_id, run_id, game_id, level_id, puzzle_hash, tier,
-                    passed, score, terminal, steps, tool_calls, chances_used,
-                    input_tokens, cache_read_tokens, cache_creation_tokens,
-                    output_tokens, duration_ms, truncated_turns,
-                    replay_relpath, raw_log_relpath, extra_metrics_json,
-                    started_at, finished_at, has_replay,
-                    level_index, ref_steps, oae_efficiency, reflection_calls, reset_count
-                ) VALUES (
-                    ?, ?, ?, ?, ?, ?,
-                    ?, ?, ?, ?, ?, ?,
-                    ?, ?, ?,
-                    ?, ?, ?,
-                    ?, ?, ?,
-                    ?, ?, ?,
-                    ?, ?, ?, ?, ?
-                )
-                ON CONFLICT(attempt_id) DO UPDATE SET
-                    run_id = excluded.run_id,
-                    game_id = excluded.game_id,
-                    level_id = excluded.level_id,
-                    puzzle_hash = excluded.puzzle_hash,
-                    tier = excluded.tier,
-                    passed = excluded.passed,
-                    score = excluded.score,
-                    terminal = excluded.terminal,
-                    steps = excluded.steps,
-                    tool_calls = excluded.tool_calls,
-                    chances_used = excluded.chances_used,
-                    input_tokens = excluded.input_tokens,
-                    cache_read_tokens = excluded.cache_read_tokens,
-                    cache_creation_tokens = excluded.cache_creation_tokens,
-                    output_tokens = excluded.output_tokens,
-                    duration_ms = excluded.duration_ms,
-                    truncated_turns = excluded.truncated_turns,
-                    replay_relpath = excluded.replay_relpath,
-                    raw_log_relpath = excluded.raw_log_relpath,
-                    extra_metrics_json = excluded.extra_metrics_json,
-                    started_at = excluded.started_at,
-                    finished_at = excluded.finished_at,
-                    has_replay = excluded.has_replay,
-                    level_index = excluded.level_index,
-                    ref_steps = excluded.ref_steps,
-                    oae_efficiency = excluded.oae_efficiency,
-                    reflection_calls = excluded.reflection_calls,
-                    reset_count = excluded.reset_count;
-                """,
-                (
-                    attempt_id,
-                    run_id,
-                    game_id,
-                    level_id,
-                    puzzle_hash,
-                    tier,
-                    passed_int,
-                    score,
-                    terminal_str,
-                    steps,
-                    tool_calls,
-                    chances_used,
-                    input_tokens,
-                    cache_read_tokens,
-                    cache_creation_tokens,
-                    output_tokens,
-                    duration_ms,
-                    truncated_turns,
-                    replay_relpath,
-                    raw_log_relpath,
-                    extra_s,
-                    started_at,
-                    finished_at,
-                    has_replay_int,
-                    level_index,
-                    ref_steps,
-                    oae_efficiency,
-                    reflection_calls,
-                    reset_count,
-                ),
+        cols = [
+            "attempt_id", "run_id", "game_id", "level_id", "puzzle_hash", "tier",
+            "passed", "score", "terminal", "steps", "tool_calls", "chances_used",
+            "input_tokens", "cache_read_tokens", "cache_creation_tokens",
+            "output_tokens", "duration_ms", "truncated_turns",
+            "replay_relpath", "raw_log_relpath", "extra_metrics_json",
+            "started_at", "finished_at", "has_replay",
+        ]
+        vals: list[Any] = [
+            payload["attempt_id"],
+            payload["run_id"],
+            payload["game_id"],
+            payload["level_id"],
+            payload["puzzle_hash"],
+            payload["tier"],
+            payload["passed_int"],
+            payload["score"],
+            payload["terminal_str"],
+            payload["steps"],
+            payload["tool_calls"],
+            payload["chances_used"],
+            payload["input_tokens"],
+            payload["cache_read_tokens"],
+            payload["cache_creation_tokens"],
+            payload["output_tokens"],
+            payload["duration_ms"],
+            payload["truncated_turns"],
+            payload["replay_relpath"],
+            payload["raw_log_relpath"],
+            payload["extra_s"],
+            payload["started_at"],
+            payload["finished_at"],
+            payload["has_replay_int"],
+        ]
+        if payload["include_v2_cols"]:
+            cols.extend(
+                ["level_index", "ref_steps", "oae_efficiency", "reflection_calls", "reset_count"]
             )
-        else:
-            conn.execute(
-                """
-                INSERT INTO level_attempts (
-                    attempt_id, run_id, game_id, level_id, puzzle_hash, tier,
-                    passed, score, terminal, steps, tool_calls, chances_used,
-                    input_tokens, cache_read_tokens, cache_creation_tokens,
-                    output_tokens, duration_ms, truncated_turns,
-                    replay_relpath, raw_log_relpath, extra_metrics_json,
-                    started_at, finished_at, has_replay
-                ) VALUES (
-                    ?, ?, ?, ?, ?, ?,
-                    ?, ?, ?, ?, ?, ?,
-                    ?, ?, ?,
-                    ?, ?, ?,
-                    ?, ?, ?,
-                    ?, ?, ?
-                )
-                ON CONFLICT(attempt_id) DO UPDATE SET
-                    run_id = excluded.run_id,
-                    game_id = excluded.game_id,
-                    level_id = excluded.level_id,
-                    puzzle_hash = excluded.puzzle_hash,
-                    tier = excluded.tier,
-                    passed = excluded.passed,
-                    score = excluded.score,
-                    terminal = excluded.terminal,
-                    steps = excluded.steps,
-                    tool_calls = excluded.tool_calls,
-                    chances_used = excluded.chances_used,
-                    input_tokens = excluded.input_tokens,
-                    cache_read_tokens = excluded.cache_read_tokens,
-                    cache_creation_tokens = excluded.cache_creation_tokens,
-                    output_tokens = excluded.output_tokens,
-                    duration_ms = excluded.duration_ms,
-                    truncated_turns = excluded.truncated_turns,
-                    replay_relpath = excluded.replay_relpath,
-                    raw_log_relpath = excluded.raw_log_relpath,
-                    extra_metrics_json = excluded.extra_metrics_json,
-                    started_at = excluded.started_at,
-                    finished_at = excluded.finished_at,
-                    has_replay = excluded.has_replay;
-                """,
-                (
-                    attempt_id,
-                    run_id,
-                    game_id,
-                    level_id,
-                    puzzle_hash,
-                    tier,
-                    passed_int,
-                    score,
-                    terminal_str,
-                    steps,
-                    tool_calls,
-                    chances_used,
-                    input_tokens,
-                    cache_read_tokens,
-                    cache_creation_tokens,
-                    output_tokens,
-                    duration_ms,
-                    truncated_turns,
-                    replay_relpath,
-                    raw_log_relpath,
-                    extra_s,
-                    started_at,
-                    finished_at,
-                    has_replay_int,
-                ),
+            vals.extend(
+                [
+                    payload["level_index"],
+                    payload["ref_steps"],
+                    payload["oae_efficiency"],
+                    payload["reflection_calls"],
+                    payload["reset_count"],
+                ]
             )
+        placeholders = ", ".join("?" for _ in cols)
+        updates = ", ".join(f"{c} = excluded.{c}" for c in cols[1:])
+        conn.execute(
+            f"INSERT INTO level_attempts ({', '.join(cols)}) VALUES ({placeholders}) "
+            f"ON CONFLICT(attempt_id) DO UPDATE SET {updates};",
+            tuple(vals),
+        )
+        terminal_str = payload["terminal_str"]
         if not terminal_str or terminal_str in _NON_RESUMABLE_TERMINALS:
             conn.execute(
-                "UPDATE runs SET is_complete = 0 WHERE run_id = ?;", (run_id,)
+                "UPDATE runs SET is_complete = 0 WHERE run_id = ?;", (payload["run_id"],)
             )
 
     def _ensure_batch_exists(
@@ -2509,7 +2291,7 @@ class BenchmarkDB:
         else:
             core_ids = []
 
-        if self._benchmark_ver != 2:
+        def _empty_result() -> dict[str, Any]:
             return {
                 "benchmark_version": 2,
                 "suite_version": suite_version,
@@ -2526,6 +2308,9 @@ class BenchmarkDB:
                 "opt_in_leaderboard": [],
                 "groups": [],
             }
+
+        if self._benchmark_ver != 2:
+            return _empty_result()
 
         clauses = [
             "suite_type = ?",
@@ -2609,20 +2394,7 @@ class BenchmarkDB:
                 "groups": groups,
             }
 
-        return {
-            "benchmark_version": 2,
-            "suite_version": suite_version,
-            "rules_version": rules_version,
-            "suite_manifest_hash": suite_manifest_hash or "",
-            "game_file_hashes": dict(sorted(game_file_hashes.items())) if game_file_hashes else {},
-            "required_game_ids": list(core_ids),
-            "opt_in_game_ids": list(opt_in_ids),
-            "per_game_runs": [],
-            "leaderboard": [],
-            "partial_leaderboard": [],
-            "opt_in_leaderboard": [],
-            "groups": [],
-        }
+        return _empty_result()
 
     def import_legacy_dir(self, results_dir: Path | str) -> dict[str, int]:
         """Idempotently import legacy results/*.json files marked ``has_replay=0``."""

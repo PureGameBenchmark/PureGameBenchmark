@@ -5,7 +5,6 @@ from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 import copy
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
 from io import StringIO
 from pathlib import Path
 import queue
@@ -19,7 +18,12 @@ from rich.console import Console
 from puregamebench.core.events import EventBus
 from puregamebench.core.llm_client import RunCancelledError
 from puregamebench.core.protocol import PuzzleSpec, TerminalReason
-from puregamebench.storage.replay import write_replay_atomic
+from puregamebench.storage.db import _utc_now_iso
+from puregamebench.storage.replay import (
+    DEFAULT_EXCERPT_LIMIT,
+    truncate_excerpt,
+    write_replay_atomic,
+)
 from puregamebench.storage.trajectory import RawTrajectoryWriter
 from puregamebench.v2.history import ActionUsageSummary, ObservationWindow, TrialMemory
 from puregamebench.v2.knowledge import RuleStore
@@ -45,8 +49,12 @@ from puregamebench.v2.protocol import (
 )
 
 
-def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+@dataclass
+class _TokenTotals:
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_creation_tokens: int = 0
 
 
 def _render_rich_str(renderable: Any) -> str:
@@ -77,6 +85,109 @@ def _outcome_tuples_from_completed(
 
 def _sum_completed(completed_levels: Sequence[dict[str, Any]], key: str) -> int:
     return sum(int(item.get(key, 0) or 0) for item in completed_levels)
+
+
+def _record_reflection_turn(
+    *,
+    reflection_records: list[ReflectionRecord],
+    replay_turns: list[dict[str, Any]],
+    traj: RawTrajectoryWriter,
+    messages: list[dict[str, Any]],
+    resp: Any,
+    traj_metadata: dict[str, Any],
+    call_idx: int,
+    meta: str,
+    added_rules: list[str],
+    deleted_rules: list[int],
+    rules_after: list[dict[str, Any]],
+    plan_actions: list[dict[str, Any]],
+    turn_notices: list[str],
+    steps_executed: int,
+    t_start_ms: int,
+    t_llm_end_ms: int,
+    t_end_ms: int,
+    action_label: str,
+    tool_calls: list[dict[str, Any]],
+    result_summary: str,
+    truncated_before_turn: bool,
+    frames: list[dict[str, Any]],
+    event_bus: EventBus | None,
+    slot: int,
+    run_id: str,
+    attempt_id: str,
+    game_id: str,
+    level_id: str,
+    lvl_in_tok: int,
+    lvl_out_tok: int,
+    level_steps: int,
+    used_reflections: int,
+) -> None:
+    turn_dur_ms = max(0, t_end_ms - t_start_ms)
+    reflection_records.append(
+        ReflectionRecord(
+            call_idx=call_idx,
+            meta=truncate_excerpt(meta, DEFAULT_EXCERPT_LIMIT),
+            added_rules=added_rules,
+            deleted_rules=deleted_rules,
+            rules_after=rules_after,
+            plan_actions=plan_actions,
+            notices=turn_notices,
+            steps_executed=steps_executed,
+            duration_ms=turn_dur_ms,
+            input_tokens=int(resp.input_tokens),
+            output_tokens=int(resp.output_tokens),
+        )
+    )
+    traj.log_turn(messages, [], resp, turn_idx=call_idx, metadata=traj_metadata)
+    replay_tool_calls = [
+        {**tc, "result": truncate_excerpt(tc.get("result"), DEFAULT_EXCERPT_LIMIT)}
+        if isinstance(tc.get("result"), str)
+        else tc
+        for tc in tool_calls
+    ]
+    replay_turns.append(
+        {
+            "turn_idx": call_idx,
+            "t_start_ms": t_start_ms,
+            "t_llm_end_ms": t_llm_end_ms,
+            "t_end_ms": t_end_ms,
+            "action_label": action_label,
+            "tool_calls": replay_tool_calls,
+            "result_summary": result_summary,
+            "assistant_text_excerpt": resp.text,
+            "reasoning_excerpt": resp.reasoning_excerpt,
+            "input_tokens": int(resp.input_tokens),
+            "cache_read_tokens": int(resp.cache_read_tokens),
+            "cache_creation_tokens": int(resp.cache_creation_tokens),
+            "output_tokens": int(resp.output_tokens),
+            "truncated_before_turn": truncated_before_turn,
+            "frames": frames,
+        }
+    )
+    _publish(
+        event_bus,
+        "turn_completed",
+        {
+            "slot": slot,
+            "run_id": run_id,
+            "attempt_id": attempt_id,
+            "game_id": game_id,
+            "level_id": level_id,
+            "turn_idx": call_idx,
+            "action_label": action_label,
+            "result_summary": result_summary,
+            "input_tokens": int(resp.input_tokens),
+            "output_tokens": int(resp.output_tokens),
+            "cache_read_tokens": int(resp.cache_read_tokens),
+            "cache_creation_tokens": int(resp.cache_creation_tokens),
+            "total_input_tokens": lvl_in_tok,
+            "total_output_tokens": lvl_out_tok,
+            "duration_ms": turn_dur_ms,
+            "steps": level_steps,
+            "tool_calls": used_reflections,
+            "chances_used": 1,
+        },
+    )
 
 
 def run_v2_episode(
@@ -191,7 +302,7 @@ def run_v2_episode(
     latest_checkpoint = effective_checkpoint
     pending_notices: list[str] = []
 
-    failed_attempt_tokens = [0, 0, 0, 0]  # in, out, cache_read, cache_creation
+    failed_attempt_tokens = _TokenTotals()
     failed_attempt_steps = 0
     failed_attempt_duration = 0
     failed_attempt_truncated = 0
@@ -371,75 +482,44 @@ def run_v2_episode(
                 if resp.stop_reason == "max_tokens":
                     consecutive_invalid += 1
                     notices.append(TRUNCATED_NOTICE)
-                    turn_dur_ms = max(0, t_llm_end_ms - t_start_ms)
-                    rec = ReflectionRecord(
+                    _publish(
+                        event_bus,
+                        "turn_truncated",
+                        {"slot": slot, "run_id": resolved_run_id, "total_truncated_turns": consecutive_invalid},
+                    )
+                    _record_reflection_turn(
+                        reflection_records=reflection_records,
+                        replay_turns=replay_turns,
+                        traj=traj,
+                        messages=messages,
+                        resp=resp,
+                        traj_metadata={"level_index": level_index, "truncated": True, "notices": turn_notices},
                         call_idx=level_call_idx,
                         meta="",
                         added_rules=[],
                         deleted_rules=[],
                         rules_after=rule_store.to_dicts(),
                         plan_actions=[],
-                        notices=[TRUNCATED_NOTICE],
+                        turn_notices=[TRUNCATED_NOTICE],
                         steps_executed=0,
-                        duration_ms=turn_dur_ms,
-                        input_tokens=int(resp.input_tokens),
-                        output_tokens=int(resp.output_tokens),
-                    )
-                    reflection_records.append(rec)
-                    traj.log_turn(
-                        messages,
-                        [],
-                        resp,
-                        turn_idx=level_call_idx,
-                        metadata={"level_index": level_index, "truncated": True, "notices": turn_notices},
-                    )
-                    replay_turns.append(
-                        {
-                            "turn_idx": level_call_idx,
-                            "t_start_ms": t_start_ms,
-                            "t_llm_end_ms": t_llm_end_ms,
-                            "t_end_ms": t_llm_end_ms,
-                            "action_label": "truncated",
-                            "tool_calls": [],
-                            "result_summary": TRUNCATED_NOTICE,
-                            "assistant_text_excerpt": resp.text,
-                            "reasoning_excerpt": resp.reasoning_excerpt,
-                            "input_tokens": int(resp.input_tokens),
-                            "cache_read_tokens": int(resp.cache_read_tokens),
-                            "cache_creation_tokens": int(resp.cache_creation_tokens),
-                            "output_tokens": int(resp.output_tokens),
-                            "truncated_before_turn": True,
-                            "frames": [copy.deepcopy(adapter.snapshot(reveal_secret=False))],
-                        }
-                    )
-                    _publish(
-                        event_bus,
-                        "turn_truncated",
-                        {"slot": slot, "run_id": resolved_run_id, "total_truncated_turns": consecutive_invalid},
-                    )
-                    _publish(
-                        event_bus,
-                        "turn_completed",
-                        {
-                            "slot": slot,
-                            "run_id": resolved_run_id,
-                            "attempt_id": attempt_id,
-                            "game_id": game_id,
-                            "level_id": puzzle.id,
-                            "turn_idx": level_call_idx,
-                            "action_label": "truncated",
-                            "result_summary": TRUNCATED_NOTICE,
-                            "input_tokens": int(resp.input_tokens),
-                            "output_tokens": int(resp.output_tokens),
-                            "cache_read_tokens": int(resp.cache_read_tokens),
-                            "cache_creation_tokens": int(resp.cache_creation_tokens),
-                            "total_input_tokens": lvl_in_tok,
-                            "total_output_tokens": lvl_out_tok,
-                            "duration_ms": turn_dur_ms,
-                            "steps": level_steps,
-                            "tool_calls": used_reflections,
-                            "chances_used": 1,
-                        },
+                        t_start_ms=t_start_ms,
+                        t_llm_end_ms=t_llm_end_ms,
+                        t_end_ms=t_llm_end_ms,
+                        action_label="truncated",
+                        tool_calls=[],
+                        result_summary=TRUNCATED_NOTICE,
+                        truncated_before_turn=True,
+                        frames=[copy.deepcopy(adapter.snapshot(reveal_secret=False))],
+                        event_bus=event_bus,
+                        slot=slot,
+                        run_id=resolved_run_id,
+                        attempt_id=attempt_id,
+                        game_id=game_id,
+                        level_id=puzzle.id,
+                        lvl_in_tok=lvl_in_tok,
+                        lvl_out_tok=lvl_out_tok,
+                        level_steps=level_steps,
+                        used_reflections=used_reflections,
                     )
                     if consecutive_invalid >= V2_MAX_CONSECUTIVE_INVALID:
                         level_stop = "invalid_reply_limit"
@@ -547,27 +627,15 @@ def run_v2_episode(
                         level_passed = True
 
                 t_end_ms = max(t_llm_end_ms, int((time.monotonic() - lvl_start_mono) * 1000))
-                turn_dur_ms = max(0, t_end_ms - t_start_ms)
-                rec = ReflectionRecord(
-                    call_idx=level_call_idx,
-                    meta=parsed.meta,
-                    added_rules=added_texts,
-                    deleted_rules=deleted_ids,
-                    rules_after=rule_store.to_dicts(),
-                    plan_actions=plan_dicts,
-                    notices=round_notices,
-                    steps_executed=steps_executed,
-                    duration_ms=turn_dur_ms,
-                    input_tokens=int(resp.input_tokens),
-                    output_tokens=int(resp.output_tokens),
-                )
-                reflection_records.append(rec)
-                traj.log_turn(
-                    messages,
-                    [],
-                    resp,
-                    turn_idx=level_call_idx,
-                    metadata={
+                action_summary = ", ".join(action_labels) if action_labels else "invalid_reply"
+                result_summary = " | ".join(s for s in feedback_summaries if s) or "; ".join(round_notices)
+                _record_reflection_turn(
+                    reflection_records=reflection_records,
+                    replay_turns=replay_turns,
+                    traj=traj,
+                    messages=messages,
+                    resp=resp,
+                    traj_metadata={
                         "level_index": level_index,
                         "meta": parsed.meta,
                         "added_rules": added_texts,
@@ -577,51 +645,32 @@ def run_v2_episode(
                         "steps_executed": steps_executed,
                         "notices": round_notices,
                     },
-                )
-                action_summary = ", ".join(action_labels) if action_labels else "invalid_reply"
-                result_summary = " | ".join(s for s in feedback_summaries if s) or "; ".join(round_notices)
-                replay_turns.append(
-                    {
-                        "turn_idx": level_call_idx,
-                        "t_start_ms": t_start_ms,
-                        "t_llm_end_ms": t_llm_end_ms,
-                        "t_end_ms": t_end_ms,
-                        "action_label": action_summary,
-                        "tool_calls": turn_tool_records,
-                        "result_summary": result_summary,
-                        "assistant_text_excerpt": resp.text,
-                        "reasoning_excerpt": resp.reasoning_excerpt,
-                        "input_tokens": int(resp.input_tokens),
-                        "cache_read_tokens": int(resp.cache_read_tokens),
-                        "cache_creation_tokens": int(resp.cache_creation_tokens),
-                        "output_tokens": int(resp.output_tokens),
-                        "truncated_before_turn": False,
-                        "frames": turn_frames or [copy.deepcopy(adapter.snapshot(reveal_secret=False))],
-                    }
-                )
-                _publish(
-                    event_bus,
-                    "turn_completed",
-                    {
-                        "slot": slot,
-                        "run_id": resolved_run_id,
-                        "attempt_id": attempt_id,
-                        "game_id": game_id,
-                        "level_id": puzzle.id,
-                        "turn_idx": level_call_idx,
-                        "action_label": action_summary,
-                        "result_summary": result_summary,
-                        "input_tokens": int(resp.input_tokens),
-                        "output_tokens": int(resp.output_tokens),
-                        "cache_read_tokens": int(resp.cache_read_tokens),
-                        "cache_creation_tokens": int(resp.cache_creation_tokens),
-                        "total_input_tokens": lvl_in_tok,
-                        "total_output_tokens": lvl_out_tok,
-                        "duration_ms": turn_dur_ms,
-                        "steps": level_steps,
-                        "tool_calls": used_reflections,
-                        "chances_used": 1,
-                    },
+                    call_idx=level_call_idx,
+                    meta=parsed.meta,
+                    added_rules=added_texts,
+                    deleted_rules=deleted_ids,
+                    rules_after=rule_store.to_dicts(),
+                    plan_actions=plan_dicts,
+                    turn_notices=round_notices,
+                    steps_executed=steps_executed,
+                    t_start_ms=t_start_ms,
+                    t_llm_end_ms=t_llm_end_ms,
+                    t_end_ms=t_end_ms,
+                    action_label=action_summary,
+                    tool_calls=turn_tool_records,
+                    result_summary=result_summary,
+                    truncated_before_turn=False,
+                    frames=turn_frames or [copy.deepcopy(adapter.snapshot(reveal_secret=False))],
+                    event_bus=event_bus,
+                    slot=slot,
+                    run_id=resolved_run_id,
+                    attempt_id=attempt_id,
+                    game_id=game_id,
+                    level_id=puzzle.id,
+                    lvl_in_tok=lvl_in_tok,
+                    lvl_out_tok=lvl_out_tok,
+                    level_steps=level_steps,
+                    used_reflections=used_reflections,
                 )
 
                 if level_passed:
@@ -784,7 +833,7 @@ def run_v2_episode(
             has_next = pos + 1 < len(puzzles)
             next_idx = indices[pos + 1] if has_next else level_index + 1
             if has_next:
-                rule_store.carry_over(next_idx)
+                rule_store.carry_over()
                 pending_notices.append(
                     f"Advanced to level {next_idx}/{levels_total}. Carried over {len(rule_store.rules)} rule(s)."
                 )
@@ -805,7 +854,12 @@ def run_v2_episode(
             episode_error = level_error
             failed_attempt_steps = level_steps
             failed_attempt_duration = lvl_duration_ms
-            failed_attempt_tokens = [lvl_in_tok, lvl_out_tok, lvl_cache_read, lvl_cache_creation]
+            failed_attempt_tokens = _TokenTotals(
+                input_tokens=lvl_in_tok,
+                output_tokens=lvl_out_tok,
+                cache_read_tokens=lvl_cache_read,
+                cache_creation_tokens=lvl_cache_creation,
+            )
             failed_attempt_truncated = 1 if lvl_truncated_turns > 0 else 0
             break
 
@@ -835,10 +889,10 @@ def run_v2_episode(
         total_steps=_sum_completed(completed_levels, "steps") + failed_attempt_steps,
         reflection_calls=used_reflections,
         duration_ms=_sum_completed(completed_levels, "duration_ms") + failed_attempt_duration,
-        input_tokens=_sum_completed(completed_levels, "input_tokens") + failed_attempt_tokens[0],
-        output_tokens=_sum_completed(completed_levels, "output_tokens") + failed_attempt_tokens[1],
-        cache_read_tokens=_sum_completed(completed_levels, "cache_read_tokens") + failed_attempt_tokens[2],
-        cache_creation_tokens=_sum_completed(completed_levels, "cache_creation_tokens") + failed_attempt_tokens[3],
+        input_tokens=_sum_completed(completed_levels, "input_tokens") + failed_attempt_tokens.input_tokens,
+        output_tokens=_sum_completed(completed_levels, "output_tokens") + failed_attempt_tokens.output_tokens,
+        cache_read_tokens=_sum_completed(completed_levels, "cache_read_tokens") + failed_attempt_tokens.cache_read_tokens,
+        cache_creation_tokens=_sum_completed(completed_levels, "cache_creation_tokens") + failed_attempt_tokens.cache_creation_tokens,
         truncated_levels=truncated_levels,
         attempts=attempts,
         checkpoint=latest_checkpoint,
@@ -871,7 +925,13 @@ class V2EpisodeTask:
 
 
 class _LockedPersistenceSink:
-    """Serializes concurrent worker callbacks into a shared ``V2PersistenceSink``."""
+    """Serializes concurrent worker callbacks into a shared ``V2PersistenceSink``.
+
+    Limit: wraps every sink call in one global mutex so arbitrary custom/test sinks
+    remain thread-safe; BenchmarkDB already serializes writes via its dedicated writer
+    thread, so replace this with per-sink locking or remove if high-throughput custom
+    sinks ever contend on callback I/O.
+    """
 
     def __init__(self, inner: V2PersistenceSink) -> None:
         self._inner = inner

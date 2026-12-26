@@ -42,6 +42,11 @@ _V2_TO_V1_ACTION: dict[tuple[str, str], str] = {
     (gid, v2_name): v1_name for (gid, v1_name), v2_name in _V1_TO_V2_ACTION.items()
 }
 
+# Maps (game_id, v1_tool_name) -> (v1_arg_key, neutral_v2_arg_key).
+_ARG_KEY_ALIASES: dict[tuple[str, str], tuple[str, str]] = {
+    ("bridges", "set_bridge"): ("bridges", "links"),
+}
+
 _LEGACY_RESET_TOOLS: frozenset[str] = frozenset({"restart", "clear_board"})
 
 _RESET_SCHEMA: dict[str, Any] = {
@@ -106,9 +111,10 @@ _MR_REASON_RE = re.compile(r"\s*reason=[^\s,;]+")
 _BB_FIRE_LINE_RE = re.compile(r"^-\s+[TBLR]\d+\s+->\s+.*$", re.MULTILINE)
 _BB_NOISE_RE = re.compile(r"\s*\(detour\s+#\d+\)|\s*\[cached;[^\]]*\]", re.IGNORECASE)
 _SYNTAX_ERROR_RE = re.compile(
-    r"(?:must be (?:an? |a non-bool )?(?:integer|string|list|dict|JSON object)|"
+    r"(?:must be (?:an? |a non-bool )?(?:integer|string|list|dict|JSON object|non-empty list|2-element|one of|\{)|"
+    r"must contain\b|has unexpected keys:|missing required keys:|"
     r"out of bounds|Invalid location|Unexpected arguments|requires\s+'|"
-    r"expected\s+[A-Z]\d|\bvalid:\s*\d+<=)",
+    r"expected\s+(?:[A-Z]\d|JSON object)|\bvalid:\s*\d+<=)",
     re.IGNORECASE,
 )
 _TANGRAM_COORD_PATTERN = (
@@ -123,6 +129,52 @@ def translate_witness_action(game_id: str, v1_tool_name: str) -> str:
     if v1_tool_name in _LEGACY_RESET_TOOLS:
         return "reset"
     return _V1_TO_V2_ACTION.get((game_id, v1_tool_name), v1_tool_name)
+
+
+def chunk_witness_action(
+    game_id: str,
+    v1_name: str,
+    args: dict[str, Any],
+    chunk_size: int = V2_PLAN_CAP,
+) -> list[PlanAction]:
+    """Convert one v1 witness tool call into neutral v2 ``PlanAction`` chunks <= ``chunk_size``."""
+    v2_name = translate_witness_action(game_id, v1_name)
+    if game_id in ("sokoban", "baba_is_you") and v1_name == "move" and isinstance(args.get("moves"), str):
+        raw = args["moves"]
+        return [
+            PlanAction(v2_name, {"moves": raw[i : i + chunk_size]})
+            for i in range(0, len(raw), chunk_size)
+        ]
+    if game_id == "cube" and v1_name == "apply_moves" and isinstance(args.get("moves"), str):
+        toks = args["moves"].split()
+        return [
+            PlanAction(v2_name, {"moves": " ".join(toks[i : i + chunk_size])})
+            for i in range(0, len(toks), chunk_size)
+        ]
+    if game_id == "klotski" and v1_name == "move" and isinstance(args.get("moves"), list):
+        expanded: list[dict[str, Any]] = []
+        for entry in args["moves"]:
+            steps = entry.get("steps", 1) if isinstance(entry, dict) else 1
+            for _ in range(steps if isinstance(steps, int) and steps > 1 else 1):
+                expanded.append({**entry, "steps": 1} if isinstance(entry, dict) else entry)
+        return [
+            PlanAction(v2_name, {"moves": expanded[i : i + chunk_size]})
+            for i in range(0, len(expanded), chunk_size)
+        ]
+    batch_key = _BATCH_ARG_KEYS.get((game_id, v1_name))
+    if batch_key is not None and isinstance(args.get(batch_key), list):
+        items = args[batch_key]
+        alias = _ARG_KEY_ALIASES.get((game_id, v1_name))
+        out_key = alias[1] if (alias is not None and alias[0] == batch_key) else batch_key
+        rest = {k: v for k, v in args.items() if k != batch_key}
+        if len(items) > chunk_size:
+            return [
+                PlanAction(v2_name, {**rest, out_key: items[i : i + chunk_size]})
+                for i in range(0, len(items), chunk_size)
+            ]
+        if out_key != batch_key:
+            return [PlanAction(v2_name, {**rest, out_key: items})]
+    return [PlanAction(v2_name, dict(args))]
 
 
 def _strip_descriptions(obj: Any) -> Any:
@@ -353,10 +405,12 @@ def _apply_syntax_constraints(
     if not isinstance(props, dict):
         return params
 
-    if game_id == "bridges" and v2_name == "set_link" and "bridges" in props:
-        props["links"] = props.pop("bridges")
-        if params.get("required") == ["bridges"]:
-            params["required"] = ["links"]
+    alias = _ARG_KEY_ALIASES.get((game_id, _V2_TO_V1_ACTION.get((game_id, v2_name), v2_name)))
+    if alias is not None and alias[0] in props:
+        v1_key, v2_key = alias
+        props[v2_key] = props.pop(v1_key)
+        if params.get("required") == [v1_key]:
+            params["required"] = [v2_key]
     elif game_id in ("sokoban", "baba_is_you") and v2_name == "move":
         if isinstance(props.get("moves"), dict):
             props["moves"]["pattern"] = r"^[UDLR\s,]+$"
@@ -874,12 +928,14 @@ class V2GameAdapter:
                 continue
 
             call_args = dict(item.args)
-            if self.game_id == "bridges" and v1_name == "set_bridge":
-                if "bridges" in call_args:
+            arg_alias = _ARG_KEY_ALIASES.get((self.game_id, v1_name))
+            if arg_alias is not None:
+                v1_key, v2_key = arg_alias
+                if v1_key in call_args:
                     step = AtomicStepResult(
                         action=item.action,
                         args=call_args,
-                        feedback="REJECTED: unexpected argument 'bridges'; use 'links'",
+                        feedback=f"REJECTED: unexpected argument {v1_key!r}; use {v2_key!r}",
                         steps_delta=1,
                         valid=False,
                         state_changed=False,
@@ -889,8 +945,8 @@ class V2GameAdapter:
                     result.steps.append(step)
                     result.steps_consumed += 1
                     continue
-                if "links" in call_args:
-                    call_args["bridges"] = call_args.pop("links")
+                if v2_key in call_args:
+                    call_args[v1_key] = call_args.pop(v2_key)
 
             sub_args_list, was_truncated, trunc_notice = _slice_action(
                 self.game_id, v1_name, call_args, rem, cap
@@ -919,11 +975,11 @@ class V2GameAdapter:
                     remaining_calls=_INTERNAL_BUDGET_LIMIT,
                     max_batch_size=V2_PLAN_CAP,
                 )
-                before_ascii = self._inst.render_ascii()
+                before_state = self.render_neutral_state()
                 outcome = self._inst.apply_tool_call(v1_name, sub_args, budget)
                 public_args = dict(sub_args)
-                if self.game_id == "bridges" and v1_name == "set_bridge" and "bridges" in public_args:
-                    public_args["links"] = public_args.pop("bridges")
+                if arg_alias is not None and arg_alias[0] in public_args:
+                    public_args[arg_alias[1]] = public_args.pop(arg_alias[0])
                 if self.game_id == "marble_run" and v1_name == "remove_blocks" and isinstance(sub_args.get("cells"), list):
                     cost = max(len(sub_args["cells"]), int(outcome.steps_delta))
                 else:
@@ -976,8 +1032,8 @@ class V2GameAdapter:
                     self._replay_blackbox_state(fired_ports, marks)
                     self._state_dirty = bool(fired_ports or marks)
 
-                after_ascii = self._inst.render_ascii()
-                changed = (after_ascii != before_ascii) or (
+                after_state = self.render_neutral_state()
+                changed = (after_state != before_state) or (
                     self.game_id == "bridge_lab" and outcome.valid and outcome.steps_delta > 0
                 )
                 if changed:
@@ -1037,4 +1093,31 @@ class V2GameAdapter:
         )
 
 
-__all__ = ["V2GameAdapter", "translate_witness_action"]
+def verify_v2_witness_replay(plugin: GamePlugin, puzzle: PuzzleSpec) -> tuple[str | None, int]:
+    """Replay ``puzzle.witness['tool_calls']`` through ``V2GameAdapter`` and return ``(err, steps)``."""
+    gid = plugin.meta.id
+    adapter = V2GameAdapter(plugin, puzzle)
+    steps_used = 0
+    for tc in puzzle.witness.get("tool_calls", ()):
+        for action in chunk_witness_action(gid, tc["name"], tc["arguments"]):
+            while True:
+                res = adapter.execute_plan(
+                    [action], remaining_level_steps=V2_MAX_STEPS_PER_LEVEL - steps_used
+                )
+                steps_used += res.steps_consumed
+                if res.auto_reset:
+                    return f"[{puzzle.id}] unexpected auto_reset during witness replay", steps_used
+                if res.solved:
+                    return None, steps_used
+                if gid == "freecell" and action.action == "auto_sweep" and res.steps_consumed == V2_PLAN_CAP:
+                    continue
+                break
+    return f"[{puzzle.id}] witness replay did not solve via V2GameAdapter (steps={steps_used})", steps_used
+
+
+__all__ = [
+    "V2GameAdapter",
+    "chunk_witness_action",
+    "translate_witness_action",
+    "verify_v2_witness_replay",
+]

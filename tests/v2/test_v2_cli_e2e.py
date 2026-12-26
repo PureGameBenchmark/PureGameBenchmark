@@ -443,3 +443,63 @@ def test_subset_l3_resume_as_full_allocates_fresh_run_id_without_orphan_attempts
         new_atts = db.query_attempts(run_id=new_run["run_id"])
         assert sorted(a["level_index"] for a in new_atts) == [1, 2]
         assert round(sum(float(a["score"]) for a in new_atts), 4) == 16.6667
+
+
+def test_v2_rejects_game_opt_and_handles_occupied_web_port(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import socket
+
+    cfg = _write_config(tmp_path / "config.yaml")
+    data_dir = tmp_path / "data"
+
+    # --game-opt must be rejected explicitly in v2 with exit code 2.
+    rc = cli.main(
+        [
+            "run",
+            "--ver",
+            "2",
+            "--games",
+            "sokoban",
+            "--game-opt",
+            "size=2",
+            "--config",
+            str(cfg),
+            "--data-dir",
+            str(data_dir),
+        ]
+    )
+    assert rc == 2
+    assert "--game-opt" in capsys.readouterr().err
+
+    # Occupied port on --display web must fail cleanly (exit 1) without leaving a running batch.
+    monkeypatch.setattr(cli, "ensure_websockets_available", lambda: None)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as blocker:
+        blocker.bind(("127.0.0.1", 0))
+        blocker.listen(1)
+        busy_port = blocker.getsockname()[1]
+        rc_port = cli.main(
+            [
+                "run",
+                "--ver",
+                "2",
+                "--games",
+                "sokoban",
+                "--display",
+                "web",
+                "--port",
+                str(busy_port),
+                "--concurrency",
+                "5",
+                "--config",
+                str(cfg),
+                "--data-dir",
+                str(data_dir),
+            ]
+        )
+    err_out = capsys.readouterr().err
+    assert rc_port == 1
+    assert "capped at 3 slots" in err_out
+    assert "Error starting web server" in err_out
+    with BenchmarkDB(data_dir / "benchmark_v2.db", benchmark_ver=2) as db:
+        assert db.query_batches() == []

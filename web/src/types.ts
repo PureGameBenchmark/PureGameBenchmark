@@ -105,6 +105,7 @@ export interface OfficialCohortGroup {
   suite_version: string;
   suite_versions?: string[];
   rules_version: string;
+  suite_manifest_hash?: string;
   game_file_hashes: Record<string, string>;
   per_game_runs: RunRecord[];
   /** Full board: only models whose complete runs cover every game of the cohort. */
@@ -119,10 +120,12 @@ export interface OfficialCohortGroup {
 export interface OfficialSection {
   suite_version: string | null;
   rules_version: string | null;
+  suite_manifest_hash?: string;
   game_file_hashes: Record<string, string>;
   per_game_runs: RunRecord[];
   leaderboard: LeaderboardEntry[];
   partial_leaderboard?: LeaderboardEntry[];
+  required_game_ids?: string[];
   opt_in_leaderboard?: LeaderboardEntry[];
   opt_in_game_ids?: string[];
   groups: OfficialCohortGroup[];

@@ -400,52 +400,8 @@ def test_plan_slicing_16_cap_and_public_specs() -> None:
     assert "6x6x5" in mr_state and "Inventory" in mr_state
 
 
-def _chunk_witness_action(game_id: str, v1_name: str, args: dict[str, Any], chunk_size: int = 16) -> list[PlanAction]:
-    from puregamebench.v2.adapters import _BATCH_ARG_KEYS, translate_witness_action
-
-    v2_name = translate_witness_action(game_id, v1_name)
-    if game_id == "bridges" and v1_name == "set_bridge" and "bridges" in args:
-        args = {"links": args["bridges"]}
-        batch_items = args["links"]
-        return [
-            PlanAction(v2_name, {"links": batch_items[i : i + chunk_size]})
-            for i in range(0, len(batch_items), chunk_size)
-        ]
-    if game_id in ("sokoban", "baba_is_you") and v1_name == "move" and isinstance(args.get("moves"), str):
-        raw = args["moves"]
-        return [
-            PlanAction(v2_name, {"moves": raw[i : i + chunk_size]})
-            for i in range(0, len(raw), chunk_size)
-        ]
-    if game_id == "cube" and v1_name == "apply_moves" and isinstance(args.get("moves"), str):
-        toks = args["moves"].split()
-        return [
-            PlanAction(v2_name, {"moves": " ".join(toks[i : i + chunk_size])})
-            for i in range(0, len(toks), chunk_size)
-        ]
-    if game_id == "klotski" and v1_name == "move" and isinstance(args.get("moves"), list):
-        expanded: list[dict[str, Any]] = []
-        for entry in args["moves"]:
-            steps = entry.get("steps", 1) if isinstance(entry, dict) else 1
-            for _ in range(steps if isinstance(steps, int) and steps > 1 else 1):
-                expanded.append({**entry, "steps": 1} if isinstance(entry, dict) else entry)
-        return [
-            PlanAction(v2_name, {"moves": expanded[i : i + chunk_size]})
-            for i in range(0, len(expanded), chunk_size)
-        ]
-    batch_key = _BATCH_ARG_KEYS.get((game_id, v1_name))
-    if batch_key is not None and isinstance(args.get(batch_key), list):
-        items = args[batch_key]
-        if len(items) > chunk_size:
-            return [
-                PlanAction(v2_name, {**args, batch_key: items[i : i + chunk_size]})
-                for i in range(0, len(items), chunk_size)
-            ]
-    return [PlanAction(v2_name, dict(args))]
-
-
 def test_witness_replay_solves_all_66_official_hard_levels() -> None:
-    from puregamebench.v2.adapters import V2GameAdapter
+    from puregamebench.v2.adapters import V2GameAdapter, chunk_witness_action
 
     reg, levels_by_game = _load_official_registry_and_levels()
     total_levels = 0
@@ -460,7 +416,7 @@ def test_witness_replay_solves_all_66_official_hard_levels() -> None:
             steps_used = 0
             solved = False
             for tc in puzzle.witness["tool_calls"]:
-                for action in _chunk_witness_action(gid, tc["name"], tc["arguments"]):
+                for action in chunk_witness_action(gid, tc["name"], tc["arguments"]):
                     while True:
                         res = adapter.execute_plan([action], remaining_level_steps=300 - steps_used)
                         steps_used += res.steps_consumed
@@ -651,6 +607,47 @@ def test_tangram_non_convex_coverage_and_rational_coord_pattern() -> None:
         assert re.fullmatch(str_pattern, sample), f"Pattern rejected valid coord {sample!r}"
     for bad in ("", "abc", "1/2/3", "s2/"):
         assert not re.fullmatch(str_pattern, bad), f"Pattern accepted invalid coord {bad!r}"
+
+
+def test_category_b_enum_and_key_syntax_errors_and_tangram_submit_noop_reset() -> None:
+    from puregamebench.v2.adapters import V2GameAdapter
+
+    reg, levels_by_game = _load_official_registry_and_levels()
+
+    loopy_ad = V2GameAdapter(reg.get("loopy"), levels_by_game["loopy"][0])
+    loopy_res = loopy_ad.execute_plan(
+        [PlanAction("set_edges", {"edges": [{"type": "h", "r": 0, "c": 0, "state": "bad"}]})],
+        300,
+    )
+    assert "must be one of" in loopy_res.steps[0].feedback
+
+    pat_ad = V2GameAdapter(reg.get("pattern"), levels_by_game["pattern"][0])
+    pat_res = pat_ad.execute_plan(
+        [PlanAction("set_cells", {"cells": [{"r": 0, "c": 0, "state": "bad"}]})],
+        300,
+    )
+    assert "must be one of" in pat_res.steps[0].feedback
+
+    yy_ad = V2GameAdapter(reg.get("yinyang"), levels_by_game["yinyang"][0])
+    yy_res = yy_ad.execute_plan(
+        [PlanAction("set_cells", {"edits": [{"r": 0, "c": 0, "color": "Z"}]})],
+        300,
+    )
+    assert "must be one of" in yy_res.steps[0].feedback
+
+    kak_ad = V2GameAdapter(reg.get("kakuro"), levels_by_game["kakuro"][0])
+    kak_res = kak_ad.execute_plan(
+        [PlanAction("set_cells", {"edits": [{"r": 0, "c": 0, "v": 1}]})],
+        300,
+    )
+    assert "has unexpected keys" in kak_res.steps[0].feedback
+
+    # Tangram failed submit on an untouched board must not mark state_changed or break noop_reset.
+    tg_ad = V2GameAdapter(reg.get("tangram"), levels_by_game["tangram"][0])
+    tg_res = tg_ad.execute_plan([PlanAction("submit", {}), PlanAction("reset", {})], 300)
+    assert tg_res.steps[0].state_changed is False
+    assert tg_res.steps[1].noop_reset is True
+    assert "NOOP_RESET" in tg_res.steps[1].feedback
 
 
 

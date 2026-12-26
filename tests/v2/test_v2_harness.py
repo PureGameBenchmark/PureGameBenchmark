@@ -68,7 +68,7 @@ class TestRuleStore:
         assert any("15" in n for n in notices)
 
         # Carry over keeps coordinates/tuples verbatim and marks carried=True
-        store.carry_over(next_level=2)
+        store.carry_over()
         assert len(store.rules) == 15
         assert all(r.carried for r in store.rules)
         assert store.rules[0].text == "Coord (0, 0) stays valid"
@@ -111,7 +111,6 @@ class TestParseReflectionReply:
         assert parsed.meta == "Refined hypothesis"
         assert parsed.deletes == [2]
         assert parsed.adds == ["Up arrow moves cursor north"]
-        assert parsed.keep is True
         assert parsed.plan == [
             PlanAction(action="move", args={"dir": "U"}),
             PlanAction(action="reset", args={}),
@@ -193,7 +192,7 @@ class TestHistoryAndPrompts:
 
         store = RuleStore()
         store.apply_edits([], ["Action move updates grid"], level_index=1)
-        store.carry_over(2)
+        store.carry_over()
 
         messages = build_reflection_messages(
             game_id="minesweeper",
@@ -915,3 +914,40 @@ class TestRunV2Batch:
         assert results[0].attempts == []
         assert events[-1].payload["status"] == "interrupted"
         assert events[-1].payload["interrupted"] is True
+
+    def test_reflection_meta_truncated_in_replay_but_full_in_raw_jsonl(self, tmp_path: Path) -> None:
+        from puregamebench.storage.replay import DEFAULT_EXCERPT_LIMIT
+        from puregamebench.v2.runner import run_v2_episode
+
+        long_meta = "M" * (DEFAULT_EXCERPT_LIMIT + 750)
+        llm = _ScriptedLLM(
+            [
+                ChatResponse(
+                    tool_calls=[],
+                    stop_reason="end_turn",
+                    input_tokens=10,
+                    output_tokens=5,
+                    text=f'<meta>{long_meta}</meta><plan>[{{"action": "solve", "args": {{}}}}]</plan>',
+                )
+            ]
+        )
+        res = run_v2_episode(
+            batch_id="b_trunc_meta",
+            game_id="cube",
+            puzzles=[_puzzle("cube-hard-01")],
+            ref_steps_by_level={1: 1},
+            llm_client=llm,
+            adapter_factory=lambda p: _ScriptedAdapter(p),
+            data_dir=tmp_path / "data",
+            model_name="m",
+            thinking="none",
+            llm_type="openai_completion",
+            weight_sum=1,
+            is_subset=True,
+        )
+        att = res.attempts[0]
+        replay = json.loads((tmp_path / "data" / att.replay_path).read_text(encoding="utf-8"))
+        assert len(replay["reflections"][0]["meta"]) == DEFAULT_EXCERPT_LIMIT
+        raw_lines = (tmp_path / "data" / att.log_path).read_text(encoding="utf-8").splitlines()
+        raw_entry = json.loads(raw_lines[0])
+        assert len(raw_entry["metadata"]["meta"]) == len(long_meta)

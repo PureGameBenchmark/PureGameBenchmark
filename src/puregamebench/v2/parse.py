@@ -11,7 +11,6 @@ from puregamebench.v2.protocol import PlanAction
 _META_RE = re.compile(r"<meta>(.*?)</meta>", re.IGNORECASE | re.DOTALL)
 _DELETE_RE = re.compile(r"<delete>(.*?)</delete>", re.IGNORECASE | re.DOTALL)
 _ADD_RE = re.compile(r"<add>(.*?)</add>", re.IGNORECASE | re.DOTALL)
-_KEEP_RE = re.compile(r"<keep\s*/?>", re.IGNORECASE)
 _PLAN_RE = re.compile(r"<plan>((?:(?!<plan>).)*?)</plan>", re.IGNORECASE | re.DOTALL)
 _FENCE_RE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.IGNORECASE | re.DOTALL)
 
@@ -23,7 +22,6 @@ class ParsedReflection:
     meta: str = ""
     deletes: list[int] = field(default_factory=list)
     adds: list[str] = field(default_factory=list)
-    keep: bool = False
     plan: list[PlanAction] = field(default_factory=list)
     has_valid_plan: bool = False
     notices: list[str] = field(default_factory=list)
@@ -59,7 +57,6 @@ def parse_reflection_reply(raw_text: str | None) -> ParsedReflection:
         deletes.append(rule_id)
 
     adds = [item.strip() for item in _ADD_RE.findall(text)]
-    keep = bool(_KEEP_RE.search(text))
 
     plan_matches = _PLAN_RE.findall(text)
     if not plan_matches:
@@ -68,7 +65,6 @@ def parse_reflection_reply(raw_text: str | None) -> ParsedReflection:
             meta=meta,
             deletes=deletes,
             adds=adds,
-            keep=keep,
             plan=[],
             has_valid_plan=False,
             notices=notices,
@@ -84,7 +80,6 @@ def parse_reflection_reply(raw_text: str | None) -> ParsedReflection:
             meta=meta,
             deletes=deletes,
             adds=adds,
-            keep=keep,
             plan=[],
             has_valid_plan=False,
             notices=notices,
@@ -96,7 +91,6 @@ def parse_reflection_reply(raw_text: str | None) -> ParsedReflection:
             meta=meta,
             deletes=deletes,
             adds=adds,
-            keep=keep,
             plan=[],
             has_valid_plan=False,
             notices=notices,
@@ -124,7 +118,6 @@ def parse_reflection_reply(raw_text: str | None) -> ParsedReflection:
         meta=meta,
         deletes=deletes,
         adds=adds,
-        keep=keep,
         plan=plan,
         has_valid_plan=bool(plan),
         notices=notices,

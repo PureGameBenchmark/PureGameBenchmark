@@ -32,6 +32,18 @@ const TERMINAL_COLORS: Record<string, string> = {
   interrupted: "#64748b",
 };
 
+export function dedupLatestAttemptsAll(
+  attemptsIndex: readonly AttemptIndexEntry[],
+): AttemptIndexEntry[] {
+  const latestIdx = new Map<string, number>();
+  attemptsIndex.forEach((a, idx) => {
+    latestIdx.set(`${a.run_id}\0${a.level_id}`, idx);
+  });
+  return attemptsIndex.filter(
+    (a, idx) => latestIdx.get(`${a.run_id}\0${a.level_id}`) === idx,
+  );
+}
+
 export function dedupLatestAttemptsForRun(
   attemptsIndex: AttemptIndexEntry[],
   runId: string,
@@ -79,7 +91,7 @@ export function renderRunDetailData(
   );
 
   const comparableCountByHash = new Map<string, number>();
-  for (const a of data.attempts_index) {
+  for (const a of dedupLatestAttemptsAll(data.attempts_index)) {
     if (a.replay_url && a.puzzle_hash) {
       comparableCountByHash.set(
         a.puzzle_hash,

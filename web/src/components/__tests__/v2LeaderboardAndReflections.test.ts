@@ -544,7 +544,8 @@ describe("renderLeaderboardData v2 cohort sections", () => {
     assert.ok(fakeRoot.innerHTML.includes("WitnessBench"));
     assert.ok(fakeRoot.innerHTML.includes("lb-partial-table-host"));
     assert.ok(fakeRoot.innerHTML.includes("lb-opt-in-table-host"));
-    assert.ok(fakeRoot.innerHTML.includes("Opt-In"));
+    assert.ok(fakeRoot.innerHTML.includes("Opt-In Games (2)"));
+    assert.ok(!fakeRoot.innerHTML.includes("Opt-In Expansion Games"));
     assert.ok(fakeRoot.innerHTML.includes("atomix"));
     assert.ok(fakeRoot.innerHTML.includes("baba_is_you"));
     assert.ok(!fakeRoot.innerHTML.includes("Speed Bonus"));
@@ -772,5 +773,209 @@ describe("ParallelReplayPage Reflection & Rule Book timeline", () => {
 
     const htmlTurn0 = buildReflectionTimelineHtml(makeReplay(reflections), 0);
     assert.ok(!htmlTurn0.includes("reflection-item is-active"));
+  });
+
+  it("excludes opt-in games from v2 core aggregateRunsFrontend, isolates manifest hash, and dedups comparable attempts", () => {
+    const mixed = aggregateRunsFrontend(
+      [
+        makeRun({ run_id: "r-core", game_id: "sokoban", oae_score: 80, weighted_score: 80 }),
+        makeRun({ run_id: "r-opt", game_id: "atomix", oae_score: 20, weighted_score: 20 }),
+      ],
+      { benchmarkVersion: 2 },
+    );
+    assert.equal(mixed.length, 1);
+    assert.deepEqual(mixed[0].game_ids, ["sokoban"]);
+    assert.equal(mixed[0].oae_score, 80);
+
+    const optOnly = aggregateRunsFrontend(
+      [makeRun({ run_id: "r-opt", game_id: "atomix", oae_score: 20, weighted_score: 20 })],
+      { benchmarkVersion: 2, includeOptIn: true },
+    );
+    assert.equal(optOnly.length, 1);
+    assert.equal(optOnly[0].oae_score, 20);
+
+    // Fallback without official_groups routes partial core model to partial table, not main 12-Core board.
+    const hosts = new Map<string, HTMLElement>();
+    const fakeRoot = {
+      innerHTML: "",
+      querySelector(sel: string) {
+        if (!hosts.has(sel)) hosts.set(sel, makeFakeContainer());
+        return hosts.get(sel)!;
+      },
+      querySelectorAll() {
+        return [];
+      },
+    } as unknown as HTMLElement;
+
+    renderLeaderboardData(fakeRoot, {
+      schema_version: 1,
+      benchmark_version: 2,
+      generated_at: "2026-12-26T03:00:00Z",
+      active_suite_version: "v2.0",
+      active_rules_version: "v2-oae-1.0",
+      games: CORE_GAMES,
+      official: {
+        suite_version: "v2.0",
+        rules_version: "v2-oae-1.0",
+        game_file_hashes: {},
+        per_game_runs: [],
+        leaderboard: [],
+        groups: [],
+      },
+      official_groups: [],
+      custom: { suites: [], runs: [] },
+      batches: [],
+      runs: [
+        makeRun({ run_id: "r-p1", model: "only-one-game", game_id: "sokoban", oae_score: 100, weighted_score: 100 }),
+      ],
+      attempts_index: [],
+    });
+    assert.ok(!hosts.get("#lb-table-host")!.innerHTML.includes("only-one-game"));
+    assert.ok(hosts.get("#lb-partial-table-host")!.innerHTML.includes("only-one-game"));
+
+    // Active cohort with suite_manifest_hash excludes stale-manifest runs from matched count.
+    const hosts2 = new Map<string, HTMLElement>();
+    const fakeRoot2 = {
+      innerHTML: "",
+      querySelector(sel: string) {
+        if (!hosts2.has(sel)) hosts2.set(sel, makeFakeContainer());
+        return hosts2.get(sel)!;
+      },
+      querySelectorAll() {
+        return [];
+      },
+    } as unknown as HTMLElement;
+    renderLeaderboardData(fakeRoot2, {
+      schema_version: 1,
+      benchmark_version: 2,
+      generated_at: "2026-12-26T03:00:00Z",
+      active_suite_version: "v2.0",
+      active_rules_version: "v2-oae-1.0",
+      games: CORE_GAMES,
+      official: {
+        suite_version: "v2.0",
+        rules_version: "v2-oae-1.0",
+        suite_manifest_hash: "mh-new",
+        game_file_hashes: { sokoban: "h-1" },
+        per_game_runs: [],
+        leaderboard: [],
+        groups: [],
+      },
+      official_groups: [
+        {
+          suite_version: "v2.0",
+          rules_version: "v2-oae-1.0",
+          suite_manifest_hash: "mh-new",
+          game_file_hashes: { sokoban: "h-1" },
+          per_game_runs: [],
+          leaderboard: [],
+          partial_leaderboard: [],
+          required_game_ids: ["sokoban"],
+        },
+      ],
+      custom: { suites: [], runs: [] },
+      batches: [],
+      runs: [
+        makeRun({ run_id: "r-new", game_id: "sokoban", suite_manifest_hash: "mh-new" }),
+        makeRun({ run_id: "r-old", game_id: "sokoban", suite_manifest_hash: "mh-old" }),
+      ],
+      attempts_index: [],
+    });
+    assert.ok(fakeRoot2.innerHTML.includes("1 run record(s) matched"));
+
+    // RunDetailPage dedups superseded interrupted attempts when counting comparable replays.
+    const rdRoot = makeFakeContainer();
+    renderRunDetailData(
+      rdRoot,
+      {
+        schema_version: 1,
+        benchmark_version: 2,
+        generated_at: "2026-12-26T03:00:00Z",
+        active_suite_version: "v2.0",
+        active_rules_version: "v2-oae-1.0",
+        games: CORE_GAMES,
+        official: {
+          suite_version: "v2.0",
+          rules_version: "v2-oae-1.0",
+          game_file_hashes: {},
+          per_game_runs: [],
+          leaderboard: [],
+          groups: [],
+        },
+        official_groups: [],
+        custom: { suites: [], runs: [] },
+        batches: [],
+        runs: [makeRun({ run_id: "r-dup", game_id: "sokoban" })],
+        attempts_index: [
+          {
+            attempt_id: "a-old",
+            run_id: "r-dup",
+            batch_id: "b1",
+            game_id: "sokoban",
+            level_id: "hard-01",
+            level_index: 1,
+            puzzle_hash: "ph-same",
+            tier: "hard",
+            model: "model-a",
+            thinking: "none",
+            suite_type: "official",
+            suite_id: "official",
+            suite_version: "v2.0",
+            is_complete: true,
+            passed: false,
+            score: 0,
+            terminal: "interrupted",
+            steps: 5,
+            tool_calls: 1,
+            chances_used: 1,
+            input_tokens: 10,
+            cache_read_tokens: 0,
+            cache_creation_tokens: 0,
+            output_tokens: 5,
+            duration_ms: 100,
+            truncated_turns: 0,
+            started_at: "2026-12-26T00:00:00Z",
+            finished_at: "2026-12-26T00:01:00Z",
+            extra_metrics: {},
+            replay_url: "data/replays/a-old.json",
+          },
+          {
+            attempt_id: "a-new",
+            run_id: "r-dup",
+            batch_id: "b1",
+            game_id: "sokoban",
+            level_id: "hard-01",
+            level_index: 1,
+            puzzle_hash: "ph-same",
+            tier: "hard",
+            model: "model-a",
+            thinking: "none",
+            suite_type: "official",
+            suite_id: "official",
+            suite_version: "v2.0",
+            is_complete: true,
+            passed: true,
+            score: 80,
+            terminal: "solved",
+            steps: 10,
+            tool_calls: 2,
+            chances_used: 1,
+            input_tokens: 20,
+            cache_read_tokens: 0,
+            cache_creation_tokens: 0,
+            output_tokens: 10,
+            duration_ms: 200,
+            truncated_turns: 0,
+            started_at: "2026-12-26T00:02:00Z",
+            finished_at: "2026-12-26T00:03:00Z",
+            extra_metrics: {},
+            replay_url: "data/replays/a-new.json",
+          },
+        ],
+      },
+      "r-dup",
+    );
+    assert.ok(rdRoot.innerHTML.includes("3D Replay"));
+    assert.ok(!rdRoot.innerHTML.includes("Compare (2)"));
   });
 });

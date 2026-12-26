@@ -67,7 +67,7 @@ export function rankMedalHtml(rank: number): string {
   return `<span class="medal medal-n">#${rank}</span>`;
 }
 
-function formatCount(n: number): string {
+export function formatCount(n: number): string {
   if (!Number.isFinite(n)) return "0";
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }

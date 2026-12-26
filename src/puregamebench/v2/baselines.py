@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 import hashlib
 from importlib.resources.abc import Traversable
 import itertools
@@ -27,6 +28,7 @@ from puregamebench.games.blackbox.engine import (
     validate_atoms,
 )
 from puregamebench.games.guess.engine import score_guess, validate_code
+from puregamebench.games.minesweeper.engine import validate_mines_and_start
 from puregamebench.games.minesweeper.generator import solve_minesweeper_logic
 from puregamebench.suites.loader import LoadedSuite
 from puregamebench.v2.protocol import V2_SUITE_VERSION, select_v2_levels
@@ -375,21 +377,27 @@ def _bb_exit_port(r: int, c: int, dr: int, dc: int) -> str:
     return f"R{r}"
 
 
+@dataclass(frozen=True, slots=True)
+class _BBTraceStep:
+    decide_idx: int | None = None
+    result: str | None = None
+
+
 def _bb_trace_partial(
     rows: int,
     cols: int,
     state: list[int],
     port_info: _PortInfo,
-) -> tuple[str, Any]:
+) -> _BBTraceStep:
     """Trace a Black Box ray on a partial assignment, stopping at the first undecided cell."""
     canon, r, c, dr, dc = port_info
     nr, nc = r + dr, c + dc
     entry_idx = nr * cols + nc
     entry_val = state[entry_idx]
     if entry_val == _BB_UNKNOWN:
-        return ("DECIDE", entry_idx)
+        return _BBTraceStep(decide_idx=entry_idx)
     if entry_val == _BB_ATOM:
-        return ("RESULT", "HIT")
+        return _BBTraceStep(result="HIT")
 
     lr, lc = -dc, dr
     rr, rc = dc, -dr
@@ -399,31 +407,31 @@ def _bb_trace_partial(
             diag_idx = diag_r * cols + diag_c
             diag_val = state[diag_idx]
             if diag_val == _BB_ATOM:
-                return ("RESULT", "REFLECT")
+                return _BBTraceStep(result="REFLECT")
             if diag_val == _BB_UNKNOWN and first_unknown == -1:
                 first_unknown = diag_idx
     if first_unknown != -1:
-        return ("DECIDE", first_unknown)
+        return _BBTraceStep(decide_idx=first_unknown)
 
     r, c = nr, nc
     visited: set[tuple[int, int, int, int]] = set()
     while True:
         step_key = (r, c, dr, dc)
         if step_key in visited:
-            return ("RESULT", "REFLECT")
+            return _BBTraceStep(result="REFLECT")
         visited.add(step_key)
 
         nr, nc = r + dr, c + dc
         if not (0 <= nr < rows and 0 <= nc < cols):
             out_port = _bb_exit_port(r, c, dr, dc)
-            return ("RESULT", "REFLECT" if out_port == canon else f"EXIT:{out_port}")
+            return _BBTraceStep(result="REFLECT" if out_port == canon else f"EXIT:{out_port}")
 
         ahead_idx = nr * cols + nc
         ahead_val = state[ahead_idx]
         if ahead_val == _BB_UNKNOWN:
-            return ("DECIDE", ahead_idx)
+            return _BBTraceStep(decide_idx=ahead_idx)
         if ahead_val == _BB_ATOM:
-            return ("RESULT", "HIT")
+            return _BBTraceStep(result="HIT")
 
         lr, lc = -dc, dr
         rr, rc = dc, -dr
@@ -432,7 +440,7 @@ def _bb_trace_partial(
             l_idx = ldr * cols + ldc
             l_val = state[l_idx]
             if l_val == _BB_UNKNOWN:
-                return ("DECIDE", l_idx)
+                return _BBTraceStep(decide_idx=l_idx)
             hit_left = l_val == _BB_ATOM
         else:
             hit_left = False
@@ -442,7 +450,7 @@ def _bb_trace_partial(
             r_idx = rdr * cols + rdc
             r_val = state[r_idx]
             if r_val == _BB_UNKNOWN:
-                return ("DECIDE", r_idx)
+                return _BBTraceStep(decide_idx=r_idx)
             hit_right = r_val == _BB_ATOM
         else:
             hit_right = False
@@ -522,21 +530,22 @@ def _bb_search_consistent(
 
             first_decide = -1
             for port_info, expected in constraints:
-                status, val = _bb_trace_partial(rows, cols, state, port_info)
-                if status == "RESULT":
-                    if val != expected:
+                step = _bb_trace_partial(rows, cols, state, port_info)
+                if step.result is not None:
+                    if step.result != expected:
                         restore(mark)
                         return None
                     continue
 
-                u = val
+                assert step.decide_idx is not None
+                u = step.decide_idx
                 state[u] = _BB_ATOM
-                s_a, v_a = _bb_trace_partial(rows, cols, state, port_info)
-                can_atom = rem_atoms > 0 and not (s_a == "RESULT" and v_a != expected)
+                s_a = _bb_trace_partial(rows, cols, state, port_info)
+                can_atom = rem_atoms > 0 and not (s_a.result is not None and s_a.result != expected)
                 state[u] = _BB_EMPTY
-                s_e, v_e = _bb_trace_partial(rows, cols, state, port_info)
+                s_e = _bb_trace_partial(rows, cols, state, port_info)
                 can_empty = rem_atoms <= rem_unknowns - 1 and not (
-                    s_e == "RESULT" and v_e != expected
+                    s_e.result is not None and s_e.result != expected
                 )
                 state[u] = _BB_UNKNOWN
 
@@ -565,14 +574,15 @@ def _bb_search_consistent(
 
             unfired_decide = -1
             for port_info in unfired_ports:
-                status, val = _bb_trace_partial(rows, cols, state, port_info)
-                if status == "RESULT":
-                    if val != exclude_sig[port_info[0]]:
+                step = _bb_trace_partial(rows, cols, state, port_info)
+                if step.result is not None:
+                    if step.result != exclude_sig[port_info[0]]:
                         found = _bb_extract_solution(cols, state, rem_atoms, rng)
                         restore(mark)
                         return found
                 elif unfired_decide == -1:
-                    unfired_decide = val
+                    assert step.decide_idx is not None
+                    unfired_decide = step.decide_idx
 
             if unfired_decide == -1:
                 restore(mark)
@@ -747,8 +757,13 @@ def compute_ref_steps(plugin: GamePlugin, puzzle: PuzzleSpec) -> tuple[int, str]
         return 1, "witness_steps"
 
     if game_id == "minesweeper":
-        inst = plugin.create_instance(puzzle)
-        mines = inst._game.mines
+        mines, _ = validate_mines_and_start(
+            puzzle.payload["rows"],
+            puzzle.payload["cols"],
+            puzzle.witness["mines"],
+            puzzle.payload["start"],
+            require_zero_start=True,
+        )
         res = solve_minesweeper_logic(
             puzzle.payload["rows"],
             puzzle.payload["cols"],

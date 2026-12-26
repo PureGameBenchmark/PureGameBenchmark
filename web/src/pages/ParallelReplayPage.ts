@@ -39,6 +39,7 @@ import type {
   StaticIndexData,
 } from "../types.ts";
 import type { PageHandle } from "./LeaderboardPage.ts";
+import { dedupLatestAttemptsAll } from "./RunDetailPage.ts";
 
 interface LoadedPaneReplay {
   attempt: AttemptIndexEntry;
@@ -723,7 +724,7 @@ export function mountParallelReplayPage(root: HTMLElement): PageHandle {
     if (disposed || !indexData) return;
     const data = indexData;
 
-    const replayableAttempts = data.attempts_index.filter(
+    const replayableAttempts = dedupLatestAttemptsAll(data.attempts_index).filter(
       (a) => Boolean(a.replay_url) && Boolean(a.puzzle_hash),
     );
     if (replayableAttempts.length === 0) {

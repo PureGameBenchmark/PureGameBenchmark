@@ -70,7 +70,7 @@ from puregamebench.storage.eco import (
 from puregamebench.storage.exporter import export_static_site, serve_static_site
 from puregamebench.suites.generator import generate_suite
 from puregamebench.suites.loader import load_suite, verify_suite
-from puregamebench.v2.adapters import V2GameAdapter, translate_witness_action
+from puregamebench.v2.adapters import V2GameAdapter, verify_v2_witness_replay
 from puregamebench.v2.baselines import (
     compute_ref_steps,
     compute_v2_manifest_hash,
@@ -84,7 +84,6 @@ from puregamebench.v2.protocol import (
     V2_PLAN_CAP,
     V2_RULES_VERSION,
     V2_SUITE_VERSION,
-    PlanAction,
     oae_weight_sum,
     select_v2_levels,
 )
@@ -537,73 +536,48 @@ def _resolve_resume_level_ids(
     return inferred
 
 
-def _chunk_v2_witness_action(
-    game_id: str, v1_name: str, args: dict[str, Any], chunk_size: int = V2_PLAN_CAP
-) -> list[PlanAction]:
-    from puregamebench.v2.adapters import _BATCH_ARG_KEYS
-
-    v2_name = translate_witness_action(game_id, v1_name)
-    if game_id in ("sokoban", "baba_is_you") and v1_name == "move" and isinstance(args.get("moves"), str):
-        raw = args["moves"]
-        return [
-            PlanAction(v2_name, {"moves": raw[i : i + chunk_size]})
-            for i in range(0, len(raw), chunk_size)
-        ]
-    if game_id == "cube" and v1_name == "apply_moves" and isinstance(args.get("moves"), str):
-        toks = args["moves"].split()
-        return [
-            PlanAction(v2_name, {"moves": " ".join(toks[i : i + chunk_size])})
-            for i in range(0, len(toks), chunk_size)
-        ]
-    if game_id == "klotski" and v1_name == "move" and isinstance(args.get("moves"), list):
-        expanded: list[dict[str, Any]] = []
-        for entry in args["moves"]:
-            steps = entry.get("steps", 1) if isinstance(entry, dict) else 1
-            for _ in range(steps if isinstance(steps, int) and steps > 1 else 1):
-                expanded.append({**entry, "steps": 1} if isinstance(entry, dict) else entry)
-        return [
-            PlanAction(v2_name, {"moves": expanded[i : i + chunk_size]})
-            for i in range(0, len(expanded), chunk_size)
-        ]
-    batch_key = _BATCH_ARG_KEYS.get((game_id, v1_name))
-    if batch_key is not None and isinstance(args.get(batch_key), list):
-        items = args[batch_key]
-        out_key = "links" if (game_id == "bridges" and batch_key == "bridges") else batch_key
-        if len(items) > chunk_size:
-            return [
-                PlanAction(
-                    v2_name,
-                    {**{k: v for k, v in args.items() if k != batch_key}, out_key: items[i : i + chunk_size]},
-                )
-                for i in range(0, len(items), chunk_size)
-            ]
-        if out_key != batch_key:
-            return [
-                PlanAction(
-                    v2_name,
-                    {**{k: v for k, v in args.items() if k != batch_key}, out_key: items},
-                )
-            ]
-    return [PlanAction(v2_name, dict(args))]
+def _resolve_run_concurrency(raw_concurrency: int | None, display_modes: set[str]) -> int:
+    has_visual = ("tui" in display_modes) or ("web" in display_modes)
+    if has_visual:
+        if raw_concurrency is not None and raw_concurrency > 3:
+            print(
+                "Warning: display concurrency is capped at 3 slots in tui/web mode.",
+                file=sys.stderr,
+            )
+        return max(1, min(3, raw_concurrency or 3))
+    return max(1, raw_concurrency or 3)
 
 
-def _verify_v2_witness_replay(plugin: GamePlugin, puzzle: PuzzleSpec) -> tuple[str | None, int]:
-    gid = plugin.meta.id
-    adapter = V2GameAdapter(plugin, puzzle)
-    steps_used = 0
-    for tc in puzzle.witness.get("tool_calls", ()):
-        for action in _chunk_v2_witness_action(gid, tc["name"], tc["arguments"]):
-            while True:
-                res = adapter.execute_plan([action], remaining_level_steps=V2_MAX_STEPS_PER_LEVEL - steps_used)
-                steps_used += res.steps_consumed
-                if res.auto_reset:
-                    return f"[{puzzle.id}] unexpected auto_reset during witness replay", steps_used
-                if res.solved:
-                    return None, steps_used
-                if gid == "freecell" and action.action == "auto_sweep" and res.steps_consumed == V2_PLAN_CAP:
-                    continue
-                break
-    return f"[{puzzle.id}] witness replay did not solve via V2GameAdapter (steps={steps_used})", steps_used
+def _start_web_live_server(
+    web_stack: ExitStack,
+    event_bus: EventBus,
+    *,
+    web_dist_dir: Path,
+    port: int,
+    quiet: bool,
+    tui_active: bool,
+    open_browser: bool,
+) -> WebLiveServer | None:
+    try:
+        web_server = web_stack.enter_context(
+            WebLiveServer(
+                event_bus,
+                web_dist_dir=web_dist_dir,
+                host="127.0.0.1",
+                port=port,
+            )
+        )
+    except OSError as exc:
+        print(
+            f"Error starting web server on port {port}: {exc}",
+            file=sys.stderr,
+        )
+        return None
+    if not quiet and not tui_active:
+        print(f"Web live server: {web_server.url}", flush=True)
+    if open_browser:
+        webbrowser.open(web_server.url)
+    return web_server
 
 
 def _render_v2_leaderboard_table(entries: Sequence[dict[str, Any]], *, levels_total: int = 36) -> str:
@@ -662,6 +636,12 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
     if args.tier is not None and args.tier.strip().lower() != "hard":
         print(
             f"Error: v2 only evaluates the top-3 hard levels per game; got --tier {args.tier!r}.",
+            file=sys.stderr,
+        )
+        return 2
+    if getattr(args, "game_opt", None):
+        print(
+            "Error: --game-opt is not supported in v2 (fixed top-3 hard suite).",
             file=sys.stderr,
         )
         return 2
@@ -909,32 +889,6 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
                         )
                     )
 
-        if not args.resume:
-            db.upsert_batch(
-                batch_id,
-                suite_type=suite_type,
-                suite_id=loaded_suite.suite_id,
-                games=[plugin.meta.id for plugin, *_ in selected_games],
-                models=[
-                    {
-                        "model": m.llm_model,
-                        "thinking": m.thinking,
-                        "llm_type": m.llm_type,
-                        "llm_prov": m.llm_prov,
-                    }
-                    for m in models
-                ],
-                status="running",
-                cli_args={
-                    "ver": 2,
-                    "seeds": seeds,
-                    "level_ids_by_game": level_ids_by_game,
-                },
-            )
-        else:
-            # Preserve original batch plan (games/models/cli_args) across filtered --resume.
-            db.upsert_batch(batch_id, status="running")
-
         def _compute_batch_status(*, interrupted_now: bool, errored_now: bool) -> str:
             if interrupted_now:
                 return "interrupted"
@@ -979,13 +933,39 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
                                 return "interrupted"
             return "complete"
 
+        def _mark_batch_running() -> None:
+            if not args.resume:
+                db.upsert_batch(
+                    batch_id,
+                    suite_type=suite_type,
+                    suite_id=loaded_suite.suite_id,
+                    games=[plugin.meta.id for plugin, *_ in selected_games],
+                    models=[
+                        {
+                            "model": m.llm_model,
+                            "thinking": m.thinking,
+                            "llm_type": m.llm_type,
+                            "llm_prov": m.llm_prov,
+                        }
+                        for m in models
+                    ],
+                    status="running",
+                    cli_args={
+                        "ver": 2,
+                        "seeds": seeds,
+                        "level_ids_by_game": level_ids_by_game,
+                    },
+                )
+            else:
+                # Preserve original batch plan (games/models/cli_args) across filtered --resume.
+                db.upsert_batch(batch_id, status="running")
+
         if not tasks:
+            _mark_batch_running()
             db.upsert_batch(batch_id, status=_compute_batch_status(interrupted_now=False, errored_now=False))
             return 0
 
-        concurrency = max(1, args.concurrency or 3)
-        if ("tui" in display_modes or "web" in display_modes) and concurrency > 3:
-            concurrency = 3
+        concurrency = _resolve_run_concurrency(args.concurrency, display_modes)
 
         stop_event = threading.Event()
         is_main = threading.current_thread() is threading.main_thread()
@@ -1009,31 +989,33 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
         results = []
         run_error: BaseException | None = None
         web_server: WebLiveServer | None = None
+        batch_marked_running = False
         try:
             with ExitStack() as web_stack:
                 if "web" in display_modes:
-                    web_server = web_stack.enter_context(
-                        WebLiveServer(
-                            event_bus,
-                            web_dist_dir=paths.web_dist_dir,
-                            host="127.0.0.1",
-                            port=args.port,
-                        )
+                    web_server = _start_web_live_server(
+                        web_stack,
+                        event_bus,
+                        web_dist_dir=paths.web_dist_dir,
+                        port=args.port,
+                        quiet=args.quiet,
+                        tui_active=tui_active,
+                        open_browser=args.open,
                     )
-                    if not args.quiet and not tui_active:
-                        print(f"Web live server: {web_server.url}", flush=True)
-                    if args.open:
-                        webbrowser.open(web_server.url)
-                with ExitStack() as fg_stack:
-                    if tui_active:
-                        fg_stack.enter_context(
-                            TUI(event_bus, web_url=(web_server.url if web_server else None))
-                        )
-                    else:
-                        fg_stack.enter_context(
-                            HeadlessDisplay(event_bus, quiet=args.quiet, print_podium=False)
-                        )
-                    try:
+                    if web_server is None:
+                        return 1
+                _mark_batch_running()
+                batch_marked_running = True
+                try:
+                    with ExitStack() as fg_stack:
+                        if tui_active:
+                            fg_stack.enter_context(
+                                TUI(event_bus, web_url=(web_server.url if web_server else None))
+                            )
+                        else:
+                            fg_stack.enter_context(
+                                HeadlessDisplay(event_bus, quiet=args.quiet, print_podium=False)
+                            )
                         results = run_v2_batch(
                             tasks,
                             batch_id=batch_id,
@@ -1045,12 +1027,12 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
                             event_bus=event_bus,
                             stop_event=stop_event,
                         )
-                    except KeyboardInterrupt:
-                        stop_event.set()
-                    except BaseException as exc:  # noqa: BLE001
-                        run_error = exc
-                    if web_server is not None:
-                        web_server.wait_for_batch_finished(timeout=2.0)
+                        if web_server is not None:
+                            web_server.wait_for_batch_finished(timeout=2.0)
+                except KeyboardInterrupt:
+                    stop_event.set()
+                except BaseException as exc:  # noqa: BLE001
+                    run_error = exc
 
                 if (
                     web_server is not None
@@ -1069,12 +1051,12 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
             event_bus.close()
             if is_main and prev_sigint is not None:
                 signal.signal(signal.SIGINT, prev_sigint)
-
-        interrupted = any(r.stop_reason == "interrupted" for r in results) or stop_event.is_set()
-        errored = (run_error is not None) or any(r.stop_reason == "api_error" for r in results)
-        final_status = _compute_batch_status(interrupted_now=interrupted, errored_now=errored)
-        db.upsert_batch(batch_id, status=final_status)
-        db.flush()
+            if batch_marked_running:
+                interrupted = any(r.stop_reason == "interrupted" for r in results) or stop_event.is_set()
+                errored = (run_error is not None) or any(r.stop_reason == "api_error" for r in results)
+                final_status = _compute_batch_status(interrupted_now=interrupted, errored_now=errored)
+                db.upsert_batch(batch_id, status=final_status)
+                db.flush()
 
         if run_error is not None:
             print(
@@ -1302,16 +1284,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 print(f"Error loading suite for --eco: {exc}", file=sys.stderr)
                 return 1
 
-        has_visual = ("tui" in display_modes) or ("web" in display_modes)
-        if has_visual:
-            if args.concurrency is not None and args.concurrency > 3:
-                print(
-                    "Warning: display concurrency is capped at 3 slots in tui/web mode.",
-                    file=sys.stderr,
-                )
-            display_concurrency = max(1, min(3, args.concurrency or 3))
-        else:
-            display_concurrency = max(1, args.concurrency or 3)
+        display_concurrency = _resolve_run_concurrency(args.concurrency, display_modes)
 
         stop_event = threading.Event()
         is_main = threading.current_thread() is threading.main_thread()
@@ -1334,25 +1307,17 @@ def _cmd_run(args: argparse.Namespace) -> int:
         try:
             with ExitStack() as web_stack:
                 if "web" in display_modes:
-                    try:
-                        web_server = web_stack.enter_context(
-                            WebLiveServer(
-                                event_bus,
-                                web_dist_dir=paths.web_dist_dir,
-                                host="127.0.0.1",
-                                port=args.port,
-                            )
-                        )
-                    except OSError as exc:
-                        print(
-                            f"Error starting web server on port {args.port}: {exc}",
-                            file=sys.stderr,
-                        )
+                    web_server = _start_web_live_server(
+                        web_stack,
+                        event_bus,
+                        web_dist_dir=paths.web_dist_dir,
+                        port=args.port,
+                        quiet=args.quiet,
+                        tui_active=tui_active,
+                        open_browser=args.open,
+                    )
+                    if web_server is None:
                         return 1
-                    if not args.quiet and not tui_active:
-                        print(f"Web live server: {web_server.url}", flush=True)
-                    if args.open:
-                        webbrowser.open(web_server.url)
 
                 with ExitStack() as fg_stack:
                     if tui_active:
@@ -1629,7 +1594,7 @@ def _cmd_verify_suite(args: argparse.Namespace) -> int:
                 }
                 for puz in select_v2_levels(puzzles):
                     v2_level_count += 1
-                    err, steps_used = _verify_v2_witness_replay(plugin, puz)
+                    err, steps_used = verify_v2_witness_replay(plugin, puz)
                     if err is not None:
                         errors.append(err)
                         continue

@@ -26,7 +26,11 @@ from puregamebench.storage.db import (
     _representative_llm_type,
     agent_label_for_llm_type,
 )
-from puregamebench.storage.replay import _validate_attempt_id
+from puregamebench.storage.replay import (
+    DEFAULT_EXCERPT_LIMIT,
+    _validate_attempt_id,
+    truncate_excerpt,
+)
 from puregamebench.v2.protocol import V2_RULES_VERSION, V2_SUITE_VERSION
 
 _FORBIDDEN_REPLAY_KEYS = frozenset(
@@ -125,9 +129,26 @@ def _sanitize_value(obj: Any) -> Any:
 
 
 def _sanitize_replay_payload(raw: dict[str, Any]) -> dict[str, Any]:
-    """Strip any forbidden raw log/message keys recursively from an exported replay dict."""
+    """Strip forbidden raw log/message keys and enforce 2000-char excerpt truncation."""
     cleaned = _sanitize_value(raw)
-    return cleaned if isinstance(cleaned, dict) else {}
+    if not isinstance(cleaned, dict):
+        return {}
+    reflections = cleaned.get("reflections")
+    if isinstance(reflections, list):
+        for rec in reflections:
+            if isinstance(rec, dict) and isinstance(rec.get("meta"), str):
+                rec["meta"] = truncate_excerpt(rec["meta"], DEFAULT_EXCERPT_LIMIT)
+    turns = cleaned.get("turns")
+    if isinstance(turns, list):
+        for turn in turns:
+            if not isinstance(turn, dict):
+                continue
+            tool_calls = turn.get("tool_calls")
+            if isinstance(tool_calls, list):
+                for tc in tool_calls:
+                    if isinstance(tc, dict) and isinstance(tc.get("result"), str):
+                        tc["result"] = truncate_excerpt(tc["result"], DEFAULT_EXCERPT_LIMIT)
+    return cleaned
 
 
 def _paths_overlap(a: Path, b: Path) -> bool:
@@ -351,6 +372,16 @@ def export_static_site(
     batches_raw = db.query_batches()
     runs_raw = db.query_all_runs()
     attempts_raw = db.query_attempts()
+    if benchmark_ver == 2:
+        # Drop superseded interrupted attempts when --resume reuses a run_id for a level.
+        latest_attempt_idx: dict[tuple[str, str], int] = {}
+        for idx, att in enumerate(attempts_raw):
+            latest_attempt_idx[(str(att["run_id"]), str(att["level_id"]))] = idx
+        attempts_raw = [
+            att
+            for idx, att in enumerate(attempts_raw)
+            if latest_attempt_idx[(str(att["run_id"]), str(att["level_id"]))] == idx
+        ]
 
     batches_out: list[dict[str, Any]] = []
     for b in batches_raw:

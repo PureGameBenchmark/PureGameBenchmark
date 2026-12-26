@@ -54,9 +54,10 @@ src/puregamebench/
 │   ├── replay.py           # write_replay_atomic (compact 3D replay JSON, summary truncated to 2000 chars)
 │   └── exporter.py         # export_static_site / serve_static_site (strict sanitization)
 ├── display/                # Headless / Rich TUI / WebLiveServer (HTTP + WebSocket)
-    └── games/                  # 22 pure Python game plugins + shared solvers
-        ├── _solvers/           # exact_cover.py (DLX), exact_sqrt2.py (Q(sqrt(2))), union_find.py
-        └── <game_id>/          # __init__.py / engine.py / generator.py / render.py / plugin.py
+├── v2/                     # WitnessBench v2 implicit-rule adapters, stateless runner, OAE baselines
+└── games/                  # 22 pure Python game plugins + shared solvers
+    ├── _solvers/           # exact_cover.py (DLX), exact_sqrt2.py (Q(sqrt(2))), union_find.py
+    └── <game_id>/          # __init__.py / engine.py / generator.py / render.py / plugin.py
 ```
 
 ### 2.1 v2 WitnessBench Layer (`src/puregamebench/v2/`)
