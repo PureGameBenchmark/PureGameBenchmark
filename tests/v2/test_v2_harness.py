@@ -131,6 +131,23 @@ class TestParseReflectionReply:
         kept = parse_reflection_reply("<add>Rule kept anyway</add>")
         assert kept.adds == ["Rule kept anyway"]
 
+    def test_meta_mentioning_plan_tag_and_deep_json_do_not_break_parser(self) -> None:
+        from puregamebench.v2.parse import parse_reflection_reply
+        from puregamebench.v2.protocol import PlanAction
+
+        reply = (
+            "<meta>My previous <plan> failed at step 2; revising.</meta>"
+            '<plan>[{"action": "move", "args": {"dir": "U"}}]</plan>'
+        )
+        parsed = parse_reflection_reply(reply)
+        assert parsed.has_valid_plan is True
+        assert parsed.plan == [PlanAction(action="move", args={"dir": "U"})]
+
+        deep = "<plan>" + ("[" * 2000) + ("]" * 2000) + "</plan>"
+        parsed_deep = parse_reflection_reply(deep)
+        assert parsed_deep.has_valid_plan is False
+        assert parsed_deep.notices
+
 
 class TestHistoryAndPrompts:
     def test_windows_cap_at_20_and_5_and_usage_rates(self) -> None:
@@ -667,9 +684,138 @@ class TestRunV2Episode:
         assert ep.oae_score == 100.0
         assert ep.total_steps == 8
         assert ep.reflection_calls == 7
+        assert ep.run_id == "v2_resumed_run"
+        assert ep.stop_reason == "game_won"
+        assert ep.is_complete is True
+        assert ep.passed_count == 3
+        assert ep.oae_score == 100.0
+        assert ep.total_steps == 8
+        assert ep.reflection_calls == 7
         assert [a.level_index for a in ep.attempts] == [2, 3]
         assert "[carried] Carried L1 rule" in llm.calls[0]["messages"][1]["content"]
         assert "Episode Reflections: 5/150" in llm.calls[0]["messages"][1]["content"]
+
+    def test_mismatched_subset_checkpoint_restarts_cleanly_and_hash_mismatch_raises(
+        self, tmp_path: Path
+    ) -> None:
+        from puregamebench.v2.runner import run_v2_episode
+
+        puzzles = [_puzzle("cube-hard-01"), _puzzle("cube-hard-02"), _puzzle("cube-hard-03")]
+        subset_ckpt = EpisodeCheckpoint(
+            next_level_index=4,
+            rule_store={"next_id": 2, "rules": [{"id": 1, "text": "L3 only", "origin_level": 3, "carried": False}]},
+            used_reflections=1,
+            completed_levels=[{"level_index": 3, "level_id": "cube-hard-03", "oae_efficiency": 1.0, "solved": True}],
+            planned_level_indices=[3],
+            is_subset=True,
+            suite_manifest_hash="mh1",
+            game_file_hash="gh1",
+        )
+        llm = _ScriptedLLM([_reply('<plan>[{"action":"move","args":{"dir":"U"}}]</plan>') for _ in range(3)])
+        ep = run_v2_episode(
+            batch_id="b_mismatch",
+            game_id="cube",
+            puzzles=puzzles,
+            ref_steps_by_level={1: 2, 2: 2, 3: 2},
+            llm_client=llm,
+            adapter_factory=lambda p: _ScriptedAdapter(p, solve_on_call=1, steps_per_call=2),
+            data_dir=tmp_path / "data",
+            model_name="mock-model",
+            thinking="none",
+            llm_type="openai_completion",
+            suite_manifest_hash="mh1",
+            game_file_hash="gh1",
+            resume_checkpoint=subset_ckpt,
+        )
+        assert [a.level_index for a in ep.attempts] == [1, 2, 3]
+        assert ep.passed_count == 3
+        assert "L3 only" not in llm.calls[0]["messages"][0]["content"] + llm.calls[0]["messages"][1]["content"]
+
+        with pytest.raises(ValueError, match="suite_manifest_hash"):
+            run_v2_episode(
+                batch_id="b_hash",
+                game_id="cube",
+                puzzles=puzzles,
+                ref_steps_by_level={1: 2, 2: 2, 3: 2},
+                llm_client=_ScriptedLLM([]),
+                adapter_factory=lambda p: _ScriptedAdapter(p),
+                data_dir=tmp_path / "data",
+                model_name="mock-model",
+                thinking="none",
+                llm_type="openai_completion",
+                suite_manifest_hash="mh_different",
+                game_file_hash="gh1",
+                resume_checkpoint=subset_ckpt,
+            )
+
+    def test_call_budget_exhausted_on_l1_solve_does_not_create_empty_l2_attempt_and_logs_atomic_steps(
+        self, tmp_path: Path
+    ) -> None:
+        from puregamebench.v2.runner import run_v2_episode
+
+        puzzles = [_puzzle("cube-hard-01"), _puzzle("cube-hard-02"), _puzzle("cube-hard-03")]
+        # Start on L2 with 150 reflections already spent -> must stop before L2 attempt is created
+        ckpt = EpisodeCheckpoint(
+            next_level_index=2,
+            rule_store={"next_id": 1, "rules": []},
+            used_reflections=150,
+            completed_levels=[
+                {
+                    "level_index": 1,
+                    "level_id": "cube-hard-01",
+                    "oae_efficiency": 1.0,
+                    "solved": True,
+                    "steps": 2,
+                    "ref_steps": 2,
+                    "reflection_calls": 150,
+                    "truncated_turns": 1,
+                }
+            ],
+            planned_level_indices=[1, 2, 3],
+            is_subset=False,
+        )
+        ep = run_v2_episode(
+            batch_id="b_cap",
+            game_id="cube",
+            puzzles=puzzles,
+            ref_steps_by_level={1: 2, 2: 2, 3: 2},
+            llm_client=_ScriptedLLM([]),
+            adapter_factory=lambda p: _ScriptedAdapter(p),
+            data_dir=tmp_path / "data",
+            model_name="mock-model",
+            thinking="none",
+            llm_type="openai_completion",
+            resume_checkpoint=ckpt,
+        )
+        assert ep.stop_reason == "call_budget"
+        assert ep.is_complete is True
+        assert ep.attempts == []
+        assert ep.truncated_levels == 1
+
+        # Verify raw JSONL audit log records atomic_steps and attempt timestamps/truncated_turns
+        ep2 = run_v2_episode(
+            batch_id="b_log",
+            game_id="cube",
+            puzzles=[puzzles[0]],
+            ref_steps_by_level={1: 2},
+            llm_client=_ScriptedLLM(
+                [
+                    _reply("cut", stop_reason="max_tokens"),
+                    _reply('<plan>[{"action":"move","args":{"dir":"U"}}]</plan>'),
+                ]
+            ),
+            adapter_factory=lambda p: _ScriptedAdapter(p, solve_on_call=1, steps_per_call=2),
+            data_dir=tmp_path / "data",
+            model_name="mock-model",
+            thinking="none",
+            llm_type="openai_completion",
+        )
+        att = ep2.attempts[0]
+        assert att.truncated_turns == 1
+        assert ep2.truncated_levels == 1
+        assert att.started_at and att.finished_at
+        lines = [json.loads(line) for line in (tmp_path / "data" / att.log_path).read_text().splitlines()]
+        assert lines[1]["metadata"]["atomic_steps"][0]["name"] == "move"
 
 
 class TestRunV2Batch:
@@ -725,3 +871,47 @@ class TestRunV2Batch:
         assert event_types[-1] == "batch_finished"
         assert event_types.count("model_started") == 3
         assert event_types.count("model_finished") == 3
+        mf = next(e.payload for e in events if e.type == "model_finished")
+        assert mf["model"] == "model-a"
+        assert mf["thinking"] == "low"
+        assert mf["total_count"] == 3
+        bf = events[-1].payload
+        assert bf["status"] == "complete"
+        assert bf["interrupted"] is False
+
+    def test_batch_short_circuits_queued_tasks_when_stop_event_set(self, tmp_path: Path) -> None:
+        from puregamebench.v2.runner import V2EpisodeTask, run_v2_batch
+
+        puzzles = [_puzzle("cube-hard-01")]
+        stop = threading.Event()
+        stop.set()
+        called = {"llm": 0}
+        bus = EventBus()
+        sub = bus.subscribe()
+
+        results = run_v2_batch(
+            [
+                V2EpisodeTask(
+                    game_id="cube",
+                    puzzles=puzzles,
+                    ref_steps_by_level={1: 2},
+                    model_name="m",
+                    thinking="none",
+                    llm_type="openai_completion",
+                )
+            ],
+            batch_id="b_stop",
+            data_dir=tmp_path / "data",
+            adapter_factory=lambda p: _ScriptedAdapter(p),
+            llm_client_factory=lambda _t: called.__setitem__("llm", called["llm"] + 1),
+            stop_event=stop,
+            event_bus=bus,
+        )
+        events = sub.drain()
+        bus.close()
+
+        assert called["llm"] == 0
+        assert results[0].stop_reason == "interrupted"
+        assert results[0].attempts == []
+        assert events[-1].payload["status"] == "interrupted"
+        assert events[-1].payload["interrupted"] is True

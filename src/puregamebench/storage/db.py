@@ -846,8 +846,10 @@ def _aggregate_v2_cohort(
     core_ids: list[str],
     opt_in_ids: list[str],
     batches_by_id: Mapping[str, Mapping[str, Any]],
+    split_partial: bool = True,
+    allow_any_game: bool = False,
 ) -> dict[str, Any]:
-    """Aggregate one v2 cohort using latest completed batch per (model, thinking, agent, game)."""
+    """Aggregate one v2 cohort using latest matching batch per (model, thinking, agent, game)."""
     core_set = set(core_ids)
     opt_in_set = set(opt_in_ids)
     latest_batch_by_key: dict[tuple[str, str, str, str], str] = {}
@@ -857,7 +859,7 @@ def _aggregate_v2_cohort(
     # bucket_runs arrives newest-first.
     for run in bucket_runs:
         gid = str(run["game_id"])
-        if gid not in core_set and gid not in opt_in_set:
+        if not allow_any_game and gid not in core_set and gid not in opt_in_set:
             continue
         if gid not in target_hashes and run.get("game_file_hash"):
             target_hashes[gid] = str(run["game_file_hash"])
@@ -881,16 +883,21 @@ def _aggregate_v2_cohort(
         seed_runs = [selected_seed_runs[key][s] for s in sorted(selected_seed_runs[key])]
         per_game_runs.extend(seed_runs)
         agg = _summarize_v2_game_seeds(seed_runs)
-        if gid in core_set:
+        if allow_any_game or gid in core_set:
             core_grouped.setdefault((model, thinking, agent), []).append(agg)
         elif gid in opt_in_set:
             opt_in_grouped.setdefault((model, thinking, agent), []).append(agg)
 
+    effective_core_ids = (
+        sorted({str(r["game_id"]) for r in per_game_runs})
+        if allow_any_game and not core_ids
+        else list(core_ids)
+    )
     full_entries, partial_entries = _build_v2_entries(
         core_grouped,
-        required_games=core_set,
+        required_games=set(effective_core_ids) if split_partial else None,
         batches_by_id=batches_by_id,
-        split_partial=True,
+        split_partial=split_partial,
     )
     opt_in_entries, _ = _build_v2_entries(opt_in_grouped, split_partial=False)
 
@@ -901,7 +908,7 @@ def _aggregate_v2_cohort(
         "rules_version": rules_ver,
         "suite_manifest_hash": manifest_hash,
         "game_file_hashes": dict(sorted(target_hashes.items())),
-        "required_game_ids": list(core_ids),
+        "required_game_ids": effective_core_ids,
         "opt_in_game_ids": list(opt_in_ids),
         "per_game_runs": per_game_runs,
         "leaderboard": full_entries,
@@ -2102,6 +2109,12 @@ class BenchmarkDB:
                 rule_store=dict(parsed.get("rule_store") or {}),
                 used_reflections=int(parsed.get("used_reflections", 0)),
                 completed_levels=list(parsed.get("completed_levels") or []),
+                planned_level_indices=[
+                    int(i) for i in (parsed.get("planned_level_indices") or [])
+                ],
+                is_subset=bool(parsed.get("is_subset", False)),
+                suite_manifest_hash=str(parsed.get("suite_manifest_hash") or ""),
+                game_file_hash=str(parsed.get("game_file_hash") or ""),
             )
         else:
             data["checkpoint"] = None
@@ -2473,17 +2486,28 @@ class BenchmarkDB:
         game_file_hashes: Mapping[str, str] | None = None,
         core_game_ids: Iterable[str] | None = None,
         opt_in_game_ids: Iterable[str] | None = None,
+        suite_type: str = "official",
+        suite_id: str | None = None,
+        include_incomplete: bool = False,
     ) -> dict[str, Any]:
-        """Query v2 official OAE leaderboard with latest-completed-batch multi-seed stats."""
+        """Query v2 OAE leaderboard with latest-batch multi-seed stats (official or custom)."""
         self.flush()
-        opt_in_ids = sorted(
-            set(opt_in_game_ids) if opt_in_game_ids is not None else OPT_IN_ONLY_GAMES
-        )
+        is_official = suite_type == "official"
+        split_partial = is_official or core_game_ids is not None
+        allow_any_game = not is_official and core_game_ids is None and opt_in_game_ids is None
+        if opt_in_game_ids is not None:
+            opt_in_ids = sorted(set(opt_in_game_ids))
+        elif is_official:
+            opt_in_ids = sorted(OPT_IN_ONLY_GAMES)
+        else:
+            opt_in_ids = []
         opt_in_set = set(opt_in_ids)
         if core_game_ids is not None:
             core_ids = sorted(set(core_game_ids) - opt_in_set)
-        else:
+        elif is_official:
             core_ids = sorted(set(GAME_PROMPT_CODES) - opt_in_set)
+        else:
+            core_ids = []
 
         if self._benchmark_ver != 2:
             return {
@@ -2504,12 +2528,16 @@ class BenchmarkDB:
             }
 
         clauses = [
-            "suite_type = 'official'",
-            "is_complete = 1",
+            "suite_type = ?",
             "benchmark_version = 2",
             "rules_version = ?",
         ]
-        params: list[Any] = [rules_version]
+        params: list[Any] = [suite_type, rules_version]
+        if not include_incomplete:
+            clauses.append("is_complete = 1")
+        if suite_id is not None:
+            clauses.append("suite_id = ?")
+            params.append(suite_id)
         if suite_version is not None:
             clauses.append("suite_version = ?")
             params.append(suite_version)
@@ -2532,7 +2560,7 @@ class BenchmarkDB:
                 ).fetchall()
                 batches_by_id = {str(br["batch_id"]): dict(br) for br in batch_rows}
 
-        cohorts: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+        cohorts: dict[tuple[str, str, str, str], list[dict[str, Any]]] = {}
         for row in rows:
             run = _row_to_run_dict(row)
             if game_file_hashes is not None:
@@ -2540,14 +2568,16 @@ class BenchmarkDB:
                 if expected_hash is None or run["game_file_hash"] != expected_hash:
                     continue
             ckey = (
+                "" if is_official else str(run.get("suite_id") or ""),
                 str(run["suite_version"]),
                 str(run["rules_version"]),
                 str(run["suite_manifest_hash"]),
             )
             cohorts.setdefault(ckey, []).append(run)
 
-        groups = [
-            _aggregate_v2_cohort(
+        groups = []
+        for (sid, sv, rv, mh), bucket_runs in cohorts.items():
+            group = _aggregate_v2_cohort(
                 bucket_runs,
                 suite_ver=sv,
                 rules_ver=rv,
@@ -2555,9 +2585,12 @@ class BenchmarkDB:
                 core_ids=core_ids,
                 opt_in_ids=opt_in_ids,
                 batches_by_id=batches_by_id,
+                split_partial=split_partial,
+                allow_any_game=allow_any_game,
             )
-            for (sv, rv, mh), bucket_runs in cohorts.items()
-        ]
+            if not is_official:
+                group["suite_id"] = sid
+            groups.append(group)
 
         if groups:
             primary = groups[0]
@@ -2567,7 +2600,7 @@ class BenchmarkDB:
                 "rules_version": rules_version,
                 "suite_manifest_hash": primary["suite_manifest_hash"],
                 "game_file_hashes": primary["game_file_hashes"],
-                "required_game_ids": list(core_ids),
+                "required_game_ids": list(primary["required_game_ids"]),
                 "opt_in_game_ids": list(opt_in_ids),
                 "per_game_runs": primary["per_game_runs"],
                 "leaderboard": primary["leaderboard"],
@@ -2840,8 +2873,11 @@ class _DBV2PersistenceSink:
             cache_creation_tokens=attempt.cache_creation_tokens,
             output_tokens=attempt.output_tokens,
             duration_ms=attempt.duration_ms,
+            truncated_turns=int(getattr(attempt, "truncated_turns", 0)),
             replay_relpath=attempt.replay_path or None,
             raw_log_relpath=attempt.log_path or None,
+            started_at=getattr(attempt, "started_at", "") or None,
+            finished_at=getattr(attempt, "finished_at", "") or None,
             has_replay=True,
             level_index=attempt.level_index,
             ref_steps=attempt.ref_steps,
@@ -2890,6 +2926,7 @@ class _DBV2PersistenceSink:
             total_output_tokens=episode.output_tokens,
             total_duration_ms=episode.duration_ms,
             total_steps=episode.total_steps,
+            truncated_levels=int(getattr(episode, "truncated_levels", 0)),
             benchmark_version=2,
             seed=episode.seed,
             oae_score=episode.oae_score,

@@ -12,7 +12,7 @@ _META_RE = re.compile(r"<meta>(.*?)</meta>", re.IGNORECASE | re.DOTALL)
 _DELETE_RE = re.compile(r"<delete>(.*?)</delete>", re.IGNORECASE | re.DOTALL)
 _ADD_RE = re.compile(r"<add>(.*?)</add>", re.IGNORECASE | re.DOTALL)
 _KEEP_RE = re.compile(r"<keep\s*/?>", re.IGNORECASE)
-_PLAN_RE = re.compile(r"<plan>(.*?)</plan>", re.IGNORECASE | re.DOTALL)
+_PLAN_RE = re.compile(r"<plan>((?:(?!<plan>).)*?)</plan>", re.IGNORECASE | re.DOTALL)
 _FENCE_RE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.IGNORECASE | re.DOTALL)
 
 
@@ -77,8 +77,9 @@ def parse_reflection_reply(raw_text: str | None) -> ParsedReflection:
     plan_body = _strip_code_fence(plan_matches[-1])
     try:
         loaded: Any = json.loads(plan_body)
-    except json.JSONDecodeError as exc:
-        notices.append(f"Invalid JSON inside <plan>: {exc.msg}.")
+    except (json.JSONDecodeError, ValueError, RecursionError) as exc:
+        msg = exc.msg if isinstance(exc, json.JSONDecodeError) else str(exc)
+        notices.append(f"Invalid JSON inside <plan>: {msg}.")
         return ParsedReflection(
             meta=meta,
             deletes=deletes,

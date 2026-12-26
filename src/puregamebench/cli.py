@@ -254,8 +254,21 @@ def _resolve_resume_models(
             )
         saved_thinking = str(entry.get("thinking") or "")
         saved_type = str(entry.get("llm_type") or "")
-        cfg = (
-            next(
+        saved_prov = entry.get("llm_prov")
+        cfg = None
+        if saved_prov:
+            cfg = next(
+                (
+                    c
+                    for c in matched
+                    if c.llm_prov == saved_prov
+                    and (not saved_thinking or c.thinking == saved_thinking)
+                    and (not saved_type or c.llm_type == saved_type)
+                ),
+                None,
+            ) or next((c for c in matched if c.llm_prov == saved_prov), None)
+        if cfg is None and saved_thinking and saved_type:
+            cfg = next(
                 (
                     c
                     for c in matched
@@ -263,9 +276,6 @@ def _resolve_resume_models(
                 ),
                 None,
             )
-            if saved_thinking and saved_type
-            else None
-        )
         if cfg is None and saved_thinking:
             cfg = next((c for c in matched if c.thinking == saved_thinking), None)
         if cfg is None and saved_type:
@@ -558,15 +568,26 @@ def _chunk_v2_witness_action(
     batch_key = _BATCH_ARG_KEYS.get((game_id, v1_name))
     if batch_key is not None and isinstance(args.get(batch_key), list):
         items = args[batch_key]
+        out_key = "links" if (game_id == "bridges" and batch_key == "bridges") else batch_key
         if len(items) > chunk_size:
             return [
-                PlanAction(v2_name, {**args, batch_key: items[i : i + chunk_size]})
+                PlanAction(
+                    v2_name,
+                    {**{k: v for k, v in args.items() if k != batch_key}, out_key: items[i : i + chunk_size]},
+                )
                 for i in range(0, len(items), chunk_size)
+            ]
+        if out_key != batch_key:
+            return [
+                PlanAction(
+                    v2_name,
+                    {**{k: v for k, v in args.items() if k != batch_key}, out_key: items},
+                )
             ]
     return [PlanAction(v2_name, dict(args))]
 
 
-def _verify_v2_witness_replay(plugin: GamePlugin, puzzle: PuzzleSpec) -> str | None:
+def _verify_v2_witness_replay(plugin: GamePlugin, puzzle: PuzzleSpec) -> tuple[str | None, int]:
     gid = plugin.meta.id
     adapter = V2GameAdapter(plugin, puzzle)
     steps_used = 0
@@ -576,13 +597,13 @@ def _verify_v2_witness_replay(plugin: GamePlugin, puzzle: PuzzleSpec) -> str | N
                 res = adapter.execute_plan([action], remaining_level_steps=V2_MAX_STEPS_PER_LEVEL - steps_used)
                 steps_used += res.steps_consumed
                 if res.auto_reset:
-                    return f"[{puzzle.id}] unexpected auto_reset during witness replay"
+                    return f"[{puzzle.id}] unexpected auto_reset during witness replay", steps_used
                 if res.solved:
-                    return None
+                    return None, steps_used
                 if gid == "freecell" and action.action == "auto_sweep" and res.steps_consumed == V2_PLAN_CAP:
                     continue
                 break
-    return f"[{puzzle.id}] witness replay did not solve via V2GameAdapter (steps={steps_used})"
+    return f"[{puzzle.id}] witness replay did not solve via V2GameAdapter (steps={steps_used})", steps_used
 
 
 def _render_v2_leaderboard_table(entries: Sequence[dict[str, Any]], *, levels_total: int = 36) -> str:
@@ -600,13 +621,34 @@ def _render_v2_leaderboard_table(entries: Sequence[dict[str, Any]], *, levels_to
         score_str = f"{score:.2f}±{float(std):.2f} (n={seeds_n})" if std is not None and seeds_n > 1 else f"{score:.2f}"
         passed = float(e.get("passed_count", 0))
         passed_str = f"{passed:.0f}" if passed.is_integer() else f"{passed:.1f}"
+        row_total = float(e.get("total_count", levels_total) or levels_total)
+        total_str = f"{row_total:.0f}" if row_total.is_integer() else f"{row_total:.1f}"
         lines.append(
             f"{int(e.get('rank', idx)):>4}  {str(e.get('agent') or 'PGB'):<6} "
             f"{str(e['model']):<28} {str(e.get('thinking') or 'none'):<8} "
-            f"{score_str:>16}  {passed_str + '/' + str(levels_total):>9}  "
+            f"{score_str:>16}  {passed_str + '/' + total_str:>9}  "
             f"{int(e.get('total_steps', 0)):>7}  {int(e.get('reflection_calls', 0)):>6}  "
             f"{int(e.get('total_tokens', 0)):>9}"
         )
+    return "\n".join(lines)
+
+
+def _render_v2_opt_in_breakdown(entries: Sequence[dict[str, Any]]) -> str:
+    lines: list[str] = []
+    for e in entries:
+        games_map = e.get("games") or {}
+        if not isinstance(games_map, dict) or not games_map:
+            continue
+        parts: list[str] = []
+        for gid in sorted(games_map):
+            g = games_map[gid]
+            g_score = float(g.get("oae_score", g.get("weighted_score", 0.0)))
+            g_passed = float(g.get("passed_count", 0))
+            g_total = float(g.get("total_count", 3) or 3)
+            gp = f"{g_passed:.0f}" if g_passed.is_integer() else f"{g_passed:.1f}"
+            gt = f"{g_total:.0f}" if g_total.is_integer() else f"{g_total:.1f}"
+            parts.append(f"{gid}:{g_score:.1f}({gp}/{gt})")
+        lines.append(f"  {e['model']} [{e.get('thinking') or 'none'}]: " + ", ".join(parts))
     return "\n".join(lines)
 
 
@@ -673,6 +715,10 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
     with BenchmarkDB(paths.db_path, benchmark_ver=2) as db:
         suite_type: str = args.suite or "official"
         saved_level_ids: dict[str, set[str]] = {}
+        batch_row: dict[str, Any] | None = None
+        orig_saved_games: list[str] = []
+        orig_saved_models: list[dict[str, Any]] = []
+        orig_saved_seeds = seeds
         if args.resume:
             batch_row = db.get_batch(args.resume)
             if batch_row is None:
@@ -683,9 +729,10 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
                 return 1
             if args.suite is None:
                 suite_type = str(batch_row["suite_type"])
+            orig_saved_games = [str(g) for g in json.loads(batch_row.get("games_json") or "[]")]
+            orig_saved_models = list(json.loads(batch_row.get("models_json") or "[]"))
             if not requested_games:
-                saved_games = json.loads(batch_row.get("games_json") or "[]")
-                requested_games = [str(g) for g in saved_games]
+                requested_games = list(orig_saved_games)
             raw_cli = batch_row.get("cli_args_json")
             if isinstance(raw_cli, str) and raw_cli.strip():
                 try:
@@ -693,8 +740,10 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
                 except json.JSONDecodeError:
                     parsed_cli = None
                 if isinstance(parsed_cli, dict):
-                    if raw_seeds is None and parsed_cli.get("seeds"):
-                        seeds = max(1, int(parsed_cli["seeds"]))
+                    if parsed_cli.get("seeds"):
+                        orig_saved_seeds = max(1, int(parsed_cli["seeds"]))
+                        if raw_seeds is None:
+                            seeds = orig_saved_seeds
                     if isinstance(parsed_cli.get("level_ids_by_game"), dict) and args.levels is None:
                         saved_level_ids = {
                             str(gid): {str(lid) for lid in ids}
@@ -728,6 +777,18 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
             print(f"Error: no models matched in {paths.config_path}.", file=sys.stderr)
             return 1
 
+        seen_identities: set[tuple[str, str, str]] = set()
+        for m in models:
+            ident = (m.llm_model, m.thinking, agent_label_for_llm_type(m.llm_type))
+            if ident in seen_identities:
+                print(
+                    f"Error: duplicate model/thinking/agent entry in single v2 batch: {ident}. "
+                    "Remove duplicate entries or override --thinking so DB rows stay distinct.",
+                    file=sys.stderr,
+                )
+                return 2
+            seen_identities.add(ident)
+
         try:
             loaded_suite = load_suite(
                 suite_type,  # type: ignore[arg-type]
@@ -739,6 +800,15 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
             print(f"Error loading suite: {exc}", file=sys.stderr)
             return 1
 
+        if args.resume and batch_row is not None:
+            mismatch = _resume_suite_mismatch(db, batch_id, batch_row, loaded_suite)
+            if mismatch:
+                print(
+                    f"Error: cannot resume batch {batch_id!r}: {mismatch}.",
+                    file=sys.stderr,
+                )
+                return 1
+
         ref_data: dict[str, Any] = {}
         manifest_hash = loaded_suite.manifest_hash
         if suite_type == "official":
@@ -748,6 +818,18 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
             except (FileNotFoundError, ValueError) as exc:
                 print(f"Error loading v2_ref_steps.json: {exc}", file=sys.stderr)
                 return 1
+            if args.resume:
+                for prior_run in db.query_all_runs(batch_id=batch_id):
+                    prior_mh = str(prior_run.get("suite_manifest_hash") or "")
+                    if prior_mh and prior_mh != manifest_hash:
+                        print(
+                            f"Error: cannot resume batch {batch_id!r}: v2 manifest hash mismatch "
+                            f"({prior_mh[:12]} != {manifest_hash[:12]}).",
+                            file=sys.stderr,
+                        )
+                        return 1
+
+        effective_suite_version = V2_SUITE_VERSION if suite_type == "official" else loaded_suite.suite_version
 
         registry = _build_registry()
         selected_games: list[tuple[GamePlugin, list[tuple[int, PuzzleSpec]], dict[int, int], int, bool]] = []
@@ -785,11 +867,11 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
             print("Error: no v2 hard puzzles matched the requested filters.", file=sys.stderr)
             return 1
 
-        model_cfg_by_key = {(m.llm_model, m.thinking, m.llm_type): m for m in models}
         tasks: list[V2EpisodeTask] = []
         for m in models:
             for plugin, indexed, ref_map, weight_sum, is_subset in selected_games:
                 gid = plugin.meta.id
+                g_hash = loaded_suite.game_file_hashes.get(gid, "")
                 for seed in range(seeds):
                     resume_ckpt = None
                     resume_run_id = None
@@ -820,29 +902,80 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
                             weight_sum=weight_sum,
                             is_subset=is_subset,
                             suite_manifest_hash=manifest_hash,
+                            game_file_hash=g_hash,
                             resume_checkpoint=resume_ckpt,
                             run_id=resume_run_id,
+                            model_cfg=m,
                         )
                     )
 
-        db.upsert_batch(
-            batch_id,
-            suite_type=suite_type,
-            suite_id=loaded_suite.suite_id,
-            games=[plugin.meta.id for plugin, *_ in selected_games],
-            models=[
-                {"model": m.llm_model, "thinking": m.thinking, "llm_type": m.llm_type}
-                for m in models
-            ],
-            status="running",
-            cli_args={
-                "ver": 2,
-                "seeds": seeds,
-                "level_ids_by_game": level_ids_by_game,
-            },
-        )
+        if not args.resume:
+            db.upsert_batch(
+                batch_id,
+                suite_type=suite_type,
+                suite_id=loaded_suite.suite_id,
+                games=[plugin.meta.id for plugin, *_ in selected_games],
+                models=[
+                    {
+                        "model": m.llm_model,
+                        "thinking": m.thinking,
+                        "llm_type": m.llm_type,
+                        "llm_prov": m.llm_prov,
+                    }
+                    for m in models
+                ],
+                status="running",
+                cli_args={
+                    "ver": 2,
+                    "seeds": seeds,
+                    "level_ids_by_game": level_ids_by_game,
+                },
+            )
+        else:
+            # Preserve original batch plan (games/models/cli_args) across filtered --resume.
+            db.upsert_batch(batch_id, status="running")
+
+        def _compute_batch_status(*, interrupted_now: bool, errored_now: bool) -> str:
+            if interrupted_now:
+                return "interrupted"
+            if errored_now:
+                return "failed"
+            all_runs = db.query_all_runs(batch_id=batch_id)
+            if any(str(r.get("stop_reason") or "") == "api_error" or str(r.get("status") or "") == "failed" for r in all_runs):
+                return "failed"
+            if any(str(r.get("stop_reason") or "") == "interrupted" for r in all_runs):
+                return "interrupted"
+            if args.resume and orig_saved_games and orig_saved_models:
+                by_key: dict[tuple[str, str, str, str, int], dict[str, Any]] = {}
+                for r in all_runs:
+                    k = (
+                        str(r["model"]),
+                        str(r.get("thinking") or "none"),
+                        agent_label_for_llm_type(r.get("llm_type")),
+                        str(r["game_id"]),
+                        int(r.get("seed", 0)),
+                    )
+                    by_key.setdefault(k, r)
+                for sm in orig_saved_models:
+                    for g in orig_saved_games:
+                        for s in range(orig_saved_seeds):
+                            k = (
+                                str(sm.get("model") or ""),
+                                str(sm.get("thinking") or "none"),
+                                agent_label_for_llm_type(sm.get("llm_type")),
+                                g,
+                                s,
+                            )
+                            rec = by_key.get(k)
+                            if rec is None or (
+                                int(rec.get("is_complete") or 0) != 1
+                                and str(rec.get("status") or "") != "complete"
+                            ):
+                                return "interrupted"
+            return "complete"
+
         if not tasks:
-            db.upsert_batch(batch_id, status="complete")
+            db.upsert_batch(batch_id, status=_compute_batch_status(interrupted_now=False, errored_now=False))
             return 0
 
         concurrency = max(1, args.concurrency or 3)
@@ -863,17 +996,18 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
         sink = db.as_v2_sink(
             suite_type=suite_type,
             suite_id=loaded_suite.suite_id,
-            suite_version=loaded_suite.suite_version,
+            suite_version=effective_suite_version,
             game_file_hashes=loaded_suite.game_file_hashes,
         )
         event_bus = EventBus()
         tui_active = "tui" in display_modes
         results = []
+        run_error: BaseException | None = None
+        web_server: WebLiveServer | None = None
         try:
-            with ExitStack() as stack:
-                web_server: WebLiveServer | None = None
+            with ExitStack() as web_stack:
                 if "web" in display_modes:
-                    web_server = stack.enter_context(
+                    web_server = web_stack.enter_context(
                         WebLiveServer(
                             event_bus,
                             web_dist_dir=paths.web_dist_dir,
@@ -881,39 +1015,70 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
                             port=args.port,
                         )
                     )
+                    if not args.quiet and not tui_active:
+                        print(f"Web live server: {web_server.url}", flush=True)
                     if args.open:
                         webbrowser.open(web_server.url)
-                if tui_active:
-                    stack.enter_context(
-                        TUI(event_bus, web_url=(web_server.url if web_server else None))
-                    )
-                else:
-                    stack.enter_context(
-                        HeadlessDisplay(event_bus, quiet=args.quiet, print_podium=False)
-                    )
-                results = run_v2_batch(
-                    tasks,
-                    batch_id=batch_id,
-                    data_dir=paths.data_dir,
-                    adapter_factory=lambda p: V2GameAdapter(registry.get(p.game_id), p),
-                    llm_client_factory=lambda t: LLMClient(
-                        model_cfg_by_key[(t.model_name, t.thinking, t.llm_type)]
-                    ),
-                    concurrency=concurrency,
-                    sink=sink,
-                    event_bus=event_bus,
-                    stop_event=stop_event,
-                )
+                with ExitStack() as fg_stack:
+                    if tui_active:
+                        fg_stack.enter_context(
+                            TUI(event_bus, web_url=(web_server.url if web_server else None))
+                        )
+                    else:
+                        fg_stack.enter_context(
+                            HeadlessDisplay(event_bus, quiet=args.quiet, print_podium=False)
+                        )
+                    try:
+                        results = run_v2_batch(
+                            tasks,
+                            batch_id=batch_id,
+                            data_dir=paths.data_dir,
+                            adapter_factory=lambda p: V2GameAdapter(registry.get(p.game_id), p),
+                            llm_client_factory=lambda t: LLMClient(t.model_cfg),
+                            concurrency=concurrency,
+                            sink=sink,
+                            event_bus=event_bus,
+                            stop_event=stop_event,
+                        )
+                    except KeyboardInterrupt:
+                        stop_event.set()
+                    except BaseException as exc:  # noqa: BLE001
+                        run_error = exc
+                    if web_server is not None:
+                        web_server.wait_for_batch_finished(timeout=2.0)
+
+                if (
+                    web_server is not None
+                    and args.keep_web
+                    and not stop_event.is_set()
+                    and run_error is None
+                ):
+                    if not args.quiet:
+                        print(
+                            f"Keeping live web server open at {web_server.url} (Ctrl+C to exit)...",
+                            flush=True,
+                        )
+                    while not stop_event.wait(0.2):
+                        pass
         finally:
             event_bus.close()
             if is_main and prev_sigint is not None:
                 signal.signal(signal.SIGINT, prev_sigint)
 
         interrupted = any(r.stop_reason == "interrupted" for r in results) or stop_event.is_set()
-        errored = any(r.stop_reason == "api_error" for r in results)
-        final_status = "interrupted" if interrupted else ("failed" if errored else "complete")
+        errored = (run_error is not None) or any(r.stop_reason == "api_error" for r in results)
+        final_status = _compute_batch_status(interrupted_now=interrupted, errored_now=errored)
         db.upsert_batch(batch_id, status=final_status)
         db.flush()
+
+        if run_error is not None:
+            print(
+                f"Error during benchmark run: {run_error}\n"
+                f"Session ID: {batch_id}\n"
+                f"Resume with: pgb run --ver 2 --resume {batch_id}",
+                file=sys.stderr,
+            )
+            return 1
 
         if args.export_json:
             Path(args.export_json).write_text(
@@ -1441,15 +1606,37 @@ def _cmd_verify_suite(args: argparse.Namespace) -> int:
         except (FileNotFoundError, ValueError) as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
-        errors.extend(verify_v2_ref_steps(loaded, ref_data))
+        errors.extend(
+            verify_v2_ref_steps(
+                loaded,
+                ref_data,
+                check_extra_games=(not requested),
+                registry=registry,
+            )
+        )
         if not errors:
             for gid, puzzles in sorted(loaded.puzzles_by_game.items()):
                 plugin = registry.get(gid)
+                ref_levels = {
+                    str(item["level_id"]): item
+                    for item in ref_data.get("games", {}).get(gid, {}).get("levels", [])
+                    if isinstance(item, dict)
+                }
                 for puz in select_v2_levels(puzzles):
                     v2_level_count += 1
-                    err = _verify_v2_witness_replay(plugin, puz)
+                    err, steps_used = _verify_v2_witness_replay(plugin, puz)
                     if err is not None:
                         errors.append(err)
+                        continue
+                    meta = ref_levels.get(puz.id)
+                    if (
+                        meta is not None
+                        and meta.get("ref_method") == "witness_steps"
+                        and steps_used != meta.get("ref_steps")
+                    ):
+                        errors.append(
+                            f"[{gid}:{puz.id}] witness steps_used={steps_used} != ref_steps={meta.get('ref_steps')}"
+                        )
 
     if errors:
         for err in errors:
@@ -1628,13 +1815,15 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
     with BenchmarkDB(paths.db_path, benchmark_ver=eff_ver) as db:
         price_map.update(db.query_renamed_model_prices())
         _fill_saved_batch_prices(db, price_map)
-        if eff_ver == 2 and args.suite == "official" and not args.include_incomplete:
-            active_sv = _load_active_official_suite_version(paths)
+        if eff_ver == 2:
             result = db.query_v2_leaderboard(
                 suite_version=args.suite_version,
                 rules_version=args.rules_version or V2_RULES_VERSION,
+                suite_type=args.suite,
+                include_incomplete=bool(args.include_incomplete),
             )
-            result["active_suite_version"] = active_sv
+            result["suite"] = args.suite
+            result["active_suite_version"] = V2_SUITE_VERSION
             result["active_rules_version"] = V2_RULES_VERSION
             _attach_cost_fields(result.get("leaderboard", []), price_map)
             _attach_cost_fields(result.get("partial_leaderboard", []), price_map)
@@ -1649,7 +1838,9 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
             entries = result.get("leaderboard", [])
             partial = result.get("partial_leaderboard", [])
             opt_in = result.get("opt_in_leaderboard", [])
-            print(f"Official v2 OAE Leaderboard ({V2_SUITE_VERSION} · rules {V2_RULES_VERSION})")
+            label = "Custom" if args.suite == "custom" else "Official"
+            suffix = " (including incomplete)" if args.include_incomplete else ""
+            print(f"{label} v2 OAE Leaderboard{suffix} ({V2_SUITE_VERSION} · rules {V2_RULES_VERSION})")
             print(_render_v2_leaderboard_table(entries, levels_total=36))
             if partial:
                 print("\nPartial core coverage (not ranked on full 12-core board):")
@@ -1657,6 +1848,10 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
             if opt_in:
                 print("\nOpt-In games (10 games, separate from 12-core mean):")
                 print(_render_v2_leaderboard_table(opt_in, levels_total=30))
+                breakdown = _render_v2_opt_in_breakdown(opt_in)
+                if breakdown:
+                    print("Opt-In per-game OAE (passed/total):")
+                    print(breakdown)
             return 0
         if args.suite == "official" and not args.include_incomplete:
             manifest_games = _load_official_manifest_games(paths)
@@ -1696,7 +1891,7 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
                 for e in partial:
                     agent = e.get("agent") or agent_label_for_llm_type(e.get("llm_type"))
                     resume_id = e.get("resume_batch_id")
-                    resume_suffix = f"  --resume {resume_id}" if resume_id else ""
+                    resume_suffix = f"  --ver 1 --resume {resume_id}" if resume_id else ""
                     print(
                         f"  {e['rank']:>2}. [{agent}] {e['model']} [{e['thinking']}]  "
                         f"games {e['games_completed']}/{required_n}  "
@@ -1854,7 +2049,7 @@ def _cmd_leaderboard_build(args: argparse.Namespace) -> int:
         else paths.web_dist_dir
     )
     manifest_games = _load_official_manifest_games(paths)
-    active_sv = _load_active_official_suite_version(paths)
+    active_sv = V2_SUITE_VERSION if ver == 2 else _load_active_official_suite_version(paths)
     with BenchmarkDB(paths.db_path, benchmark_ver=ver) as db:
         try:
             exported = export_static_site(

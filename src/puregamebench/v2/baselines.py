@@ -100,6 +100,9 @@ def lookup_ref_steps(
 def verify_v2_ref_steps(
     loaded_suite: LoadedSuite,
     ref_data: dict[str, Any],
+    *,
+    check_extra_games: bool = True,
+    registry: GameRegistry | None = None,
 ) -> list[str]:
     """Validate ``v2_ref_steps.json`` against a loaded official suite."""
     errors: list[str] = []
@@ -147,6 +150,13 @@ def verify_v2_ref_steps(
             )
             continue
 
+        plugin: GamePlugin | None = None
+        if registry is not None:
+            try:
+                plugin = registry.get(game_id)
+            except KeyError:
+                errors.append(f"[{game_id}] Game plugin is not registered.")
+
         for expected_idx, (puzzle, entry) in enumerate(zip(selected, levels), start=1):
             if not isinstance(entry, dict):
                 errors.append(f"[{game_id}:L{expected_idx}] Level entry must be an object.")
@@ -187,10 +197,27 @@ def verify_v2_ref_steps(
                 errors.append(
                     f"[{game_id}:{puzzle.id}] Invalid ref_method {method!r}."
                 )
+            if (
+                plugin is not None
+                and _is_positive_int(ref_steps)
+                and method in VALID_REF_METHODS
+            ):
+                expected_steps, expected_method = compute_ref_steps(plugin, puzzle)
+                if ref_steps != expected_steps:
+                    errors.append(
+                        f"[{game_id}:{puzzle.id}] ref_steps mismatch "
+                        f"(expected {expected_steps}, got {ref_steps!r})."
+                    )
+                if method != expected_method:
+                    errors.append(
+                        f"[{game_id}:{puzzle.id}] ref_method mismatch "
+                        f"(expected {expected_method!r}, got {method!r})."
+                    )
 
-    extra_games = sorted(set(games) - set(loaded_suite.puzzles_by_game))
-    for game_id in extra_games:
-        errors.append(f"[{game_id}] Unexpected extra game in {V2_REF_STEPS_FILENAME}.")
+    if check_extra_games:
+        extra_games = sorted(set(games) - set(loaded_suite.puzzles_by_game))
+        for game_id in extra_games:
+            errors.append(f"[{game_id}] Unexpected extra game in {V2_REF_STEPS_FILENAME}.")
 
     return errors
 

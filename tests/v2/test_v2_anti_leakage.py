@@ -85,9 +85,11 @@ _SCOPED_FORBIDDEN_RES: dict[str, re.Pattern[str]] = {
     "bridge_lab": re.compile(r"(?:\bbridge\b|\bdrawbridge\b|\brules\b)", re.IGNORECASE),
     "guess": re.compile(r"(?:\bguess(?:es)?\b|\bblack\b|\bwhite\b)", re.IGNORECASE),
     "yinyang": re.compile(r"(?:2x2|\bcomponents?\b)", re.IGNORECASE),
-    "marble_run": re.compile(r"(?:\bsphere\b|\bgoal\b)", re.IGNORECASE),
-    "tangram": re.compile(r"(?:large\s+triangle|flippable)", re.IGNORECASE),
-    "blackbox": re.compile(r"(?:\blaser\b|\brays?\b)", re.IGNORECASE),
+    "marble_run": re.compile(r"(?:\bsphere\b|\bgoal\b|\breason=|\bhit\):|\bpending\])", re.IGNORECASE),
+    "tangram": re.compile(r"(?:large\s+triangle|flippable|\[overlap|\[oob|'\.'=target|'\*'=overlap)", re.IGNORECASE),
+    "blackbox": re.compile(r"(?:\blaser\b|\brays?\b|\bcached\b|\bdetour\b)", re.IGNORECASE),
+    "bridges": re.compile(r"\bbridges?\b", re.IGNORECASE),
+    "pattern": re.compile(r"(?:^\s*sat:|\|\s*\*)", re.IGNORECASE | re.MULTILINE),
 }
 
 
@@ -104,7 +106,14 @@ def _assert_clean_surface(text: str, *, gid: str, puzzle_id: str, surface: str) 
         )
     scoped = _SCOPED_FORBIDDEN_RES.get(gid)
     if scoped is not None:
-        sm = scoped.search(text)
+        # Generic WitnessBench prompt wrapper legitimately says "at most 15 rules" / "(0/15 rules)" and "test goal".
+        check_text = text
+        if surface.startswith("prompt_"):
+            if gid == "bridge_lab":
+                check_text = re.sub(r"\b\d+(?:/\d+)?\s+rules\b", "", check_text, flags=re.IGNORECASE)
+            elif gid == "marble_run":
+                check_text = re.sub(r"\btest\s+goal\b", "", check_text, flags=re.IGNORECASE)
+        sm = scoped.search(check_text)
         assert sm is None, (
             f"[{gid}:{puzzle_id}] {surface} leaked scoped term {sm.group(0)!r}"
         )
@@ -151,6 +160,8 @@ def _sample_valid_action(gid: str, puzzle: Any) -> PlanAction:
         args["moves"] = args["moves"][:1]
     elif isinstance(args.get("pairs"), list):
         args["pairs"] = args["pairs"][:1]
+    elif gid == "bridges" and isinstance(args.get("bridges"), list):
+        args = {"links": args["bridges"][:1]}
     elif isinstance(args.get("bridges"), list):
         args["bridges"] = args["bridges"][:1]
     elif isinstance(args.get("edges"), list):
@@ -201,8 +212,56 @@ def test_all_66_levels_full_lifecycle_anti_leakage() -> None:
             _assert_clean_surface(str(fresh.render_neutral_rich()), gid=gid, puzzle_id=puzzle.id, surface="post_valid_rich")
 
             # 5. Reset feedback.
-            rst = fresh.execute_plan([PlanAction("reset", {})], remaining_level_steps=299)
+            rst = fresh.execute_plan([PlanAction("reset", {})], 299)
             for s in rst.steps:
                 _assert_clean_surface(s.feedback, gid=gid, puzzle_id=puzzle.id, surface="reset_feedback")
+
+            # 6. Full [system, user] reflection prompt surface.
+            from puregamebench.v2.history import ActionUsageSummary, ObservationWindow, TrialMemory
+            from puregamebench.v2.knowledge import RuleStore
+            from puregamebench.v2.prompts import build_reflection_messages
+
+            msgs = build_reflection_messages(
+                game_id=gid,
+                level_index=1,
+                levels_total=3,
+                level_steps=0,
+                max_steps=300,
+                used_reflections=0,
+                max_reflections=150,
+                action_schemas=adapter.action_schemas(),
+                state_text=adapter.render_neutral_state(),
+                observation_window=ObservationWindow(),
+                action_usage=ActionUsageSummary(),
+                trial_memory=TrialMemory(),
+                rule_store=RuleStore(),
+                notices=[],
+            )
+            for msg in msgs:
+                _assert_clean_surface(msg["content"], gid=gid, puzzle_id=puzzle.id, surface=f"prompt_{msg['role']}")
+
+            # 7. Special dynamic anti-leakage probes (repeated port, overlap/OOB placement).
+            if gid == "blackbox":
+                p2 = V2GameAdapter(plugin, puzzle)
+                p2.execute_plan([PlanAction("fire", {"ports": ["T0"]})], 300)
+                dup = p2.execute_plan([PlanAction("fire", {"ports": ["T0"]})], 299)
+                _assert_clean_surface(dup.steps[0].feedback, gid=gid, puzzle_id=puzzle.id, surface="repeat_port_feedback")
+            elif gid == "tangram":
+                p2 = V2GameAdapter(plugin, puzzle)
+                p2.execute_plan(
+                    [
+                        PlanAction(
+                            "place",
+                            {
+                                "pieces": [
+                                    {"id": "LT1", "x": 0, "y": 0, "angle": 0},
+                                    {"id": "LT2", "x": 0, "y": 0, "angle": 0},
+                                ]
+                            },
+                        )
+                    ],
+                    300,
+                )
+                _assert_clean_surface(p2.render_neutral_state(), gid=gid, puzzle_id=puzzle.id, surface="placed_overlap_state")
 
     assert checked == 66

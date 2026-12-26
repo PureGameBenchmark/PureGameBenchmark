@@ -228,6 +228,9 @@ class V2LevelAttemptRecord:
     replay_path: str = ""
     log_path: str = ""
     error_message: str | None = None
+    truncated_turns: int = 0
+    started_at: str = ""
+    finished_at: str = ""
 
 
 @dataclass
@@ -238,6 +241,10 @@ class EpisodeCheckpoint:
     rule_store: dict[str, Any]
     used_reflections: int
     completed_levels: list[dict[str, Any]] = field(default_factory=list)
+    planned_level_indices: list[int] = field(default_factory=list)
+    is_subset: bool = False
+    suite_manifest_hash: str = ""
+    game_file_hash: str = ""
 
 
 @dataclass
@@ -265,6 +272,7 @@ class EpisodeResult:
     output_tokens: int = 0
     cache_read_tokens: int = 0
     cache_creation_tokens: int = 0
+    truncated_levels: int = 0
     attempts: list[V2LevelAttemptRecord] = field(default_factory=list)
     checkpoint: EpisodeCheckpoint | None = None
     error_message: str | None = None

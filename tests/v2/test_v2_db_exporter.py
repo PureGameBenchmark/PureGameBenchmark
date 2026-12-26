@@ -926,4 +926,241 @@ def test_export_static_site_v2_frozen_contract_and_dual_site_isolation(
     assert "raw_log_relpath" not in exported_replay
 
 
+def test_v2_checkpoint_fields_and_sink_truncation_timestamps(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from puregamebench.core.protocol import TerminalReason
+    from puregamebench.v2.protocol import EpisodeCheckpoint
+
+    db_path = tmp_path / "benchmark_v2.db"
+    with BenchmarkDB(db_path) as db:
+        sink = db.as_v2_sink(
+            suite_type="official",
+            suite_id="official",
+            suite_version="v2.0",
+            game_file_hashes={"cube": "gh_cube"},
+        )
+        ep = SimpleNamespace(
+            run_id="v2_meta_1",
+            batch_id="b_meta",
+            game_id="cube",
+            seed=0,
+            model="m1",
+            thinking="high",
+            llm_type="openai",
+            rules_version="v2-oae-1.0",
+            suite_manifest_hash="mh_2",
+            stop_reason="game_won",
+            is_complete=True,
+            oae_score=100.0,
+            passed_count=3,
+            total_count=3,
+            total_steps=12,
+            reflection_calls=5,
+            duration_ms=900,
+            input_tokens=100,
+            output_tokens=50,
+            cache_read_tokens=0,
+            cache_creation_tokens=0,
+            truncated_levels=2,
+            checkpoint=None,
+        )
+        sink.on_episode_start(ep)  # type: ignore[arg-type]
+        att = SimpleNamespace(
+            attempt_id="v2_att_meta_1",
+            run_id="v2_meta_1",
+            game_id="cube",
+            level_id="hard-01",
+            level_index=1,
+            puzzle_hash="ph_cube_1",
+            tier="hard",
+            passed=True,
+            score_delta=16.6667,
+            oae_efficiency=1.0,
+            ref_steps=10,
+            steps=10,
+            reflection_calls=5,
+            reset_count=0,
+            terminal=TerminalReason.SOLVED,
+            duration_ms=900,
+            input_tokens=100,
+            output_tokens=50,
+            cache_read_tokens=0,
+            cache_creation_tokens=0,
+            replay_path="",
+            log_path="",
+            truncated_turns=3,
+            started_at="2026-12-26T01:00:00.000Z",
+            finished_at="2026-12-26T01:00:05.000Z",
+        )
+        sink.on_level_attempt_finished("v2_meta_1", att)  # type: ignore[arg-type]
+        ckpt_kwargs = {
+            "next_level_index": 2,
+            "rule_store": {"rules": []},
+            "used_reflections": 5,
+            "completed_levels": [{"level_index": 1, "level_id": "hard-01", "passed": True}],
+            "planned_level_indices": [1, 2, 3],
+            "is_subset": True,
+            "suite_manifest_hash": "mh_2",
+            "game_file_hash": "gh_cube",
+        }
+        ckpt = EpisodeCheckpoint(**ckpt_kwargs)
+        sink.on_episode_checkpoint("v2_meta_1", ckpt)
+        sink.on_episode_finished(ep)  # type: ignore[arg-type]
+
+        runs = db.query_all_runs(batch_id="b_meta")
+        assert len(runs) == 1
+        assert runs[0]["truncated_levels"] == 2
+
+        atts = db.query_attempts(run_id="v2_meta_1")
+        assert len(atts) == 1
+        assert atts[0]["truncated_turns"] == 3
+        assert atts[0]["started_at"] == "2026-12-26T01:00:00.000Z"
+        assert atts[0]["finished_at"] == "2026-12-26T01:00:05.000Z"
+
+        state = db.get_v2_resume_state(
+            "b_meta",
+            model="m1",
+            thinking="high",
+            llm_type="openai",
+            game_id="cube",
+            seed=0,
+        )
+        assert state is not None
+        assert state["checkpoint"] == ckpt
+        assert state["checkpoint"].planned_level_indices == [1, 2, 3]
+        assert state["checkpoint"].is_subset is True
+        assert state["checkpoint"].suite_manifest_hash == "mh_2"
+        assert state["checkpoint"].game_file_hash == "gh_cube"
+
+
+def test_v2_custom_suite_incomplete_query_and_manifest_roster_export(
+    tmp_path: Path,
+) -> None:
+    import json
+
+    import pytest
+
+    from puregamebench.core.protocol import GAME_PROMPT_CODES, OPT_IN_ONLY_GAMES
+    from puregamebench.storage.exporter import export_static_site
+    from puregamebench.v2.protocol import V2_RULES_VERSION, V2_SUITE_VERSION
+
+    core_games = sorted(set(GAME_PROMPT_CODES) - OPT_IN_ONLY_GAMES)
+    replays_dir = tmp_path / "replays"
+    replays_dir.mkdir()
+    web_dist = tmp_path / "web_dist"
+    web_dist.mkdir()
+    (web_dist / "index.html").write_text("<html>ok</html>", encoding="utf-8")
+    site_v2 = tmp_path / "site" / "v2"
+
+    db_path = tmp_path / "benchmark_v2.db"
+    with BenchmarkDB(db_path) as db:
+        db.upsert_batch(
+            "b_custom",
+            suite_type="custom",
+            suite_id="my-custom",
+            games=["sokoban", "sudoku"],
+            models=["m1"],
+        )
+        db.upsert_batch(
+            "b_off",
+            suite_type="official",
+            suite_id="official",
+            games=core_games,
+            models=["m1"],
+        )
+
+        def add_run(
+            run_id: str,
+            batch_id: str,
+            suite_type: str,
+            suite_id: str,
+            game_id: str,
+            seed: int,
+            score: float,
+            *,
+            is_complete: bool = True,
+            suite_version: str = V2_SUITE_VERSION,
+        ) -> None:
+            db.upsert_run(
+                run_id,
+                batch_id=batch_id,
+                game_id=game_id,
+                model="m1",
+                llm_type="openai",
+                thinking="high",
+                suite_type=suite_type,
+                suite_id=suite_id,
+                suite_version=suite_version,
+                rules_version=V2_RULES_VERSION,
+                game_file_hash=f"gh_{game_id}",
+                suite_manifest_hash="mh_c",
+                is_complete=is_complete,
+                started_at="2026-12-26T00:00:00.000Z",
+                finished_at="2026-12-26T00:01:00.000Z",
+                status="complete" if is_complete else "interrupted",
+                passed_count=2,
+                total_count=3,
+                weighted_score=score,
+                max_weighted_score=100.0,
+                benchmark_version=2,
+                seed=seed,
+                oae_score=score,
+                reflection_calls=10,
+                stop_reason="game_won" if is_complete else "interrupted",
+            )
+
+        # Custom suite mixing core (sokoban) and opt-in (sudoku), with 2 seeds each.
+        add_run("c_soko_0", "b_custom", "custom", "my-custom", "sokoban", 0, 70.0)
+        add_run("c_soko_1", "b_custom", "custom", "my-custom", "sokoban", 1, 90.0)
+        add_run("c_sudo_0", "b_custom", "custom", "my-custom", "sudoku", 0, 50.0)
+        add_run("c_sudo_1", "b_custom", "custom", "my-custom", "sudoku", 1, 70.0)
+        # Incomplete custom run excluded unless include_incomplete=True.
+        add_run("c_soko_inc", "b_custom", "custom", "my-custom", "sokoban", 2, 10.0, is_complete=False)
+
+        custom_lb = db.query_v2_leaderboard(suite_type="custom", suite_id="my-custom")
+        assert len(custom_lb["leaderboard"]) == 1
+        assert custom_lb["partial_leaderboard"] == []
+        ce = custom_lb["leaderboard"][0]
+        assert ce["games_completed"] == 2
+        assert ce["oae_score"] == pytest.approx(70.0, abs=1e-4)
+        assert ce["weighted_score"] == pytest.approx(70.0, abs=1e-4)
+        assert ce["max_weighted_score"] == 100.0
+        assert ce["seeds_count"] == 2
+        assert ce["oae_std"] == pytest.approx(14.1421, abs=1e-3)
+
+        custom_inc = db.query_v2_leaderboard(
+            suite_type="custom", suite_id="my-custom", include_incomplete=True
+        )
+        assert custom_inc["leaderboard"][0]["oae_score"] == pytest.approx(58.3333, abs=1e-3)
+
+        # Official incomplete run excluded by default, included with include_incomplete=True.
+        add_run("o_soko_inc", "b_off", "official", "official", "sokoban", 0, 40.0, is_complete=False)
+        assert db.query_v2_leaderboard()["partial_leaderboard"] == []
+        off_inc = db.query_v2_leaderboard(include_incomplete=True)
+        assert len(off_inc["partial_leaderboard"]) == 1
+        assert off_inc["partial_leaderboard"][0]["oae_score"] == pytest.approx(40.0, abs=1e-4)
+
+        # Export resolves underlying manifest roster keyed by v1.3 while emitting v2.0.
+        add_run("o_soko_ok", "b_off", "official", "official", "sokoban", 0, 80.0, is_complete=True)
+        export_static_site(
+            db,
+            replays_dir,
+            web_dist,
+            site_v2,
+            official_manifest_games={"v1.3": ["sokoban", "cube", "sudoku"]},
+            benchmark_ver=2,
+        )
+
+    idx = json.loads((site_v2 / "data" / "index.json").read_text(encoding="utf-8"))
+    assert idx["active_suite_version"] == V2_SUITE_VERSION
+    # Resolved from "v1.3" manifest minus opt-in "sudoku" -> ["cube", "sokoban"] (2 core games).
+    assert idx["official"]["required_game_ids"] == ["cube", "sokoban"]
+    assert idx["custom"]["suites"][0]["benchmark_version"] == 2
+    assert idx["custom"]["suites"][0]["leaderboard"][0]["oae_score"] == pytest.approx(70.0, abs=1e-4)
+    assert idx["custom"]["suites"][0]["leaderboard"][0]["seeds_count"] == 2
+    assert idx["custom"]["suites"][0]["leaderboard"][0]["oae_std"] == pytest.approx(14.1421, abs=1e-3)
+
+
+
 

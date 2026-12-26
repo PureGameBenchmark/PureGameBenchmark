@@ -66,6 +66,8 @@ export interface RunRecord {
   truncated_levels: number;
   seed?: number;
   oae_score?: number;
+  oae_std?: number | null;
+  seeds_count?: number;
   reflection_calls?: number;
   stop_reason?: string;
 }

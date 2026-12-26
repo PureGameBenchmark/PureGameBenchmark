@@ -222,6 +222,32 @@ def _aggregate_custom_suites(custom_runs: list[dict[str, Any]]) -> list[dict[str
     return suites_out
 
 
+def _aggregate_v2_custom_suites(
+    db: BenchmarkDB, custom_runs: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    by_suite: dict[str, list[dict[str, Any]]] = {}
+    for run in custom_runs:
+        sid = str(run.get("suite_id") or "custom")
+        by_suite.setdefault(sid, []).append(run)
+
+    suites_out: list[dict[str, Any]] = []
+    for suite_id, s_runs in by_suite.items():
+        lb = db.query_v2_leaderboard(suite_type="custom", suite_id=suite_id)
+        suites_out.append(
+            {
+                "suite_id": suite_id,
+                "suite_version": str(s_runs[0].get("suite_version") or "custom"),
+                "benchmark_version": 2,
+                "rules_version": V2_RULES_VERSION,
+                "runs": s_runs,
+                "leaderboard": lb["leaderboard"],
+                "partial_leaderboard": lb["partial_leaderboard"],
+                "groups": lb["groups"],
+            }
+        )
+    return suites_out
+
+
 def _build_games_metadata(runs: list[dict[str, Any]], attempts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     registry = GameRegistry().discover_builtins()
     games_map: dict[str, dict[str, Any]] = {}
@@ -312,11 +338,11 @@ def export_static_site(
     site_replays_dir.mkdir(parents=True, exist_ok=True)
 
     if benchmark_ver == 2:
-        v2_core_games = (
-            official_manifest_games.get(resolved_suite_version)
-            if official_manifest_games is not None
-            else None
-        )
+        v2_core_games = None
+        if official_manifest_games is not None:
+            v2_core_games = official_manifest_games.get(
+                resolved_suite_version
+            ) or official_manifest_games.get(OFFICIAL_SUITE_VERSION)
         official_lb = db.query_v2_leaderboard(core_game_ids=v2_core_games)
     else:
         official_lb = db.query_official_leaderboard(
@@ -357,7 +383,11 @@ def export_static_site(
         runs_by_id[str(run_entry["run_id"])] = run_entry
 
     custom_runs = [r for r in runs_out if r.get("suite_type") == "custom"]
-    custom_suites = _aggregate_custom_suites(custom_runs)
+    custom_suites = (
+        _aggregate_v2_custom_suites(db, custom_runs)
+        if benchmark_ver == 2
+        else _aggregate_custom_suites(custom_runs)
+    )
 
     attempts_index: list[dict[str, Any]] = []
     for att in attempts_raw:

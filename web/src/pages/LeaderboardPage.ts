@@ -78,6 +78,7 @@ function aggregateRunsFrontendV2(runs: readonly RunRecord[]): LeaderboardEntry[]
 
   interface GameAgg {
     latest: RunRecord;
+    scoresBySeed: Map<number, number>;
     scoreMean: number;
     scoreStd: number | null;
     seedsCount: number;
@@ -98,9 +99,14 @@ function aggregateRunsFrontendV2(runs: readonly RunRecord[]): LeaderboardEntry[]
   for (const [gk, bySeed] of seedRunsByGame.entries()) {
     const list = Array.from(bySeed.values());
     const latest = list[0];
-    const scores = list.map((r) => r.oae_score ?? r.weighted_score);
+    const scoresBySeed = new Map<number, number>();
+    for (const r of list) {
+      scoresBySeed.set(r.seed ?? 0, r.oae_score ?? r.weighted_score);
+    }
+    const scores = Array.from(scoresBySeed.values());
     const agg: GameAgg = {
       latest,
+      scoresBySeed,
       scoreMean: meanOf(scores),
       scoreStd: sampleStdDdof1(scores),
       seedsCount: list.length,
@@ -128,11 +134,33 @@ function aggregateRunsFrontendV2(runs: readonly RunRecord[]): LeaderboardEntry[]
     const first = gameAggs[0].latest;
     const agent = agentLabel(first.llm_type, first.agent);
     const oae_score = round4(meanOf(gameAggs.map((g) => g.scoreMean)));
-    const gameStds = gameAggs
-      .map((g) => g.scoreStd)
-      .filter((x): x is number => x !== null);
-    const oae_std = gameStds.length > 0 ? round4(meanOf(gameStds)) : null;
-    const seeds_count = Math.max(...gameAggs.map((g) => g.seedsCount));
+    // Match db.py _build_v2_entries: min seeds across games and portfolio ddof=1 std.
+    const seeds_count = Math.min(...gameAggs.map((g) => g.seedsCount));
+    let oae_std: number | null = null;
+    if (seeds_count >= 2) {
+      const firstSeedKeys = Array.from(gameAggs[0].scoresBySeed.keys());
+      const commonSeeds = firstSeedKeys
+        .filter((seed) => gameAggs.every((g) => g.scoresBySeed.has(seed)))
+        .sort((a, b) => a - b);
+      if (commonSeeds.length >= 2) {
+        const portfolio = commonSeeds.map(
+          (seed) =>
+            gameAggs.reduce(
+              (sum, g) => sum + (g.scoresBySeed.get(seed) ?? 0),
+              0,
+            ) / gameAggs.length,
+        );
+        const std = sampleStdDdof1(portfolio);
+        oae_std = std !== null ? round4(std) : null;
+      } else {
+        // Fallback when game batches have disjoint seed sets.
+        const varSum = gameAggs.reduce((sum, g) => {
+          const sd = g.scoreStd ?? 0;
+          return sum + sd * sd;
+        }, 0);
+        oae_std = round4(Math.sqrt(varSum) / gameAggs.length);
+      }
+    }
     const passed_count = round2(gameAggs.reduce((s, g) => s + g.passedAvg, 0));
     const total_count = round2(gameAggs.reduce((s, g) => s + g.totalAvg, 0));
     const total_input_tokens = Math.round(
@@ -166,6 +194,8 @@ function aggregateRunsFrontendV2(runs: readonly RunRecord[]): LeaderboardEntry[]
         total_count: round2(g.totalAvg),
         weighted_score: round4(g.scoreMean),
         oae_score: round4(g.scoreMean),
+        oae_std: g.scoreStd !== null ? round4(g.scoreStd) : null,
+        seeds_count: g.seedsCount,
         max_weighted_score: 100,
         reflection_calls: Math.round(g.reflectionsAvg),
       };
@@ -372,6 +402,96 @@ export function filterLegacyRuns(
       (gameFilter === "all" || r.game_id === gameFilter) &&
       (agentFilter === "all" || agentLabel(r.llm_type, r.agent) === agentFilter),
   );
+}
+
+function oaeCellColor(oaeScore: number): string {
+  const ratio = Math.max(0, Math.min(1, oaeScore / 100));
+  if (ratio >= 0.85) return "rgba(16, 185, 129, 0.38)";
+  if (ratio >= 0.55) return "rgba(234, 179, 8, 0.30)";
+  if (ratio > 0) return "rgba(249, 115, 22, 0.28)";
+  return "rgba(239, 68, 68, 0.22)";
+}
+
+function formatLevelCount(n: number): string {
+  if (!Number.isFinite(n)) return "0";
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+function renderV2OaeMatrix(
+  container: HTMLElement,
+  entries: readonly LeaderboardEntry[],
+  games: readonly Pick<GameMetadata, "id" | "name">[],
+  title: string,
+  subtitle: string,
+): void {
+  if (entries.length === 0 || games.length === 0) {
+    container.innerHTML = "";
+    return;
+  }
+
+  const headers = games
+    .map((g) => `<th title="${escHtml(g.name)}">${escHtml(g.id)}</th>`)
+    .join("");
+
+  const rows = entries
+    .map((entry) => {
+      const fallbackLlmType =
+        entry.llm_type ?? Object.values(entry.games ?? {})[0]?.llm_type;
+      const agent = agentLabel(fallbackLlmType, entry.agent);
+      const cells = games
+        .map((g) => {
+          const run = entry.games?.[g.id];
+          if (!run) {
+            return `<td class="hm-cell hm-empty">—</td>`;
+          }
+          const oae = run.oae_score ?? run.weighted_score;
+          const stdText =
+            typeof run.oae_std === "number" && Number.isFinite(run.oae_std)
+              ? ` ±${run.oae_std.toFixed(2)}`
+              : "";
+          const passedText = `${formatLevelCount(run.passed_count)}/${formatLevelCount(run.total_count)}`;
+          const tip = `${entry.model} [${agent}] (${entry.thinking}) · ${g.name}: ${oae.toFixed(2)}${stdText} OAE · ${passedText}`;
+          return `<td class="hm-cell" style="background:${oaeCellColor(oae)}">
+            <a class="hm-link" href="#/runs/${encodeURIComponent(run.run_id)}" title="${escHtml(tip)}">
+              <strong>${oae.toFixed(2)}</strong>
+              <span>${passedText}</span>
+            </a>
+          </td>`;
+        })
+        .join("");
+
+      return `
+        <tr>
+          <th class="hm-row-head">
+            <span>${escHtml(entry.model)}</span>
+            ${agentBadgeHtml(entry.agent, fallbackLlmType)}
+            <span class="pill badge-neutral">${escHtml(entry.thinking)}</span>
+          </th>
+          ${cells}
+        </tr>
+      `;
+    })
+    .join("");
+
+  container.innerHTML = `
+    <div class="panel">
+      <div class="panel-head">
+        <h3>${escHtml(title)}</h3>
+        <span class="muted">${escHtml(subtitle)}</span>
+      </div>
+      <div class="table-scroll">
+        <table class="heatmap-table">
+          <thead>
+            <tr>
+              <th>Model Identity</th>
+              ${headers}
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
 }
 
 function renderV2ScoringPanelHtml(suiteVersion: string, rulesVersion: string): string {
@@ -617,6 +737,7 @@ export function renderLeaderboardData(root: HTMLElement, data: StaticIndexData):
           </div>
           ${optInChipsHtml ? `<div class="opt-in-chips">${optInChipsHtml}</div>` : ""}
           <div id="lb-opt-in-table-host"></div>
+          <div id="lb-opt-in-matrix-host"></div>
         </section>
       `
       : "";
@@ -712,20 +833,50 @@ export function renderLeaderboardData(root: HTMLElement, data: StaticIndexData):
 
   if (isV2 && (optInEntries.length > 0 || optInGameIds.length > 0)) {
     const optInHost = root.querySelector<HTMLElement>("#lb-opt-in-table-host");
+    const optInMatrixHost = root.querySelector<HTMLElement>("#lb-opt-in-matrix-host");
+    const gameMetaById = new Map(data.games.map((g) => [g.id, g]));
+    const optInIdsOrdered = Array.from(
+      new Set([
+        ...optInGameIds,
+        ...optInEntries.flatMap((e) => Object.keys(e.games ?? {})),
+      ]),
+    );
+    const optInGames: Array<Pick<GameMetadata, "id" | "name">> =
+      optInIdsOrdered.length > 0
+        ? optInIdsOrdered.map((id) => gameMetaById.get(id) ?? { id, name: id })
+        : data.games;
     if (optInHost) {
-      const optInGames =
-        optInGameIds.length > 0
-          ? data.games.filter((g) => optInGameIds.includes(g.id))
-          : data.games;
-      renderAggregatedLeaderboardTable(optInHost, optInEntries, optInGames, {
+      const optInGameMeta = data.games.filter((g) =>
+        optInIdsOrdered.includes(g.id),
+      );
+      renderAggregatedLeaderboardTable(optInHost, optInEntries, optInGameMeta, {
         includeIncomplete: false,
         benchmarkVersion: 2,
         levelsHeader: "Levels Beaten",
       });
     }
+    if (optInMatrixHost) {
+      renderV2OaeMatrix(
+        optInMatrixHost,
+        optInEntries,
+        optInGames,
+        "Opt-In Per-Game OAE Breakdown (0–100)",
+        "Click any cell to inspect run details · Shows OAE score and levels beaten (x/3)",
+      );
+    }
   }
 
-  renderPassRateHeatmap(heatmapHost, entries, visibleGames);
+  if (isV2) {
+    renderV2OaeMatrix(
+      heatmapHost,
+      entries,
+      visibleGames,
+      "Model × Core Game OAE Matrix (0–100)",
+      "Click any evaluated cell to inspect puzzle-by-puzzle results & launch 3D replay",
+    );
+  } else {
+    renderPassRateHeatmap(heatmapHost, entries, visibleGames);
+  }
 }
 
 export function mountLeaderboardPage(root: HTMLElement): PageHandle {

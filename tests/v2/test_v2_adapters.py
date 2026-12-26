@@ -176,7 +176,16 @@ def test_lockout_neutralization_and_no_shared_mutation() -> None:
     )
     assert r1.steps_consumed == 16
     assert r2.steps_consumed == 12
+    assert len(r1.steps) == 16
     assert all(s.valid for s in r2.steps)
+    # Re-firing a previously fired port bills 1 step and hides cached/ray/detour text.
+    r_dup = bb_adapter.execute_plan(
+        [PlanAction("fire", {"ports": [all_ports[0]]})], remaining_level_steps=272
+    )
+    assert r_dup.steps_consumed == 1
+    assert "cached" not in r_dup.steps[0].feedback.lower()
+    assert "ray" not in r_dup.steps[0].feedback.lower()
+    assert "detour" not in r_dup.steps[0].feedback.lower()
     mark_res = bb_adapter.execute_plan(
         [PlanAction("toggle_mark", {"r": 0, "c": 0})], remaining_level_steps=272
     )
@@ -239,9 +248,24 @@ def test_lockout_neutralization_and_no_shared_mutation() -> None:
     assert res_tg_fail.solved is False
     assert all(s.valid for s in res_tg_fail.steps)
     assert "SUBMIT_REJECTED" in res_tg_fail.steps[-1].feedback
+    assert "coverage=0.0000" in res_tg_fail.steps[-1].feedback
+    assert "overlap=False" in res_tg_fail.steps[-1].feedback
+    assert "area_diff" not in res_tg_fail.steps[-1].feedback
+    # Stacking all 7 pieces outside the target still reports coverage=0.0000 (not area_diff=0) and overlap=True.
+    stacked = {
+        "pieces": [
+            {"id": pid, "x": 100, "y": 100, "angle": 0}
+            for pid in ("LT1", "LT2", "MT", "ST1", "ST2", "SQ", "PL")
+        ]
+    }
+    res_tg_stack = tg_adapter.execute_plan(
+        [PlanAction("place", stacked), PlanAction("submit", {})], remaining_level_steps=296
+    )
+    assert "coverage=0.0000" in res_tg_stack.steps[-1].feedback
+    assert "overlap=True" in res_tg_stack.steps[-1].feedback
     res_tg_win = tg_adapter.execute_plan(
         [PlanAction("place", place_args), PlanAction("submit", {})],
-        remaining_level_steps=296,
+        remaining_level_steps=290,
     )
     assert res_tg_win.solved is True
 
@@ -380,6 +404,13 @@ def _chunk_witness_action(game_id: str, v1_name: str, args: dict[str, Any], chun
     from puregamebench.v2.adapters import _BATCH_ARG_KEYS, translate_witness_action
 
     v2_name = translate_witness_action(game_id, v1_name)
+    if game_id == "bridges" and v1_name == "set_bridge" and "bridges" in args:
+        args = {"links": args["bridges"]}
+        batch_items = args["links"]
+        return [
+            PlanAction(v2_name, {"links": batch_items[i : i + chunk_size]})
+            for i in range(0, len(batch_items), chunk_size)
+        ]
     if game_id in ("sokoban", "baba_is_you") and v1_name == "move" and isinstance(args.get("moves"), str):
         raw = args["moves"]
         return [
@@ -481,5 +512,108 @@ def test_pegs_deadlock_auto_resets_without_terminating() -> None:
         if res.solved:
             break
     assert triggered_reset or adapter.execute_plan([PlanAction("reset", {})], 300).steps_consumed == 1
+
+
+def test_atomic_batch_expansion_move_whitespace_and_atomix_billing() -> None:
+    from puregamebench.v2.adapters import V2GameAdapter
+
+    reg, levels_by_game = _load_official_registry_and_levels()
+
+    # Spec-02a: 16 repeated no-op kakuro edits must execute as 16 atomic steps, costing 16 (not 1).
+    kakuro_puz = levels_by_game["kakuro"][0]
+    first_edit = kakuro_puz.witness["tool_calls"][0]["arguments"]["edits"][0]
+    noop_edit = {"r": first_edit["r"], "c": first_edit["c"], "value": 0}
+    k_adapter = V2GameAdapter(reg.get("kakuro"), kakuro_puz)
+    k_res = k_adapter.execute_plan(
+        [PlanAction("set_cells", {"edits": [noop_edit] * 16})],
+        remaining_level_steps=300,
+    )
+    assert len(k_res.steps) == 16
+    assert k_res.steps_consumed == 16
+
+    # Spec-02b: marble_run remove_blocks stays atomic when multi-cell, billed at len(items).
+    mr_puz = levels_by_game["marble_run"][0]
+    mr_blks = mr_puz.witness["tool_calls"][0]["arguments"]["blocks"][:2]
+    mr_adapter = V2GameAdapter(reg.get("marble_run"), mr_puz)
+    mr_adapter.execute_plan([PlanAction("place_blocks", {"blocks": mr_blks})], 300)
+    rem_cells = [{"r": b["r"], "c": b["c"], "z": b["z"]} for b in mr_blks]
+    mr_rem = mr_adapter.execute_plan([PlanAction("remove_blocks", {"cells": rem_cells})], 298)
+    assert len(mr_rem.steps) == 1
+    assert mr_rem.steps_consumed == 2
+
+    # Spec-02c: atomix 2-move batch (valid slide + blocked slide) bills 2 steps with distinct feedback.
+    at_puz = levels_by_game["atomix"][0]
+    at_mv = at_puz.witness["tool_calls"][0]["arguments"]["moves"][0]
+    at_adapter = V2GameAdapter(reg.get("atomix"), at_puz)
+    at_res = at_adapter.execute_plan(
+        [PlanAction("slide", {"moves": [at_mv, at_mv]})],
+        remaining_level_steps=300,
+    )
+    assert len(at_res.steps) == 2
+    assert at_res.steps_consumed == 2
+    assert at_res.steps[0].state_changed is True
+    assert "OK (moved)" in at_res.steps[0].feedback
+    assert at_res.steps[1].state_changed is False
+    assert "REJECTED (no state change)" in at_res.steps[1].feedback
+
+    # Spec-02d: sokoban whitespace/commas stripped before splitting move string.
+    sk_puz = levels_by_game["sokoban"][0]
+    sk_moves = sk_puz.witness["tool_calls"][0]["arguments"]["moves"][:2]
+    sk_adapter = V2GameAdapter(reg.get("sokoban"), sk_puz)
+    sk_res = sk_adapter.execute_plan(
+        [PlanAction("move", {"moves": f"{sk_moves[0]}, {sk_moves[1]}"})],
+        remaining_level_steps=300,
+    )
+    assert len(sk_res.steps) == 2
+    assert sk_res.steps_consumed == 2
+
+
+def test_syntax_schemas_category_b_oob_and_guess_snapshot_camera() -> None:
+    from puregamebench.v2.adapters import V2GameAdapter
+
+    reg, levels_by_game = _load_official_registry_and_levels()
+
+    # Spec-03 + Spec-04: bridges uses "links" key; syntax schemas carry pattern/range constraints.
+    br_schemas = {s["name"]: s["parameters"] for s in V2GameAdapter(reg.get("bridges"), levels_by_game["bridges"][0]).action_schemas()}
+    assert "links" in br_schemas["set_link"]["properties"]
+    assert "bridges" not in br_schemas["set_link"]["properties"]
+    assert br_schemas["set_link"]["required"] == ["links"]
+
+    sk_schemas = {s["name"]: s["parameters"] for s in V2GameAdapter(reg.get("sokoban"), levels_by_game["sokoban"][0]).action_schemas()}
+    assert "pattern" in sk_schemas["move"]["properties"]["moves"]
+
+    cb_schemas = {s["name"]: s["parameters"] for s in V2GameAdapter(reg.get("cube"), levels_by_game["cube"][0]).action_schemas()}
+    assert "pattern" in cb_schemas["apply_moves"]["properties"]["moves"]
+
+    fl_schemas = {s["name"]: s["parameters"] for s in V2GameAdapter(reg.get("flip"), levels_by_game["flip"][0]).action_schemas()}
+    assert "prefixItems" in fl_schemas["press"]["properties"]["cells"]["items"]
+
+    fc_schemas = {s["name"]: s["parameters"] for s in V2GameAdapter(reg.get("freecell"), levels_by_game["freecell"][0]).action_schemas()}
+    fc_item_props = fc_schemas["move"]["properties"]["moves"]["items"]["properties"]
+    assert "pattern" in fc_item_props["src"] and "pattern" in fc_item_props["dst"]
+
+    tg_schemas = {s["name"]: s["parameters"] for s in V2GameAdapter(reg.get("tangram"), levels_by_game["tangram"][0]).action_schemas()}
+    x_anyof = tg_schemas["place"]["properties"]["pieces"]["items"]["properties"]["x"]["anyOf"]
+    assert any("pattern" in branch for branch in x_anyof)
+
+    # Spec-04: Category B out-of-bounds error gives neutral range detail (not bare "REJECTED").
+    su_adapter = V2GameAdapter(reg.get("sudoku"), levels_by_game["sudoku"][0])
+    oob = su_adapter.execute_plan(
+        [PlanAction("set_cells", {"moves": [{"r": 999, "c": 0, "v": 1}]})],
+        remaining_level_steps=300,
+    )
+    assert oob.steps[0].valid is False
+    assert "0..8" in oob.steps[0].feedback
+
+    # Spec-11: guess snapshot normalizes max_guesses for Three.js camera compatibility.
+    g_puz = levels_by_game["guess"][0]
+    g_adapter = V2GameAdapter(reg.get("guess"), g_puz)
+    assert g_adapter.snapshot(False)["state"]["max_guesses"] == 10
+    secret = list(g_puz.witness["secret_code"])
+    wrong = ["W" if secret[0] != "W" else "R"] * len(secret)
+    res_g = g_adapter.execute_plan([PlanAction("propose", {"code": wrong}) for _ in range(12)], 300)
+    assert res_g.steps[-1].frames[-1]["state"]["max_guesses"] == 12
+    assert g_adapter.snapshot(False)["state"]["max_guesses"] == 12
+
 
 

@@ -100,6 +100,7 @@ def run_v2_episode(
     weight_sum: int = V2_OFFICIAL_WEIGHT_SUM,
     is_subset: bool = False,
     suite_manifest_hash: str = "",
+    game_file_hash: str = "",
     resume_checkpoint: EpisodeCheckpoint | None = None,
     run_id: str | None = None,
 ) -> EpisodeResult:
@@ -120,11 +121,43 @@ def run_v2_episode(
     resolved_run_id = run_id or f"v2_{uuid.uuid4().hex}"
     levels_total = len(puzzles) if is_subset else max(indices)
 
+    effective_checkpoint = resume_checkpoint
     if resume_checkpoint is not None:
-        start_level_index = int(resume_checkpoint.next_level_index)
-        rule_store = RuleStore.from_dict(resume_checkpoint.rule_store)
-        used_reflections = int(resume_checkpoint.used_reflections)
-        completed_levels = [dict(item) for item in resume_checkpoint.completed_levels]
+        ckpt_mh = str(getattr(resume_checkpoint, "suite_manifest_hash", "") or "")
+        ckpt_gh = str(getattr(resume_checkpoint, "game_file_hash", "") or "")
+        if ckpt_mh and suite_manifest_hash and ckpt_mh != suite_manifest_hash:
+            raise ValueError(
+                f"Cannot resume {game_id!r}: suite_manifest_hash mismatch "
+                f"({ckpt_mh[:12]} != {suite_manifest_hash[:12]})."
+            )
+        if ckpt_gh and game_file_hash and ckpt_gh != game_file_hash:
+            raise ValueError(
+                f"Cannot resume {game_id!r}: game_file_hash mismatch "
+                f"({ckpt_gh[:12]} != {game_file_hash[:12]})."
+            )
+        planned = list(getattr(resume_checkpoint, "planned_level_indices", ()) or ())
+        ckpt_subset = bool(getattr(resume_checkpoint, "is_subset", False))
+        done_indices = [int(item["level_index"]) for item in resume_checkpoint.completed_levels]
+        expected_prefix = indices[: len(done_indices)]
+        valid_prefix = (
+            done_indices == expected_prefix
+            and ckpt_subset == is_subset
+            and (not planned or planned == indices)
+            and len(done_indices) < len(indices)
+        )
+        if valid_prefix:
+            start_level_index = int(resume_checkpoint.next_level_index)
+            rule_store = RuleStore.from_dict(resume_checkpoint.rule_store)
+            used_reflections = int(resume_checkpoint.used_reflections)
+            completed_levels = [dict(item) for item in resume_checkpoint.completed_levels]
+        else:
+            # Restart cleanly when checkpoint came from a different subset/plan so subset
+            # checkpoints can never silently promote to is_complete=1.
+            effective_checkpoint = None
+            start_level_index = indices[0]
+            rule_store = RuleStore()
+            used_reflections = 0
+            completed_levels = []
     else:
         start_level_index = indices[0]
         rule_store = RuleStore()
@@ -145,7 +178,7 @@ def run_v2_episode(
         is_complete=False,
         total_count=len(puzzles),
         reflection_calls=used_reflections,
-        checkpoint=resume_checkpoint,
+        checkpoint=effective_checkpoint,
     )
     if sink is not None:
         sink.on_episode_start(episode)
@@ -153,16 +186,23 @@ def run_v2_episode(
     stop_reason: V2StopReason = "game_won"
     episode_error: str | None = None
     attempts: list[V2LevelAttemptRecord] = []
-    latest_checkpoint = resume_checkpoint
+    latest_checkpoint = effective_checkpoint
     pending_notices: list[str] = []
 
     failed_attempt_tokens = [0, 0, 0, 0]  # in, out, cache_read, cache_creation
     failed_attempt_steps = 0
     failed_attempt_duration = 0
+    failed_attempt_truncated = 0
 
     for pos, (level_index, puzzle) in enumerate(zip(indices, puzzles)):
         if level_index < start_level_index:
             continue
+        if stop_event is not None and stop_event.is_set():
+            stop_reason = "interrupted"
+            break
+        if used_reflections >= V2_MAX_REFLECTIONS_PER_EPISODE:
+            stop_reason = "call_budget"
+            break
 
         ref_steps = int(ref_steps_by_level[level_index])
         attempt_id = f"v2_{uuid.uuid4().hex}"
@@ -531,6 +571,7 @@ def run_v2_episode(
                         "added_rules": added_texts,
                         "deleted_rules": deleted_ids,
                         "plan_actions": plan_dicts,
+                        "atomic_steps": turn_tool_records,
                         "steps_executed": steps_executed,
                         "notices": round_notices,
                     },
@@ -611,6 +652,7 @@ def run_v2_episode(
 
         final_snapshot = copy.deepcopy(adapter.snapshot(reveal_secret=True))
         secret_truth = adapter.public_secret_truth()
+        lvl_truncated_turns = sum(1 for t in replay_turns if t.get("truncated_before_turn"))
         replay_data: dict[str, Any] = {
             "schema_version": 1,
             "benchmark_version": 2,
@@ -638,7 +680,7 @@ def run_v2_episode(
             "cache_creation_tokens": lvl_cache_creation,
             "output_tokens": lvl_out_tok,
             "duration_ms": lvl_duration_ms,
-            "truncated_turns": sum(1 for t in replay_turns if t.get("truncated_before_turn")),
+            "truncated_turns": lvl_truncated_turns,
             "started_at": started_at,
             "finished_at": finished_at,
             "initial_snapshot": initial_snapshot,
@@ -679,6 +721,9 @@ def run_v2_episode(
             replay_path=f"replays/{attempt_id}.json",
             log_path=f"logs/{attempt_id}.jsonl",
             error_message=level_error,
+            truncated_turns=lvl_truncated_turns,
+            started_at=started_at,
+            finished_at=finished_at,
         )
         attempts.append(attempt_record)
         if sink is not None:
@@ -731,6 +776,7 @@ def run_v2_episode(
                     "output_tokens": lvl_out_tok,
                     "cache_read_tokens": lvl_cache_read,
                     "cache_creation_tokens": lvl_cache_creation,
+                    "truncated_turns": lvl_truncated_turns,
                 }
             )
             has_next = pos + 1 < len(puzzles)
@@ -745,6 +791,10 @@ def run_v2_episode(
                 rule_store=rule_store.to_dict(),
                 used_reflections=used_reflections,
                 completed_levels=[dict(item) for item in completed_levels],
+                planned_level_indices=list(indices),
+                is_subset=is_subset,
+                suite_manifest_hash=suite_manifest_hash,
+                game_file_hash=game_file_hash,
             )
             if sink is not None:
                 sink.on_episode_checkpoint(resolved_run_id, latest_checkpoint)
@@ -754,6 +804,7 @@ def run_v2_episode(
             failed_attempt_steps = level_steps
             failed_attempt_duration = lvl_duration_ms
             failed_attempt_tokens = [lvl_in_tok, lvl_out_tok, lvl_cache_read, lvl_cache_creation]
+            failed_attempt_truncated = 1 if lvl_truncated_turns > 0 else 0
             break
 
     final_oae = compute_oae_game_score(
@@ -761,6 +812,9 @@ def run_v2_episode(
         weight_sum=weight_sum,
     )
     is_complete = (not is_subset) and (stop_reason in V2_COMPLETE_STOP_REASONS)
+    truncated_levels = sum(
+        1 for item in completed_levels if int(item.get("truncated_turns", 0) or 0) > 0
+    ) + failed_attempt_truncated
     result = EpisodeResult(
         run_id=resolved_run_id,
         batch_id=batch_id,
@@ -783,6 +837,7 @@ def run_v2_episode(
         output_tokens=_sum_completed(completed_levels, "output_tokens") + failed_attempt_tokens[1],
         cache_read_tokens=_sum_completed(completed_levels, "cache_read_tokens") + failed_attempt_tokens[2],
         cache_creation_tokens=_sum_completed(completed_levels, "cache_creation_tokens") + failed_attempt_tokens[3],
+        truncated_levels=truncated_levels,
         attempts=attempts,
         checkpoint=latest_checkpoint,
         error_message=episode_error,
@@ -807,8 +862,10 @@ class V2EpisodeTask:
     weight_sum: int = V2_OFFICIAL_WEIGHT_SUM
     is_subset: bool = False
     suite_manifest_hash: str = ""
+    game_file_hash: str = ""
     resume_checkpoint: EpisodeCheckpoint | None = None
     run_id: str | None = None
+    model_cfg: Any | None = None
 
 
 class _LockedPersistenceSink:
@@ -869,6 +926,22 @@ def run_v2_batch(
     )
 
     def _run_one(task: V2EpisodeTask) -> EpisodeResult:
+        if stop_event is not None and stop_event.is_set():
+            return EpisodeResult(
+                run_id=task.run_id or f"v2_{uuid.uuid4().hex}",
+                batch_id=batch_id,
+                game_id=task.game_id,
+                seed=task.seed,
+                model=task.model_name,
+                thinking=task.thinking,
+                llm_type=task.llm_type,
+                rules_version=V2_RULES_VERSION,
+                suite_manifest_hash=task.suite_manifest_hash,
+                stop_reason="interrupted",
+                is_complete=False,
+                total_count=len(task.puzzles),
+                checkpoint=task.resume_checkpoint,
+            )
         slot_id = slots.get()
         try:
             _publish(
@@ -915,6 +988,7 @@ def run_v2_batch(
                 weight_sum=task.weight_sum,
                 is_subset=task.is_subset,
                 suite_manifest_hash=task.suite_manifest_hash,
+                game_file_hash=task.game_file_hash,
                 resume_checkpoint=task.resume_checkpoint,
                 run_id=task.run_id,
             )
@@ -923,8 +997,12 @@ def run_v2_batch(
                 "model_finished",
                 {
                     "slot": slot_id,
+                    "model": ep.model,
+                    "thinking": ep.thinking,
+                    "llm_type": ep.llm_type,
                     "status": "complete" if ep.is_complete else ep.stop_reason,
                     "passed_count": ep.passed_count,
+                    "total_count": ep.total_count,
                     "completed_count": len(ep.attempts),
                     "weighted_score": ep.oae_score,
                     "max_weighted_score": 100.0,
@@ -940,17 +1018,28 @@ def run_v2_batch(
         finally:
             slots.put(slot_id)
 
+    results: list[EpisodeResult] = []
+    batch_error: str | None = None
     try:
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             results = list(pool.map(_run_one, tasks))
+    except BaseException as exc:
+        batch_error = str(exc)
+        raise
     finally:
-        _publish(
-            event_bus,
-            "batch_finished",
-            {
-                "batch_id": batch_id,
-                "benchmark_version": 2,
-                "total_tasks": len(tasks),
-            },
+        interrupted = (stop_event is not None and stop_event.is_set()) or any(
+            r.stop_reason == "interrupted" for r in results
         )
+        errored = (batch_error is not None) or any(r.stop_reason == "api_error" for r in results)
+        status = "interrupted" if interrupted else ("failed" if errored else "complete")
+        payload: dict[str, Any] = {
+            "batch_id": batch_id,
+            "benchmark_version": 2,
+            "total_tasks": len(tasks),
+            "status": status,
+            "interrupted": interrupted,
+        }
+        if batch_error is not None:
+            payload["error"] = batch_error
+        _publish(event_bus, "batch_finished", payload)
     return results

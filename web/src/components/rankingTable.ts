@@ -86,7 +86,7 @@ export function renderAggregatedLeaderboardTable(
   if (entries.length === 0) {
     const emptyHint = isV2
       ? `Run <code>pgb run --ver 2 --suite official</code> and <code>pgb leaderboard build --ver 2</code>.`
-      : `Run <code>pgb run --suite official</code> and <code>pgb leaderboard build</code>, or switch suite/filter controls above.`;
+      : `Run <code>pgb run --ver 1 --suite official</code> and <code>pgb leaderboard build --ver 1</code>, or switch suite/filter controls above.`;
     container.innerHTML = `
       <div class="empty-state">
         <div class="empty-title">No matching runs in this cohort</div>

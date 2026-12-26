@@ -313,5 +313,55 @@ def test_frozen_official_v2_ref_steps_json_covers_all_66_hard_levels() -> None:
     assert len(joint_hash) == 64
 
 
+def test_verify_v2_ref_steps_supports_subset_and_recomputes_with_registry() -> None:
+    from puregamebench.v2.baselines import load_v2_ref_steps, verify_v2_ref_steps
+
+    paths = resolve_paths(ver=1)
+    registry = GameRegistry().discover_builtins()
+    subset_suite = load_suite("official", paths, games=["cube"], verify_hash=True)
+    full_ref, _ = load_v2_ref_steps(paths.official_dir)
+
+    # Default check_extra_games=True flags games outside the filtered subset
+    default_errors = verify_v2_ref_steps(subset_suite, full_ref)
+    assert any("extra game" in err.lower() for err in default_errors)
+
+    # check_extra_games=False + registry verifies the subset cleanly
+    assert (
+        verify_v2_ref_steps(
+            subset_suite,
+            full_ref,
+            check_extra_games=False,
+            registry=registry,
+        )
+        == []
+    )
+
+    # Tampered ref_steps is caught when registry is provided
+    tampered_steps = json.loads(json.dumps(full_ref))
+    tampered_steps["games"]["cube"]["levels"][0]["ref_steps"] += 1
+    assert (
+        verify_v2_ref_steps(subset_suite, tampered_steps, check_extra_games=False) == []
+    )
+    step_errors = verify_v2_ref_steps(
+        subset_suite,
+        tampered_steps,
+        check_extra_games=False,
+        registry=registry,
+    )
+    assert any("ref_steps" in err and "cube-hard-01" in err for err in step_errors)
+
+    # Tampered ref_method is also caught when registry is provided
+    tampered_method = json.loads(json.dumps(full_ref))
+    tampered_method["games"]["cube"]["levels"][0]["ref_method"] = "entropy_solver"
+    method_errors = verify_v2_ref_steps(
+        subset_suite,
+        tampered_method,
+        check_extra_games=False,
+        registry=registry,
+    )
+    assert any("ref_method" in err and "cube-hard-01" in err for err in method_errors)
+
+
+
 
 

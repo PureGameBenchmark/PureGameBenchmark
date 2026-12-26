@@ -196,12 +196,17 @@ describe("renderAggregatedLeaderboardTable v2 OAE mode", () => {
     assert.ok(!host.innerHTML.includes("Speed Bonus"));
     assert.ok(!host.innerHTML.includes(">Pass Rate<"));
 
-    // v1 default stays unchanged
+    // v1 default stays unchanged and includes explicit --ver 1 empty hint
     const v1Host = makeFakeContainer();
     renderAggregatedLeaderboardTable(v1Host, entries, CORE_GAMES);
     assert.ok(v1Host.innerHTML.includes(">Pass Rate<"));
     assert.ok(v1Host.innerHTML.includes(">Score<"));
     assert.ok(!v1Host.innerHTML.includes("Reflections"));
+
+    const v1EmptyHost = makeFakeContainer();
+    renderAggregatedLeaderboardTable(v1EmptyHost, [], CORE_GAMES);
+    assert.ok(v1EmptyHost.innerHTML.includes("pgb run --ver 1 --suite official"));
+    assert.ok(v1EmptyHost.innerHTML.includes("pgb leaderboard build --ver 1"));
   });
 });
 
@@ -352,6 +357,58 @@ describe("aggregateRunsFrontend v2 multi-seed OAE mode", () => {
     assert.equal(modelA.reflection_calls, 40);
     assert.equal(modelA.total_tokens, 2150);
     assert.equal(modelA.total_duration_ms, 14000);
+    assert.equal(modelA.games?.sokoban?.oae_std, 14.1421);
+    assert.equal(modelA.games?.sokoban?.seeds_count, 2);
+    assert.equal(modelA.games?.cube?.oae_std, 14.1421);
+    assert.equal(modelA.games?.cube?.seeds_count, 2);
+  });
+
+  it("matches backend db.py portfolio ddof=1 oae_std and min seeds_count across games", () => {
+    // Anti-correlated seeds: game A [0, 100], game B [100, 0] -> portfolio [50, 50] -> std 0.0
+    const antiCorr = aggregateRunsFrontend(
+      [
+        makeRun({ run_id: "a0", game_id: "sokoban", seed: 0, oae_score: 0, weighted_score: 0 }),
+        makeRun({ run_id: "a1", game_id: "sokoban", seed: 1, oae_score: 100, weighted_score: 100 }),
+        makeRun({ run_id: "b0", game_id: "cube", seed: 0, oae_score: 100, weighted_score: 100 }),
+        makeRun({ run_id: "b1", game_id: "cube", seed: 1, oae_score: 0, weighted_score: 0 }),
+      ],
+      { benchmarkVersion: 2 },
+    );
+    assert.equal(antiCorr[0].oae_score, 50);
+    assert.equal(antiCorr[0].oae_std, 0);
+    assert.equal(antiCorr[0].seeds_count, 2);
+    assert.equal(antiCorr[0].games?.sokoban?.oae_std, 70.7107);
+    assert.equal(antiCorr[0].games?.cube?.oae_std, 70.7107);
+
+    // Mixed seed counts: game A has 2 seeds, game B has 1 seed -> min=1, oae_std=null
+    const mixedSeeds = aggregateRunsFrontend(
+      [
+        makeRun({ run_id: "m-a0", game_id: "sokoban", seed: 0, oae_score: 60, weighted_score: 60 }),
+        makeRun({ run_id: "m-a1", game_id: "sokoban", seed: 1, oae_score: 80, weighted_score: 80 }),
+        makeRun({ run_id: "m-b0", game_id: "cube", seed: 0, oae_score: 50, weighted_score: 50 }),
+      ],
+      { benchmarkVersion: 2 },
+    );
+    assert.equal(mixedSeeds[0].seeds_count, 1);
+    assert.equal(mixedSeeds[0].oae_std, null);
+    assert.equal(mixedSeeds[0].games?.sokoban?.seeds_count, 2);
+    assert.equal(mixedSeeds[0].games?.sokoban?.oae_std, 14.1421);
+    assert.equal(mixedSeeds[0].games?.cube?.seeds_count, 1);
+    assert.equal(mixedSeeds[0].games?.cube?.oae_std, null);
+
+    // Disjoint seed sets: game A {0: 60, 1: 80} (var=200), game B {2: 40, 3: 60} (var=200)
+    // Fallback: sqrt((200 + 200)) / 2 = 10
+    const disjoint = aggregateRunsFrontend(
+      [
+        makeRun({ run_id: "d-a0", game_id: "sokoban", seed: 0, oae_score: 60, weighted_score: 60 }),
+        makeRun({ run_id: "d-a1", game_id: "sokoban", seed: 1, oae_score: 80, weighted_score: 80 }),
+        makeRun({ run_id: "d-b2", game_id: "cube", seed: 2, oae_score: 40, weighted_score: 40 }),
+        makeRun({ run_id: "d-b3", game_id: "cube", seed: 3, oae_score: 60, weighted_score: 60 }),
+      ],
+      { benchmarkVersion: 2 },
+    );
+    assert.equal(disjoint[0].seeds_count, 2);
+    assert.equal(disjoint[0].oae_std, 10);
   });
 });
 
@@ -382,6 +439,18 @@ describe("renderLeaderboardData v2 cohort sections", () => {
       total_duration_ms: 80000,
       total_steps: 390,
       truncated_levels: 0,
+      games: {
+        sokoban: makeRun({
+          run_id: "v2_core_soko",
+          game_id: "sokoban",
+          passed_count: 3,
+          total_count: 3,
+          oae_score: 88.25,
+          weighted_score: 88.25,
+          oae_std: 2.1,
+          seeds_count: 2,
+        }),
+      },
     };
     const partialEntry: LeaderboardEntry = {
       ...coreEntry,
@@ -405,6 +474,18 @@ describe("renderLeaderboardData v2 cohort sections", () => {
       weighted_score: 64.5,
       oae_std: 1.5,
       seeds_count: 2,
+      games: {
+        atomix: makeRun({
+          run_id: "v2_opt_atomix",
+          game_id: "atomix",
+          passed_count: 2,
+          total_count: 3,
+          oae_score: 64.5,
+          weighted_score: 64.5,
+          oae_std: 1.5,
+          seeds_count: 2,
+        }),
+      },
     };
 
     const data: StaticIndexData = {
@@ -474,6 +555,19 @@ describe("renderLeaderboardData v2 cohort sections", () => {
     assert.ok(hosts.get("#lb-partial-table-host")!.innerHTML.includes("partial-runner"));
     assert.ok(hosts.get("#lb-opt-in-table-host")!.innerHTML.includes("opt-in-runner"));
     assert.ok(hosts.get("#lb-opt-in-table-host")!.innerHTML.includes("64.50"));
+
+    // Opt-In per-game 0–100 OAE & x/3 breakdown with #/runs/<run_id> links
+    const optInMatrixHtml = hosts.get("#lb-opt-in-matrix-host")!.innerHTML;
+    assert.ok(optInMatrixHtml.includes("#/runs/v2_opt_atomix"));
+    assert.ok(optInMatrixHtml.includes("64.50"));
+    assert.ok(optInMatrixHtml.includes("2/3"));
+    assert.ok(optInMatrixHtml.includes("baba_is_you"));
+
+    // v2 Core heatmap shows OAE score and x/3 levels beaten
+    const coreHeatmapHtml = hosts.get("#lb-heatmap-host")!.innerHTML;
+    assert.ok(coreHeatmapHtml.includes("#/runs/v2_core_soko"));
+    assert.ok(coreHeatmapHtml.includes("88.25"));
+    assert.ok(coreHeatmapHtml.includes("3/3"));
   });
 });
 

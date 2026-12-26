@@ -4,7 +4,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 import copy
 from dataclasses import replace
+from itertools import combinations
 import json
+import math
 import re
 from typing import Any
 
@@ -96,7 +98,21 @@ _COMPONENT_COUNT_RE = re.compile(r"\s*\(\d+\s+components?\)")
 _GOAL_WORD_RE = re.compile(r"\bgoal\b", re.IGNORECASE)
 _YINYANG_GIVENS_RE = re.compile(r"givens:\s*\d+,\s*")
 _TANG_SUBMITS_RE = re.compile(r"\s*\|\s*Submits:\s*\d+/\d+")
+_TANG_FLAGS_RE = re.compile(r"\s*\[(?:OVERLAP|OOB|\s)+\]")
+_TANG_LEGEND_NOISE_RE = re.compile(r"'\.'=target,\s*'\*'=overlap,\s*")
+_PATTERN_ROW_SAT_RE = re.compile(r"(\|)\s*\*+\s*$")
+_MR_CHECKPOINT_RE = re.compile(r"\((\d+,\d+,\d+)\)\[[^\]]+\]")
+_MR_REASON_RE = re.compile(r"\s*reason=[^\s,;]+")
 _BB_FIRE_LINE_RE = re.compile(r"^-\s+[TBLR]\d+\s+->\s+.*$", re.MULTILINE)
+_BB_NOISE_RE = re.compile(r"\s*\(detour\s+#\d+\)|\s*\[cached;[^\]]*\]", re.IGNORECASE)
+_SYNTAX_ERROR_RE = re.compile(
+    r"(?:must be (?:an? |a non-bool )?(?:integer|string|list|dict|JSON object)|"
+    r"out of bounds|Invalid location|Unexpected arguments|requires\s+'|"
+    r"expected\s+[A-Z]\d|\bvalid:\s*\d+<=)",
+    re.IGNORECASE,
+)
+_TANGRAM_COORD_PATTERN = r"^-?(?:\d+(?:\.\d+)?(?:[+-](?:\d+)?\*?s2)?|(?:\d+)?\*?s2)$"
+_SQRT2 = math.sqrt(2.0)
 
 
 def translate_witness_action(game_id: str, v1_tool_name: str) -> str:
@@ -149,6 +165,171 @@ def _tangram_piece_specs() -> str:
         pts = [(format_qsqrt2(x), format_qsqrt2(y)) for x, y in verts]
         parts.append(f"{pid}={pts}")
     return "Primitives: " + "; ".join(parts)
+
+
+def _q2_pt(pt: tuple[Any, Any]) -> tuple[float, float]:
+    return (float(pt[0].a) + float(pt[0].b) * _SQRT2, float(pt[1].a) + float(pt[1].b) * _SQRT2)
+
+
+def _poly_area_float(poly: list[tuple[float, float]]) -> float:
+    if len(poly) < 3:
+        return 0.0
+    acc = 0.0
+    for i in range(len(poly)):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % len(poly)]
+        acc += x1 * y2 - x2 * y1
+    return abs(acc) * 0.5
+
+
+def _clip_convex_poly(
+    subject: list[tuple[float, float]],
+    clipper: list[tuple[float, float]],
+) -> list[tuple[float, float]]:
+    """Sutherland-Hodgman clip of two CCW convex polygons."""
+    out = list(subject)
+    for i in range(len(clipper)):
+        if not out:
+            return []
+        ax, ay = clipper[i]
+        bx, by = clipper[(i + 1) % len(clipper)]
+        ex, ey = bx - ax, by - ay
+        inp = out
+        out = []
+        s = inp[-1]
+        for e in inp:
+            e_in = ex * (e[1] - ay) - ey * (e[0] - ax) >= -1e-12
+            s_in = ex * (s[1] - ay) - ey * (s[0] - ax) >= -1e-12
+            if e_in:
+                if not s_in:
+                    out.append(_intersect_seg_line(s, e, (ax, ay), (ex, ey)))
+                out.append(e)
+            elif s_in:
+                out.append(_intersect_seg_line(s, e, (ax, ay), (ex, ey)))
+            s = e
+    return out
+
+
+def _intersect_seg_line(
+    p1: tuple[float, float],
+    p2: tuple[float, float],
+    origin: tuple[float, float],
+    direction: tuple[float, float],
+) -> tuple[float, float]:
+    dx, dy = p2[0] - p1[0], p2[1] - p1[1]
+    ex, ey = direction
+    denom = dx * ey - dy * ex
+    if abs(denom) < 1e-15:
+        return p2
+    t = ((origin[0] - p1[0]) * ey - (origin[1] - p1[1]) * ex) / denom
+    return (p1[0] + t * dx, p1[1] + t * dy)
+
+
+def _ensure_ccw(poly: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    if len(poly) < 3:
+        return poly
+    signed = sum(
+        poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1]
+        for i in range(len(poly))
+    )
+    return list(reversed(poly)) if signed < 0 else poly
+
+
+def _tangram_target_coverage(game: Any) -> float:
+    """Compute exact union coverage ratio in [0.0, 1.0] over a convex tangram target."""
+    target = _ensure_ccw([_q2_pt(pt) for pt in game.target])
+    target_area = _poly_area_float(target)
+    if target_area <= 0.0:
+        return 0.0
+
+    clipped_pieces: list[list[tuple[float, float]]] = []
+    for placement in game.draft.values():
+        poly = _ensure_ccw([_q2_pt(pt) for pt in placement.vertices])
+        clipped = _clip_convex_poly(poly, target)
+        if _poly_area_float(clipped) > 1e-12:
+            clipped_pieces.append(clipped)
+
+    if not clipped_pieces:
+        return 0.0
+
+    # Inclusion-exclusion over up to 7 convex pieces clipped to the convex target.
+    union_area = 0.0
+    n = len(clipped_pieces)
+    for k in range(1, n + 1):
+        sign = 1.0 if k % 2 == 1 else -1.0
+        for idxs in combinations(range(n), k):
+            inter = clipped_pieces[idxs[0]]
+            for j in idxs[1:]:
+                inter = _clip_convex_poly(inter, clipped_pieces[j])
+                if len(inter) < 3:
+                    break
+            union_area += sign * _poly_area_float(inter)
+
+    return max(0.0, min(1.0, union_area / target_area))
+
+
+def _extract_neutral_syntax_error(game_id: str, feedback: str) -> str | None:
+    first_line = feedback.splitlines()[0].strip() if feedback else ""
+    if not first_line or not _SYNTAX_ERROR_RE.search(first_line):
+        return None
+    if game_id == "bridges":
+        first_line = re.sub(r"\bbridges\b", "links", first_line, flags=re.IGNORECASE)
+    if game_id == "dominosa":
+        first_line = re.sub(r"\bdomino(?:es)?\b", "pair", first_line, flags=re.IGNORECASE)
+    if game_id == "freecell":
+        first_line = re.sub(r"\bfoundations?\b", "target", first_line, flags=re.IGNORECASE)
+    return first_line
+
+
+def _apply_syntax_constraints(
+    game_id: str,
+    v2_name: str,
+    params: dict[str, Any],
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    props = params.get("properties")
+    if not isinstance(props, dict):
+        return params
+
+    if game_id == "bridges" and v2_name == "set_link" and "bridges" in props:
+        props["links"] = props.pop("bridges")
+        if params.get("required") == ["bridges"]:
+            params["required"] = ["links"]
+    elif game_id in ("sokoban", "baba_is_you") and v2_name == "move":
+        if isinstance(props.get("moves"), dict):
+            props["moves"]["pattern"] = r"^[UDLR\s,]+$"
+    elif game_id == "cube" and v2_name == "apply_moves":
+        if isinstance(props.get("moves"), dict):
+            props["moves"]["pattern"] = r"^[URFDLB]['2]?(?:\s+[URFDLB]['2]?)*$"
+    elif game_id == "flip" and v2_name == "press":
+        cells = props.get("cells")
+        if isinstance(cells, dict):
+            rows = int(payload.get("rows", 1))
+            cols = int(payload.get("cols", 1))
+            cells["items"] = {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "prefixItems": [
+                    {"type": "integer", "minimum": 0, "maximum": rows - 1},
+                    {"type": "integer", "minimum": 0, "maximum": cols - 1},
+                ],
+            }
+    elif game_id == "freecell" and v2_name == "move":
+        mv_props = props.get("moves", {}).get("items", {}).get("properties", {})
+        if isinstance(mv_props.get("src"), dict):
+            mv_props["src"]["pattern"] = r"^(?:C[0-7]|F[0-3])$"
+        if isinstance(mv_props.get("dst"), dict):
+            mv_props["dst"]["pattern"] = r"^(?:C[0-7]|F[0-3]|H[0-3])$"
+    elif game_id == "tangram" and v2_name == "place":
+        p_props = props.get("pieces", {}).get("items", {}).get("properties", {})
+        for axis in ("x", "y"):
+            axis_schema = p_props.get(axis)
+            if isinstance(axis_schema, dict) and isinstance(axis_schema.get("anyOf"), list):
+                for branch in axis_schema["anyOf"]:
+                    if isinstance(branch, dict) and branch.get("type") == "string":
+                        branch["pattern"] = _TANGRAM_COORD_PATTERN
+    return params
 
 
 def _format_marble_run_spec(payload: dict[str, Any]) -> str:
@@ -219,12 +400,24 @@ def _sanitize_ascii(game_id: str, ascii_text: str, payload: dict[str, Any]) -> s
             out.append(ln)
         return "\n".join(out)
 
+    if game_id == "pattern":
+        out = []
+        for ln in ascii_text.splitlines():
+            if ln.lstrip().startswith("sat:"):
+                continue
+            out.append(_PATTERN_ROW_SAT_RE.sub(r"\1", ln))
+        return "\n".join(out)
+
     if game_id == "marble_run":
         out = [_format_marble_run_spec(payload)]
         for ln in ascii_text.splitlines():
             if ln.startswith("Start:") and "Goal:" in ln:
                 ln = ln.replace("Goal:", "End:").replace("Max momentum:", "Limit:")
+            elif ln.startswith("Checkpoints"):
+                coords = _MR_CHECKPOINT_RE.findall(ln)
+                ln = "Checkpoints: " + ", ".join(f"({c})" for c in coords) if coords else "Checkpoints: none"
             elif ln.startswith(("Last simulate:", "Trace:")):
+                ln = _MR_REASON_RE.sub("", ln)
                 ln = _GOAL_WORD_RE.sub("end", ln)
             out.append(ln)
         return "\n".join(out)
@@ -234,7 +427,8 @@ def _sanitize_ascii(game_id: str, ascii_text: str, payload: dict[str, Any]) -> s
         for ln in ascii_text.splitlines():
             ln = _TANG_SUBMITS_RE.sub("", ln)
             if ln.startswith("Legend:"):
-                ln = ln.replace("Legend:", "Symbols:", 1)
+                ln = _TANG_LEGEND_NOISE_RE.sub("", ln).replace("Legend:", "Symbols:", 1)
+            ln = _TANG_FLAGS_RE.sub("", ln)
             out.append(ln)
         out.append(_tangram_piece_specs())
         return "\n".join(out)
@@ -274,15 +468,17 @@ def _slice_action(
     rem: int,
     cap: int,
 ) -> tuple[list[dict[str, Any]], bool, str | None]:
-    """Expand or slice one tool action so it cannot exceed ``rem`` atomic steps."""
-    # Sequence-string games: execute one elementary token per call.
+    """Expand or slice one tool action into atomic sub-calls capped at ``rem`` steps."""
+    # Sequence-string games: strip whitespace/commas and emit one move per call.
     if game_id in ("sokoban", "baba_is_you") and v1_name == "move":
         raw = args.get("moves")
-        if isinstance(raw, str) and raw:
-            if len(raw) > rem:
-                msg = f"Plan truncated at step cap {cap}: dropped {len(raw) - rem} move(s)."
-                return ([{"moves": ch} for ch in raw[:rem]], True, msg)
-            return ([{"moves": ch} for ch in raw], False, None)
+        if isinstance(raw, str):
+            cleaned = re.sub(r"[\s,]+", "", raw)
+            if cleaned:
+                if len(cleaned) > rem:
+                    msg = f"Plan truncated at step cap {cap}: dropped {len(cleaned) - rem} move(s)."
+                    return ([{"moves": ch} for ch in cleaned[:rem]], True, msg)
+                return ([{"moves": ch} for ch in cleaned], False, None)
         return ([dict(args)], False, None)
 
     if game_id == "cube" and v1_name == "apply_moves":
@@ -295,36 +491,62 @@ def _slice_action(
             return ([{"moves": tok} for tok in tokens], False, None)
         return ([dict(args)], False, None)
 
-    # klotski: expand multi-cell `steps` into 1-cell slides so `steps=20` cannot bypass `rem`.
+    # klotski: expand multi-cell `steps` into 1-cell atomic slides capped at `rem`.
     if game_id == "klotski" and v1_name == "move":
         raw_moves = args.get("moves")
         if isinstance(raw_moves, list) and raw_moves:
             expanded: list[dict[str, Any]] = []
+            truncated = False
+            dropped = 0
             for entry in raw_moves:
-                if (
-                    isinstance(entry, dict)
-                    and isinstance(entry.get("steps"), int)
-                    and not isinstance(entry.get("steps"), bool)
-                    and entry["steps"] > 1
-                ):
-                    for _ in range(entry["steps"]):
-                        expanded.append({**entry, "steps": 1})
+                count = (
+                    entry["steps"]
+                    if (
+                        isinstance(entry, dict)
+                        and isinstance(entry.get("steps"), int)
+                        and not isinstance(entry.get("steps"), bool)
+                        and entry["steps"] > 1
+                    )
+                    else 1
+                )
+                unit = {**entry, "steps": 1} if count > 1 else entry
+                if len(expanded) + count > rem:
+                    room = max(0, rem - len(expanded))
+                    expanded.extend([unit] * room)
+                    dropped += count - room
+                    truncated = True
                 else:
-                    expanded.append(entry)
-            if len(expanded) > rem:
-                msg = f"Plan truncated at step cap {cap}: dropped {len(expanded) - rem} item(s)."
-                return ([{"moves": expanded[:rem]}], True, msg)
-            return ([{"moves": expanded}], False, None)
+                    expanded.extend([unit] * count)
+            notice = (
+                f"Plan truncated at step cap {cap}: dropped {dropped} item(s)."
+                if truncated
+                else None
+            )
+            return ([{"moves": [mv]} for mv in expanded], truncated, notice)
         return ([dict(args)], False, None)
 
     batch_key = _BATCH_ARG_KEYS.get((game_id, v1_name))
     if batch_key is not None:
         items = args.get(batch_key)
-        if isinstance(items, list) and len(items) > rem:
-            msg = f"Plan truncated at step cap {cap}: dropped {len(items) - rem} item(s)."
-            sliced_args = dict(args)
-            sliced_args[batch_key] = items[:rem]
-            return ([sliced_args], True, msg)
+        if isinstance(items, list) and items:
+            truncated = len(items) > rem
+            sliced = items[:rem]
+            notice = (
+                f"Plan truncated at step cap {cap}: dropped {len(items) - rem} item(s)."
+                if truncated
+                else None
+            )
+            # Keep marble_run remove_blocks atomic when multi-cell (billed at len(sliced)).
+            if game_id == "marble_run" and v1_name == "remove_blocks" and len(sliced) > 1:
+                sliced_args = dict(args)
+                sliced_args[batch_key] = sliced
+                return ([sliced_args], truncated, notice)
+            sub_calls: list[dict[str, Any]] = []
+            for elem in sliced:
+                one_args = dict(args)
+                one_args[batch_key] = [elem]
+                sub_calls.append(one_args)
+            return (sub_calls, truncated, notice)
 
     return ([dict(args)], False, None)
 
@@ -379,6 +601,9 @@ class V2GameAdapter:
             params = _strip_descriptions(
                 tool.get("parameters", {"type": "object", "properties": {}})
             )
+            params = _apply_syntax_constraints(
+                self.game_id, v2_name, params, self._puzzle.payload
+            )
             schemas.append({"name": v2_name, "parameters": params})
         schemas.append({"name": _RESET_SCHEMA["name"], "parameters": dict(_RESET_SCHEMA["parameters"])})
         return schemas
@@ -389,8 +614,16 @@ class V2GameAdapter:
     def render_neutral_rich(self) -> Text:
         return Text(self.render_neutral_state())
 
+    def _normalize_snapshot(self, snap: dict[str, Any]) -> dict[str, Any]:
+        if self.game_id == "guess" and isinstance(snap.get("state"), dict):
+            state = dict(snap["state"])
+            history = state.get("history") or ()
+            state["max_guesses"] = max(10, len(history))
+            return {**snap, "state": state}
+        return snap
+
     def snapshot(self, reveal_secret: bool = False) -> dict[str, Any]:
-        return self._inst.snapshot(reveal_secret=reveal_secret)
+        return self._normalize_snapshot(self._inst.snapshot(reveal_secret=reveal_secret))
 
     def public_secret_truth(self) -> dict[str, Any] | None:
         return self._inst.public_secret_truth()
@@ -437,6 +670,9 @@ class V2GameAdapter:
 
         if self.game_id in _CATEGORY_B:
             if not outcome.valid:
+                syntax_err = _extract_neutral_syntax_error(self.game_id, outcome.feedback)
+                if syntax_err is not None:
+                    return f"REJECTED: {syntax_err}\n{self.render_neutral_state()}"
                 return f"REJECTED\n{self.render_neutral_state()}"
             if self.game_id == "freecell" and v1_name == "auto_move_foundations":
                 return f"OK ({outcome.steps_delta} moved)\n{self.render_neutral_state()}"
@@ -457,7 +693,7 @@ class V2GameAdapter:
             if not outcome.valid:
                 return f"REJECTED\n{self.render_neutral_state()}"
             if v1_name == "fire":
-                lines = _BB_FIRE_LINE_RE.findall(outcome.feedback)
+                lines = [_BB_NOISE_RE.sub("", ln).rstrip() for ln in _BB_FIRE_LINE_RE.findall(outcome.feedback)]
                 header = "\n".join(lines) if lines else "OK"
                 return f"{header}\n{self.render_neutral_state()}"
             if v1_name == "submit":
@@ -474,13 +710,10 @@ class V2GameAdapter:
                 return f"REJECTED\n{self.render_neutral_state()}"
             if v1_name == "submit":
                 hint = outcome.frames[-1].get("anim_hint", {}) if outcome.frames else {}
-                missing = hint.get("missing", [])
                 overlaps = bool(hint.get("overlaps"))
-                oob = hint.get("out_of_bounds", [])
-                area_diff = hint.get("area_diff", "?")
+                coverage = _tangram_target_coverage(self._inst._game)
                 return (
-                    f"SUBMIT_REJECTED (missing={missing}, overlap={overlaps}, "
-                    f"out_of_bounds={oob}, area_diff={area_diff})\n"
+                    f"SUBMIT_REJECTED (coverage={coverage:.4f}, overlap={overlaps})\n"
                     f"{self.render_neutral_state()}"
                 )
             return f"OK\n{self.render_neutral_state()}"
@@ -492,10 +725,9 @@ class V2GameAdapter:
                 sim = self._inst._game.last_sim
                 if sim is None:
                     return f"SUBMIT_REJECTED\n{self.render_neutral_state()}"
-                reason = _GOAL_WORD_RE.sub("end", str(sim.reason))
                 path = [[s.r, s.c, s.z] for s in sim.path]
                 return (
-                    f"SIMULATION_STOPPED (reason={reason}, stop={list(sim.stop_voxel)}, "
+                    f"SIMULATION_STOPPED (stop={list(sim.stop_voxel)}, "
                     f"face={sim.stop_face}, momentum={sim.final_momentum}, "
                     f"path={path})\n{self.render_neutral_state()}"
                 )
@@ -579,8 +811,27 @@ class V2GameAdapter:
                 result.steps_consumed += 1
                 continue
 
+            call_args = dict(item.args)
+            if self.game_id == "bridges" and v1_name == "set_bridge":
+                if "bridges" in call_args:
+                    step = AtomicStepResult(
+                        action=item.action,
+                        args=call_args,
+                        feedback="REJECTED: unexpected argument 'bridges'; use 'links'",
+                        steps_delta=1,
+                        valid=False,
+                        state_changed=False,
+                        frames=[self.snapshot(False)],
+                        action_label=f"invalid({item.action})",
+                    )
+                    result.steps.append(step)
+                    result.steps_consumed += 1
+                    continue
+                if "links" in call_args:
+                    call_args["bridges"] = call_args.pop("links")
+
             sub_args_list, was_truncated, trunc_notice = _slice_action(
-                self.game_id, v1_name, dict(item.args), rem, cap
+                self.game_id, v1_name, call_args, rem, cap
             )
             if was_truncated:
                 result.truncated = True
@@ -608,8 +859,15 @@ class V2GameAdapter:
                 )
                 before_ascii = self._inst.render_ascii()
                 outcome = self._inst.apply_tool_call(v1_name, sub_args, budget)
-                cost = max(1, int(outcome.steps_delta))
-                frames = list(outcome.frames) or [self.snapshot(False)]
+                if self.game_id == "marble_run" and v1_name == "remove_blocks" and isinstance(sub_args.get("cells"), list):
+                    cost = max(len(sub_args["cells"]), int(outcome.steps_delta))
+                else:
+                    cost = max(1, int(outcome.steps_delta))
+                frames = (
+                    [self._normalize_snapshot(f) for f in outcome.frames]
+                    if outcome.frames
+                    else [self.snapshot(False)]
+                )
                 solved = outcome.terminal == TerminalReason.SOLVED
 
                 if self._is_fatal_reset(outcome):

@@ -267,3 +267,71 @@ def test_e2e_v2_multiseed_interrupt_resume_leaderboard_and_dual_site_isolation(
         )
     assert cli.main(["leaderboard", "show", "--suite", "legacy", "--data-dir", str(data_dir)]) == 0
     assert "legacy-model" in capsys.readouterr().out
+
+
+def test_verify_suite_subset_bridges_and_filtered_resume_preserves_batch_plan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Subset verify-suite --ver 2 on bridges (verifies check_extra_games=False & bridges->links mapping)
+    assert cli.main(["verify-suite", "--ver", "2", "--games", "bridges"]) == 0
+    verify_out = capsys.readouterr().out
+    assert "3 v2 hard levels OK" in verify_out
+
+    # Filtered --resume preserves original batch games/models/seeds and keeps batch unfinished
+    cfg = _write_config(tmp_path / "config.yaml")
+    data_dir = tmp_path / "data"
+    with BenchmarkDB(data_dir / "benchmark_v2.db", benchmark_ver=2) as db:
+        db.upsert_batch(
+            "b_multi_game",
+            suite_type="official",
+            suite_id="v1.3",
+            games=["cube", "pegs"],
+            models=[{"model": "mock-v2", "thinking": "none", "llm_type": "openai_completion", "llm_prov": None}],
+            status="interrupted",
+            cli_args={"ver": 2, "seeds": 1},
+        )
+
+    class _FailFastLLM:
+        def __init__(self, _cfg: Any) -> None:
+            pass
+
+        def chat(self, *args: Any, **kwargs: Any) -> ChatResponse:
+            return _reply("no plan")
+
+    monkeypatch.setattr(cli, "LLMClient", _FailFastLLM)
+    rc = cli.main(
+        [
+            "run",
+            "--ver",
+            "2",
+            "--resume",
+            "b_multi_game",
+            "--games",
+            "cube",
+            "--display",
+            "none",
+            "--quiet",
+            "--config",
+            str(cfg),
+            "--data-dir",
+            str(data_dir),
+        ]
+    )
+    assert rc == 0
+    with BenchmarkDB(data_dir / "benchmark_v2.db", benchmark_ver=2) as db:
+        batch = db.get_batch("b_multi_game")
+        assert batch is not None
+        assert json.loads(batch["games_json"]) == ["cube", "pegs"]
+        assert batch["status"] == "interrupted"  # pegs still missing!
+        runs = db.query_all_runs(batch_id="b_multi_game")
+        assert runs[0]["suite_version"] == "v2.0"
+
+    # Reject duplicate (model, thinking, agent) entries from different providers in one v2 batch
+    dup_cfg = tmp_path / "dup.yaml"
+    dup_cfg.write_text(
+        "- llm_model: same-m\n  llm_prov: provA\n  llm_base_url: https://a.invalid/v1\n  llm_auth_token: k\n  llm_type: openai_completion\n  thinking: none\n"
+        "- llm_model: same-m\n  llm_prov: provB\n  llm_base_url: https://b.invalid/v1\n  llm_auth_token: k\n  llm_type: openai_completion\n  thinking: none\n",
+        encoding="utf-8",
+    )
+    assert cli.main(["run", "--ver", "2", "--games", "cube", "--models", "same-m@provA,same-m@provB", "--config", str(dup_cfg), "--data-dir", str(data_dir), "--display", "none"]) == 2
+    assert "duplicate" in capsys.readouterr().err.lower()

@@ -514,3 +514,11 @@ class TestV2SharedContracts:
         )
         assert ep.rules_version == "v2-oae-1.0"
         assert ep.total_count == 3
+        assert ep.truncated_levels == 0
+        assert ep.attempts[0].truncated_turns == 0
+        assert ep.attempts[0].started_at == ""
+        assert ep.attempts[0].finished_at == ""
+        assert ep.checkpoint.planned_level_indices == []
+        assert ep.checkpoint.is_subset is False
+        assert ep.checkpoint.suite_manifest_hash == ""
+        assert ep.checkpoint.game_file_hash == ""
