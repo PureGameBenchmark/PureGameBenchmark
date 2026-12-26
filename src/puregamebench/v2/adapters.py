@@ -331,8 +331,11 @@ def _extract_neutral_syntax_error(game_id: str, feedback: str) -> str | None:
     first_line = feedback.splitlines()[0].strip() if feedback else ""
     if not first_line or not _SYNTAX_ERROR_RE.search(first_line):
         return None
+    for (gid, v1_name), v2_name in _V1_TO_V2_ACTION.items():
+        if gid == game_id:
+            first_line = first_line.replace(v1_name, v2_name)
     if game_id == "bridges":
-        first_line = re.sub(r"\bbridges\b", "links", first_line, flags=re.IGNORECASE)
+        first_line = re.sub(r"\bbridges?\b", "links", first_line, flags=re.IGNORECASE)
     if game_id == "dominosa":
         first_line = re.sub(r"\bdomino(?:es)?\b", "pair", first_line, flags=re.IGNORECASE)
     if game_id == "freecell":
@@ -918,6 +921,9 @@ class V2GameAdapter:
                 )
                 before_ascii = self._inst.render_ascii()
                 outcome = self._inst.apply_tool_call(v1_name, sub_args, budget)
+                public_args = dict(sub_args)
+                if self.game_id == "bridges" and v1_name == "set_bridge" and "bridges" in public_args:
+                    public_args["links"] = public_args.pop("bridges")
                 if self.game_id == "marble_run" and v1_name == "remove_blocks" and isinstance(sub_args.get("cells"), list):
                     cost = max(len(sub_args["cells"]), int(outcome.steps_delta))
                 else:
@@ -942,7 +948,7 @@ class V2GameAdapter:
                         fb = "STATE_RESET: board returned to initial state"
                     step = AtomicStepResult(
                         action=item.action,
-                        args=sub_args,
+                        args=public_args,
                         feedback=fb,
                         steps_delta=cost,
                         valid=outcome.valid,
@@ -982,7 +988,7 @@ class V2GameAdapter:
                 )
                 step = AtomicStepResult(
                     action=item.action,
-                    args=sub_args,
+                    args=public_args,
                     feedback=fb,
                     steps_delta=cost,
                     valid=outcome.valid,

@@ -211,29 +211,62 @@ def test_all_66_levels_full_lifecycle_anti_leakage() -> None:
             _assert_clean_surface(fresh.render_neutral_state(), gid=gid, puzzle_id=puzzle.id, surface="post_valid_state")
             _assert_clean_surface(str(fresh.render_neutral_rich()), gid=gid, puzzle_id=puzzle.id, surface="post_valid_rich")
 
-            # 5. Reset feedback.
+            # 5. Reset feedback & unexpected-arg probe for aliased Category B actions.
             rst = fresh.execute_plan([PlanAction("reset", {})], 299)
             for s in rst.steps:
                 _assert_clean_surface(s.feedback, gid=gid, puzzle_id=puzzle.id, surface="reset_feedback")
 
-            # 6. Full [system, user] reflection prompt surface.
+            aliased_probes: list[PlanAction] = []
+            if gid == "freecell":
+                aliased_probes.append(PlanAction("auto_sweep", {"x": 1}))
+            elif gid == "dominosa":
+                aliased_probes.extend(
+                    [PlanAction("place_pair", {"x": 1}), PlanAction("remove_pair", {"x": 1})]
+                )
+            elif gid == "bridges":
+                aliased_probes.append(PlanAction("set_link", {"x": 1}))
+            alias_steps = []
+            for probe in aliased_probes:
+                pr = fresh.execute_plan([probe], 298)
+                alias_steps.extend(pr.steps)
+                for s in pr.steps:
+                    _assert_clean_surface(s.feedback, gid=gid, puzzle_id=puzzle.id, surface="alias_syntax_error")
+
+            # 6. Full [system, user] reflection prompt surface with populated observation/usage/trial history.
             from puregamebench.v2.history import ActionUsageSummary, ObservationWindow, TrialMemory
             from puregamebench.v2.knowledge import RuleStore
             from puregamebench.v2.prompts import build_reflection_messages
+
+            obs_win = ObservationWindow()
+            usage = ActionUsageSummary()
+            trial = TrialMemory()
+            for s in (*ok_res.steps, *fail_res.steps, *rst.steps, *alias_steps):
+                obs_win.record(
+                    action=s.action,
+                    args=s.args,
+                    state_changed=s.state_changed,
+                    feedback=s.feedback,
+                    auto_reset=s.auto_reset,
+                    noop_reset=s.noop_reset,
+                    valid=s.valid,
+                )
+                usage.record(s.action, state_changed=s.state_changed)
+                if not s.valid or s.auto_reset or "SUBMIT_REJECTED" in s.feedback:
+                    trial.record(action=s.action, summary=s.feedback)
 
             msgs = build_reflection_messages(
                 game_id=gid,
                 level_index=1,
                 levels_total=3,
-                level_steps=0,
+                level_steps=len(ok_res.steps),
                 max_steps=300,
-                used_reflections=0,
+                used_reflections=1,
                 max_reflections=150,
                 action_schemas=adapter.action_schemas(),
-                state_text=adapter.render_neutral_state(),
-                observation_window=ObservationWindow(),
-                action_usage=ActionUsageSummary(),
-                trial_memory=TrialMemory(),
+                state_text=fresh.render_neutral_state(),
+                observation_window=obs_win,
+                action_usage=usage,
+                trial_memory=trial,
                 rule_store=RuleStore(),
                 notices=[],
             )

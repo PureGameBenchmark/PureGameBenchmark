@@ -941,21 +941,26 @@ def _cmd_run_v2(args: argparse.Namespace) -> int:
             if errored_now:
                 return "failed"
             all_runs = db.query_all_runs(batch_id=batch_id)
-            if any(str(r.get("stop_reason") or "") == "api_error" or str(r.get("status") or "") == "failed" for r in all_runs):
+            by_key: dict[tuple[str, str, str, str, int], dict[str, Any]] = {}
+            for r in all_runs:
+                k = (
+                    str(r["model"]),
+                    str(r.get("thinking") or "none"),
+                    agent_label_for_llm_type(r.get("llm_type")),
+                    str(r["game_id"]),
+                    int(r.get("seed", 0)),
+                )
+                by_key.setdefault(k, r)
+            latest_runs = list(by_key.values())
+            if any(
+                str(r.get("stop_reason") or "") == "api_error"
+                or str(r.get("status") or "") == "failed"
+                for r in latest_runs
+            ):
                 return "failed"
-            if any(str(r.get("stop_reason") or "") == "interrupted" for r in all_runs):
+            if any(str(r.get("stop_reason") or "") == "interrupted" for r in latest_runs):
                 return "interrupted"
             if args.resume and orig_saved_games and orig_saved_models:
-                by_key: dict[tuple[str, str, str, str, int], dict[str, Any]] = {}
-                for r in all_runs:
-                    k = (
-                        str(r["model"]),
-                        str(r.get("thinking") or "none"),
-                        agent_label_for_llm_type(r.get("llm_type")),
-                        str(r["game_id"]),
-                        int(r.get("seed", 0)),
-                    )
-                    by_key.setdefault(k, r)
                 for sm in orig_saved_models:
                     for g in orig_saved_games:
                         for s in range(orig_saved_seeds):

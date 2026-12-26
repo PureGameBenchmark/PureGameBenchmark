@@ -573,11 +573,17 @@ def test_syntax_schemas_category_b_oob_and_guess_snapshot_camera() -> None:
 
     reg, levels_by_game = _load_official_registry_and_levels()
 
-    # Spec-03 + Spec-04: bridges uses "links" key; syntax schemas carry pattern/range constraints.
-    br_schemas = {s["name"]: s["parameters"] for s in V2GameAdapter(reg.get("bridges"), levels_by_game["bridges"][0]).action_schemas()}
+    # Spec-03 + Spec-04 + Spec-R2-02: bridges uses "links" key in schemas AND AtomicStepResult.args.
+    br_puz = levels_by_game["bridges"][0]
+    br_adapter = V2GameAdapter(reg.get("bridges"), br_puz)
+    br_schemas = {s["name"]: s["parameters"] for s in br_adapter.action_schemas()}
     assert "links" in br_schemas["set_link"]["properties"]
     assert "bridges" not in br_schemas["set_link"]["properties"]
     assert br_schemas["set_link"]["required"] == ["links"]
+    first_br = br_puz.witness["tool_calls"][0]["arguments"]["bridges"][0]
+    br_res = br_adapter.execute_plan([PlanAction("set_link", {"links": [first_br]})], 300)
+    assert "links" in br_res.steps[0].args
+    assert "bridges" not in br_res.steps[0].args
 
     sk_schemas = {s["name"]: s["parameters"] for s in V2GameAdapter(reg.get("sokoban"), levels_by_game["sokoban"][0]).action_schemas()}
     assert "pattern" in sk_schemas["move"]["properties"]["moves"]

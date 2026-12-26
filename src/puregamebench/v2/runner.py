@@ -151,8 +151,10 @@ def run_v2_episode(
             used_reflections = int(resume_checkpoint.used_reflections)
             completed_levels = [dict(item) for item in resume_checkpoint.completed_levels]
         else:
-            # Restart cleanly when checkpoint came from a different subset/plan so subset
-            # checkpoints can never silently promote to is_complete=1.
+            # Restart cleanly on a fresh run_id when checkpoint came from a different
+            # subset/plan so orphaned level_attempts and stale checkpoint JSON cannot leak
+            # onto the promoted run.
+            resolved_run_id = f"v2_{uuid.uuid4().hex}"
             effective_checkpoint = None
             start_level_index = indices[0]
             rule_store = RuleStore()

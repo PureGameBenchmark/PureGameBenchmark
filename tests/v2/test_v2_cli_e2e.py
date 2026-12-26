@@ -335,3 +335,111 @@ def test_verify_suite_subset_bridges_and_filtered_resume_preserves_batch_plan(
     )
     assert cli.main(["run", "--ver", "2", "--games", "cube", "--models", "same-m@provA,same-m@provB", "--config", str(dup_cfg), "--data-dir", str(data_dir), "--display", "none"]) == 2
     assert "duplicate" in capsys.readouterr().err.lower()
+
+
+def test_subset_l3_resume_as_full_allocates_fresh_run_id_without_orphan_attempts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from puregamebench.core.paths import resolve_paths
+    from puregamebench.suites.loader import load_suite
+    from puregamebench.v2.adapters import translate_witness_action
+    from puregamebench.v2.protocol import select_v2_levels
+
+    cfg = _write_config(tmp_path / "config.yaml")
+    data_dir = tmp_path / "data"
+    paths = resolve_paths(data_dir=data_dir, ver=2)
+    cube_levels = select_v2_levels(load_suite("official", paths, games=["cube"]).puzzles_by_game["cube"])
+
+    def _plan_for(puz: Any) -> list[dict[str, Any]]:
+        actions: list[dict[str, Any]] = []
+        for tc in puz.witness["tool_calls"]:
+            v2_name = translate_witness_action("cube", tc["name"])
+            toks = tc["arguments"]["moves"].split()
+            for i in range(0, len(toks), 16):
+                actions.append({"action": v2_name, "args": {"moves": " ".join(toks[i : i + 16])}})
+        return actions
+
+    l1_plan = json.dumps(_plan_for(cube_levels[0]))
+    l3_plan = json.dumps(_plan_for(cube_levels[2]))
+
+    class _MockLLM:
+        def __init__(self, _cfg: Any) -> None:
+            pass
+
+        def chat(self, messages: list[dict[str, Any]], tools: Any = None, **kwargs: Any) -> ChatResponse:
+            user_txt = messages[1]["content"]
+            if "Level 3/1" in user_txt:
+                return _reply(f"<meta>solve subset L3</meta><plan>{l3_plan}</plan>")
+            if "Level 1/3" in user_txt:
+                return _reply(f"<meta>solve full L1</meta><plan>{l1_plan}</plan>")
+            # Fail L2 cleanly via invalid_reply_limit (5 invalid replies)
+            return _reply("no plan")
+
+    monkeypatch.setattr(cli, "LLMClient", _MockLLM)
+
+    # 1. Subset smoke test solving L3 only -> is_complete=0, score=50.0
+    assert (
+        cli.main(
+            [
+                "run",
+                "--ver",
+                "2",
+                "--games",
+                "cube",
+                "--levels",
+                cube_levels[2].id,
+                "--display",
+                "none",
+                "--quiet",
+                "--config",
+                str(cfg),
+                "--data-dir",
+                str(data_dir),
+            ]
+        )
+        == 0
+    )
+    with BenchmarkDB(data_dir / "benchmark_v2.db", benchmark_ver=2) as db:
+        batch_id = str(db.query_batches()[0]["batch_id"])
+        subset_runs = db.query_all_runs(batch_id=batch_id)
+        assert len(subset_runs) == 1
+        subset_run_id = str(subset_runs[0]["run_id"])
+        assert subset_runs[0]["is_complete"] == 0
+        assert subset_runs[0]["oae_score"] == 50.0
+
+    # 2. Resume with --levels all -> restarts cleanly from L1 with fresh run_id
+    assert (
+        cli.main(
+            [
+                "run",
+                "--ver",
+                "2",
+                "--resume",
+                batch_id,
+                "--levels",
+                "all",
+                "--display",
+                "none",
+                "--quiet",
+                "--config",
+                str(cfg),
+                "--data-dir",
+                str(data_dir),
+            ]
+        )
+        == 0
+    )
+    with BenchmarkDB(data_dir / "benchmark_v2.db", benchmark_ver=2) as db:
+        batch = db.get_batch(batch_id)
+        assert batch is not None and batch["status"] == "complete"
+        all_runs = db.query_all_runs(batch_id=batch_id)
+        assert len(all_runs) == 2
+        old_run = next(r for r in all_runs if r["run_id"] == subset_run_id)
+        new_run = next(r for r in all_runs if r["run_id"] != subset_run_id)
+        assert old_run["is_complete"] == 0
+        assert new_run["is_complete"] == 1
+        assert new_run["passed_count"] == 1
+        assert new_run["oae_score"] == 16.6667
+        new_atts = db.query_attempts(run_id=new_run["run_id"])
+        assert sorted(a["level_index"] for a in new_atts) == [1, 2]
+        assert round(sum(float(a["score"]) for a in new_atts), 4) == 16.6667
