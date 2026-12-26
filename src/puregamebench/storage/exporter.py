@@ -27,6 +27,7 @@ from puregamebench.storage.db import (
     agent_label_for_llm_type,
 )
 from puregamebench.storage.replay import _validate_attempt_id
+from puregamebench.v2.protocol import V2_RULES_VERSION, V2_SUITE_VERSION
 
 _FORBIDDEN_REPLAY_KEYS = frozenset(
     {"messages", "request", "raw_assistant_message", "raw_log_relpath"}
@@ -261,9 +262,19 @@ def export_static_site(
     web_dist_dir: Path | Traversable | str,
     out_dir: Path | str,
     official_manifest_games: Mapping[str, Iterable[str]] | None = None,
-    active_suite_version: str = OFFICIAL_SUITE_VERSION,
+    active_suite_version: str | None = None,
+    benchmark_ver: int = 1,
 ) -> Path:
     """Export DB results, lightweight index.json, and sanitized replays into a static site."""
+    if benchmark_ver not in (1, 2):
+        raise ValueError(f"benchmark_ver must be 1 or 2, got {benchmark_ver!r}")
+    resolved_suite_version = active_suite_version or (
+        V2_SUITE_VERSION if benchmark_ver == 2 else OFFICIAL_SUITE_VERSION
+    )
+    resolved_rules_version = (
+        V2_RULES_VERSION if benchmark_ver == 2 else SCORING_RULES_VERSION
+    )
+
     out_path = Path(out_dir)
     replays_src_dir = Path(replays_dir)
     dist_src: Path | Traversable = (
@@ -300,9 +311,17 @@ def export_static_site(
         shutil.rmtree(site_replays_dir)
     site_replays_dir.mkdir(parents=True, exist_ok=True)
 
-    official_lb = db.query_official_leaderboard(
-        manifest_games_by_version=official_manifest_games,
-    )
+    if benchmark_ver == 2:
+        v2_core_games = (
+            official_manifest_games.get(resolved_suite_version)
+            if official_manifest_games is not None
+            else None
+        )
+        official_lb = db.query_v2_leaderboard(core_game_ids=v2_core_games)
+    else:
+        official_lb = db.query_official_leaderboard(
+            manifest_games_by_version=official_manifest_games,
+        )
     batches_raw = db.query_batches()
     runs_raw = db.query_all_runs()
     attempts_raw = db.query_attempts()
@@ -332,6 +351,8 @@ def export_static_site(
         run_entry["total_tokens"] = int(r["total_input_tokens"]) + int(
             r["total_output_tokens"]
         )
+        if benchmark_ver == 2:
+            run_entry.pop("episode_state_json", None)
         runs_out.append(run_entry)
         runs_by_id[str(run_entry["run_id"])] = run_entry
 
@@ -362,48 +383,55 @@ def export_static_site(
                 )
                 replay_url = f"data/replays/{attempt_id}.json"
 
-        attempts_index.append(
-            {
-                "attempt_id": attempt_id,
-                "run_id": att["run_id"],
-                "batch_id": parent_run.get("batch_id", ""),
-                "game_id": att["game_id"],
-                "level_id": att["level_id"],
-                "puzzle_hash": att["puzzle_hash"],
-                "tier": att["tier"],
-                "model": parent_run.get("model", ""),
-                "thinking": parent_run.get("thinking", "none"),
-                "llm_type": parent_run.get("llm_type", ""),
-                "agent": agent_label_for_llm_type(parent_run.get("llm_type")),
-                "suite_type": parent_run.get("suite_type", ""),
-                "suite_id": parent_run.get("suite_id", ""),
-                "suite_version": parent_run.get("suite_version", ""),
-                "is_complete": bool(parent_run.get("is_complete", False)),
-                "passed": bool(att["passed"]),
-                "score": float(att["score"]),
-                "terminal": att["terminal"],
-                "steps": int(att["steps"]),
-                "tool_calls": int(att["tool_calls"]),
-                "chances_used": int(att["chances_used"]),
-                "input_tokens": int(att["input_tokens"]),
-                "cache_read_tokens": int(att["cache_read_tokens"]),
-                "cache_creation_tokens": int(att["cache_creation_tokens"]),
-                "output_tokens": int(att["output_tokens"]),
-                "duration_ms": int(att["duration_ms"]),
-                "truncated_turns": int(att["truncated_turns"]),
-                "started_at": att["started_at"],
-                "finished_at": att.get("finished_at"),
-                "extra_metrics": _parse_json_field(att.get("extra_metrics_json"), {}),
-                "has_replay": has_replay,
-                "replay_url": replay_url,
-            }
-        )
+        attempt_entry: dict[str, Any] = {
+            "attempt_id": attempt_id,
+            "run_id": att["run_id"],
+            "batch_id": parent_run.get("batch_id", ""),
+            "game_id": att["game_id"],
+            "level_id": att["level_id"],
+            "puzzle_hash": att["puzzle_hash"],
+            "tier": att["tier"],
+            "model": parent_run.get("model", ""),
+            "thinking": parent_run.get("thinking", "none"),
+            "llm_type": parent_run.get("llm_type", ""),
+            "agent": agent_label_for_llm_type(parent_run.get("llm_type")),
+            "suite_type": parent_run.get("suite_type", ""),
+            "suite_id": parent_run.get("suite_id", ""),
+            "suite_version": parent_run.get("suite_version", ""),
+            "is_complete": bool(parent_run.get("is_complete", False)),
+            "passed": bool(att["passed"]),
+            "score": float(att["score"]),
+            "terminal": att["terminal"],
+            "steps": int(att["steps"]),
+            "tool_calls": int(att["tool_calls"]),
+            "chances_used": int(att["chances_used"]),
+            "input_tokens": int(att["input_tokens"]),
+            "cache_read_tokens": int(att["cache_read_tokens"]),
+            "cache_creation_tokens": int(att["cache_creation_tokens"]),
+            "output_tokens": int(att["output_tokens"]),
+            "duration_ms": int(att["duration_ms"]),
+            "truncated_turns": int(att["truncated_turns"]),
+            "started_at": att["started_at"],
+            "finished_at": att.get("finished_at"),
+            "extra_metrics": _parse_json_field(att.get("extra_metrics_json"), {}),
+            "has_replay": has_replay,
+            "replay_url": replay_url,
+        }
+        if benchmark_ver == 2:
+            attempt_entry["level_index"] = int(att.get("level_index", 1))
+            attempt_entry["ref_steps"] = int(att.get("ref_steps", 1))
+            attempt_entry["oae_efficiency"] = float(att.get("oae_efficiency", 0.0))
+            attempt_entry["reflection_calls"] = int(att.get("reflection_calls", 0))
+            attempt_entry["reset_count"] = int(att.get("reset_count", 0))
+            attempt_entry["seed"] = int(parent_run.get("seed", 0))
+        attempts_index.append(attempt_entry)
 
     index_payload = {
         "schema_version": 1,
+        "benchmark_version": benchmark_ver,
         "generated_at": _utc_now_iso(),
-        "active_suite_version": active_suite_version,
-        "active_rules_version": SCORING_RULES_VERSION,
+        "active_suite_version": resolved_suite_version,
+        "active_rules_version": resolved_rules_version,
         "games": _build_games_metadata(runs_out, attempts_raw),
         "official": official_lb,
         "official_groups": official_lb.get("groups", []),

@@ -18,7 +18,7 @@ preserving native reasoning items and tool call/result ID pairing.
 from __future__ import annotations
 
 import ast
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 import copy
 from dataclasses import dataclass
@@ -1173,14 +1173,14 @@ def _handle_api_exception(
     raise exc
 
 
-def _to_anthropic_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _to_anthropic_tools(tools: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
         {"name": t["name"], "description": t.get("description", ""), "input_schema": t["parameters"]}
         for t in tools
     ]
 
 
-def _to_openai_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _to_openai_tools(tools: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
         {
             "type": "function",
@@ -1194,7 +1194,7 @@ def _to_openai_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
-def _to_openai_response_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _to_openai_response_tools(tools: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     """Flat tool format required by the OpenAI Responses API."""
     return [
         {
@@ -1741,7 +1741,7 @@ class LLMClient:
     def chat(
         self,
         messages: list[dict[str, Any]],
-        tools: list[dict[str, Any]],
+        tools: Sequence[dict[str, Any]] | None = None,
         max_tokens: int | None = None,
         on_token: Callable[[str], None] | None = None,
         on_token_counts: Callable[[int, int], None] | None = None,
@@ -1795,7 +1795,7 @@ class LLMClient:
     def _chat_anthropic(
         self,
         messages: list[dict[str, Any]],
-        tools: list[dict[str, Any]],
+        tools: Sequence[dict[str, Any]] | None,
         max_tokens: int,
         on_token: Callable[[str], None] | None = None,
         on_token_counts: Callable[[int, int], None] | None = None,
@@ -1807,9 +1807,10 @@ class LLMClient:
         kwargs: dict[str, Any] = dict(
             model=self.config.llm_model,
             messages=_convert_messages_to_anthropic(messages),
-            tools=_to_anthropic_tools(tools),
             max_tokens=max_tokens,
         )
+        if tools:
+            kwargs["tools"] = _to_anthropic_tools(tools)
         if system:
             kwargs["system"] = system
 
@@ -2164,7 +2165,7 @@ class LLMClient:
     def _chat_openai_completion(
         self,
         messages: list[dict[str, Any]],
-        tools: list[dict[str, Any]],
+        tools: Sequence[dict[str, Any]] | None,
         max_tokens: int | None,
         on_token: Callable[[str], None] | None = None,
         on_token_counts: Callable[[int, int], None] | None = None,
@@ -2175,8 +2176,9 @@ class LLMClient:
         kwargs: dict[str, Any] = dict(
             model=self.config.llm_model,
             messages=_convert_messages_to_openai_chat(messages),
-            tools=_to_openai_tools(tools),
         )
+        if tools:
+            kwargs["tools"] = _to_openai_tools(tools)
         if max_tokens is not None:
             kwargs["max_tokens"] = max_tokens
         configured_effort, initial_effort = self._initial_openai_effort()
@@ -2604,7 +2606,7 @@ class LLMClient:
     def _chat_openai_response(
         self,
         messages: list[dict[str, Any]],
-        tools: list[dict[str, Any]],
+        tools: Sequence[dict[str, Any]] | None,
         max_tokens: int | None,
         on_token: Callable[[str], None] | None = None,
         on_token_counts: Callable[[int, int], None] | None = None,
@@ -2615,9 +2617,9 @@ class LLMClient:
         kwargs: dict[str, Any] = dict(
             model=self.config.llm_model,
             input=_convert_messages_to_openai_response(messages),
-            tools=_to_openai_response_tools(tools),
         )
         if tools:
+            kwargs["tools"] = _to_openai_response_tools(tools)
             kwargs["tool_choice"] = "required"
         if max_tokens is not None:
             kwargs["max_output_tokens"] = max_tokens

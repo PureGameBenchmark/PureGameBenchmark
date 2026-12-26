@@ -48,8 +48,8 @@ def test_pgb_eco_requires_explicit_games(
     data_dir = tmp_path / "data"
 
     for bad_argv in (
-        ["run", "--models", "gpt-6.3-astra", "--eco", "--config", str(cfg), "--data-dir", str(data_dir), "--display", "none"],
-        ["run", "--models", "gpt-6.3-astra", "--games", "all", "--eco", "--config", str(cfg), "--data-dir", str(data_dir), "--display", "none"],
+        ["run", "--ver", "1", "--models", "gpt-6.3-astra", "--eco", "--config", str(cfg), "--data-dir", str(data_dir), "--display", "none"],
+        ["run", "--ver", "1", "--models", "gpt-6.3-astra", "--games", "all", "--eco", "--config", str(cfg), "--data-dir", str(data_dir), "--display", "none"],
     ):
         rc = pgb_main(bad_argv)
         err = capsys.readouterr().err
@@ -243,8 +243,8 @@ def test_backfill_eco_runs_leaderboard_preservation_and_supersede(tmp_path: Path
             suite_manifest_hash=loaded_tested.manifest_hash,
             expected_count=len(cube_puzzles),
             is_complete=True,
-            started_at="2026-12-25T00:00:00.000Z",
-            finished_at="2026-12-25T00:05:00.000Z",
+            started_at="2099-01-01T00:00:00.000Z",
+            finished_at="2099-01-01T00:05:00.000Z",
             status="complete",
             passed_count=15,
             total_count=len(cube_puzzles),
@@ -372,6 +372,8 @@ def test_pgb_run_eco_cli_and_resume_restores_eco(
     rc1 = pgb_main(
         [
             "run",
+            "--ver",
+            "1",
             "--models",
             "gpt-6.3-astra",
             "--thinking",
@@ -402,6 +404,8 @@ def test_pgb_run_eco_cli_and_resume_restores_eco(
     rc2 = pgb_main(
         [
             "run",
+            "--ver",
+            "1",
             "--resume",
             batch_id,
             "--display",

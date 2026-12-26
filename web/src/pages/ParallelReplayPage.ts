@@ -47,6 +47,96 @@ interface LoadedPaneReplay {
   lastRenderKey: string;
   lastAppliedSnap: Snapshot | null;
   lastAppliedRevealTruth: boolean;
+  lastTurnIdx: number;
+}
+
+export function buildReflectionTimelineHtml(
+  replay: CompactReplay,
+  activeTurnIdx: number,
+  label?: string,
+): string {
+  const reflections = replay.reflections;
+  if (!Array.isArray(reflections) || reflections.length === 0) {
+    return "";
+  }
+
+  const activeEntry =
+    reflections.find((entry) => entry.call_idx === activeTurnIdx) ?? null;
+
+  const headingMeta = label
+    ? `${escHtml(label)} · ${reflections.length} call(s)`
+    : `${escHtml(replay.model)} · ${escHtml(replay.level_id)} · ${reflections.length} call(s)`;
+
+  const itemsHtml = reflections
+    .map((entry) => {
+      const isActive = entry.call_idx === activeTurnIdx;
+      const cls = isActive ? "reflection-item is-active" : "reflection-item";
+      const deltas: string[] = [];
+      for (const id of entry.deleted_rules) {
+        deltas.push(
+          `<span class="rule-delta is-delete">- #${escHtml(id)}</span>`,
+        );
+      }
+      for (const text of entry.added_rules) {
+        deltas.push(
+          `<span class="rule-delta is-add">+ ${escHtml(text)}</span>`,
+        );
+      }
+      const planSummary =
+        entry.plan_actions.length > 0
+          ? `<div class="reflection-meta-row"><strong>Plan (${entry.plan_actions.length}):</strong> <code>${escHtml(entry.plan_actions.map((p) => p.action).join(", "))}</code></div>`
+          : "";
+      const noticesHtml =
+        entry.notices.length > 0
+          ? `<div class="reflection-notices">${entry.notices.map((n) => `<span class="pill badge-warn">${escHtml(n)}</span>`).join(" ")}</div>`
+          : "";
+
+      return `
+        <article class="${cls}" data-call-idx="${escHtml(entry.call_idx)}">
+          <header class="reflection-item-head">
+            <strong>Call #${escHtml(entry.call_idx)}</strong>
+            <span class="muted">${entry.steps_executed} step(s) · ${formatDurationMs(entry.duration_ms)} · ${formatTokens(entry.input_tokens + entry.output_tokens)} tok</span>
+          </header>
+          ${entry.meta ? `<pre class="reflection-meta-text">${escHtml(entry.meta)}</pre>` : ""}
+          ${deltas.length > 0 ? `<div class="rule-deltas">${deltas.join("")}</div>` : ""}
+          ${planSummary}
+          ${noticesHtml}
+        </article>
+      `;
+    })
+    .join("");
+
+  const ruleBookHtml = activeEntry
+    ? activeEntry.rules_after.length > 0
+      ? `<ul class="rule-book-list">${activeEntry.rules_after
+          .map(
+            (rule) => `
+              <li class="rule-book-item">
+                <span class="rule-id">#${escHtml(rule.id)}</span>
+                <span class="rule-text">${escHtml(rule.text)}</span>
+                ${rule.carried ? `<span class="pill badge-neutral">[carried]</span>` : ""}
+              </li>
+            `,
+          )
+          .join("")}</ul>`
+      : `<p class="muted">Rule book is empty after Call #${escHtml(activeEntry.call_idx)}.</p>`
+    : `<p class="muted">Advance to Turn 1 to inspect the active Rule Book snapshot.</p>`;
+
+  return `
+    <div class="reflection-pane-card" data-attempt-id="${escHtml(replay.attempt_id)}">
+      <div class="panel-head">
+        <h3>Reflection &amp; Rule Book</h3>
+        <span class="muted">${headingMeta}</span>
+      </div>
+      <div class="reflection-layout">
+        <div class="reflection-timeline">${itemsHtml}</div>
+        <aside class="rule-book-panel">
+          <h4>${activeEntry ? `Rule Book after Call #${escHtml(activeEntry.call_idx)} (${activeEntry.rules_after.length})` : "Rule Book Snapshot"}</h4>
+          ${ruleBookHtml}
+        </aside>
+      </div>
+    </div>
+  `;
 }
 
 const SECRET_STATE_KEYS = new Set([
@@ -199,6 +289,8 @@ export function mountParallelReplayPage(root: HTMLElement): PageHandle {
   let controlsHost: HTMLElement | null = null;
   let stageEl: HTMLElement | null = null;
   let gridEl: HTMLElement | null = null;
+  let reflectionsHost: HTMLElement | null = null;
+  let lastReflectionSyncKey = "";
 
   root.innerHTML = `<div class="loading-box">Loading replay index...</div>`;
 
@@ -388,6 +480,7 @@ export function mountParallelReplayPage(root: HTMLElement): PageHandle {
       const renderKey = `${turnIdx}|${subIdx}|${finished}|${isThinking}|${revealTruth}|${targetSnap.anim_hint?.type ?? ""}|${JSON.stringify(targetSnap.meta ?? {})}`;
       if (renderKey !== pane.lastRenderKey || targetSnap !== pane.lastAppliedSnap) {
         pane.lastRenderKey = renderKey;
+        pane.lastTurnIdx = turnIdx;
         if (
           targetSnap !== pane.lastAppliedSnap ||
           revealTruth !== pane.lastAppliedRevealTruth
@@ -494,6 +587,35 @@ export function mountParallelReplayPage(root: HTMLElement): PageHandle {
         }
       }
     }
+
+    if (reflectionsHost) {
+      const reflPanes = loadedPanes.filter(
+        (p) =>
+          Array.isArray(p.replay.reflections) && p.replay.reflections.length > 0,
+      );
+      if (reflPanes.length === 0) {
+        if (lastReflectionSyncKey !== "") {
+          lastReflectionSyncKey = "";
+          reflectionsHost.innerHTML = "";
+          reflectionsHost.classList.add("hidden");
+        }
+      } else {
+        const nextKey = reflPanes
+          .map((p) => `${p.attempt.attempt_id}:${p.lastTurnIdx}`)
+          .join("|");
+        if (nextKey !== lastReflectionSyncKey) {
+          lastReflectionSyncKey = nextKey;
+          reflectionsHost.innerHTML = reflPanes
+            .map((p) => {
+              const resolved = resolveAttemptAgent(p.attempt);
+              const label = `${p.attempt.model} [${resolved.agent ?? "PGB"}] (${p.attempt.thinking}) · ${p.attempt.level_id}`;
+              return buildReflectionTimelineHtml(p.replay, p.lastTurnIdx, label);
+            })
+            .join("");
+          reflectionsHost.classList.remove("hidden");
+        }
+      }
+    }
   };
 
   let loadSeq = 0;
@@ -523,7 +645,12 @@ export function mountParallelReplayPage(root: HTMLElement): PageHandle {
 
     playing = false;
     loadedPanes = [];
+    lastReflectionSyncKey = "";
     gridEl.innerHTML = "";
+    if (reflectionsHost) {
+      reflectionsHost.innerHTML = "";
+      reflectionsHost.classList.add("hidden");
+    }
 
     if (targetAttempts.length === 0) {
       scissor?.setPanes([]);
@@ -564,6 +691,7 @@ export function mountParallelReplayPage(root: HTMLElement): PageHandle {
           lastRenderKey: "",
           lastAppliedSnap: null,
           lastAppliedRevealTruth: revealTruth,
+          lastTurnIdx: 0,
         });
         return {
           id: attempt.attempt_id,
@@ -732,12 +860,15 @@ export function mountParallelReplayPage(root: HTMLElement): PageHandle {
         <section class="arena-stage" id="pr-stage">
           <div class="arena-grid cols-1" id="pr-grid"></div>
         </section>
+
+        <section id="pr-reflections-host" class="reflection-panel-host hidden"></section>
       </div>
     `;
 
     controlsHost = root.querySelector<HTMLElement>("#pr-controls-host");
     stageEl = root.querySelector<HTMLElement>("#pr-stage");
     gridEl = root.querySelector<HTMLElement>("#pr-grid");
+    reflectionsHost = root.querySelector<HTMLElement>("#pr-reflections-host");
 
     if (stageEl) {
       scissor = new ScissorManager(stageEl, (dtSec) => {

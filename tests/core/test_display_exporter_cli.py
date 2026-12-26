@@ -1003,7 +1003,7 @@ def test_cli_list_games_and_generate_and_verify_suite(
     reg = _make_fake_registry()
     monkeypatch.setattr(cli, "_build_registry", lambda: reg)
 
-    rc = cli.main(["list-games"])
+    rc = cli.main(["list-games", "--ver", "1"])
     assert rc == 0
     out = capsys.readouterr().out
     assert "fake" in out
@@ -1050,7 +1050,7 @@ def test_cli_list_games_and_generate_and_verify_suite(
 
     # Verify custom suite allows arbitrary puzzle counts per tier (--per-tier 2)
     rc_custom_verify = cli.main(
-        ["verify-suite", "--suite", "custom", "--custom-dir", str(custom_dir)]
+        ["verify-suite", "--ver", "1", "--suite", "custom", "--custom-dir", str(custom_dir)]
     )
     assert rc_custom_verify == 0
 
@@ -1074,7 +1074,7 @@ def test_cli_list_games_and_generate_and_verify_suite(
             **{**orig_resolve(**kw).__dict__, "official_dir": partial_official}
         ),
     )
-    rc_bad_official = cli.main(["verify-suite", "--suite", "official"])
+    rc_bad_official = cli.main(["verify-suite", "--ver", "1", "--suite", "official"])
     assert rc_bad_official == 1
     monkeypatch.setattr(cli, "resolve_paths", orig_resolve)
 
@@ -1096,7 +1096,7 @@ def test_cli_list_games_and_generate_and_verify_suite(
     )
     assert rc_gen5 == 0
     rc_ok_verify = cli.main(
-        ["verify-suite", "--suite", "custom", "--custom-dir", str(custom_dir)]
+        ["verify-suite", "--ver", "1", "--suite", "custom", "--custom-dir", str(custom_dir)]
     )
     assert rc_ok_verify == 0
 
@@ -1241,6 +1241,8 @@ def test_cli_run_parses_options_resume_custom_and_export_json(
     rc = cli.main(
         [
             "run",
+            "--ver",
+            "1",
             "--games",
             "fake",
             "--models",
@@ -1285,6 +1287,8 @@ def test_cli_run_parses_options_resume_custom_and_export_json(
     rc_res = cli.main(
         [
             "run",
+            "--ver",
+            "1",
             "--resume",
             "batch_xyz",
             "--display",
@@ -1310,7 +1314,7 @@ def test_cli_run_missing_websockets_exits_with_install_hint(
     from puregamebench import cli
 
     monkeypatch.setitem(sys.modules, "websockets", None)
-    rc = cli.main(["run", "--display", "web", "--data-dir", str(tmp_path / "data")])
+    rc = cli.main(["run", "--ver", "1", "--display", "web", "--data-dir", str(tmp_path / "data")])
     assert rc != 0
     err = capsys.readouterr().err
     assert 'pip install "puregamebench[web]"' in err
@@ -1360,6 +1364,8 @@ def test_cli_run_sigint_sets_stop_event_and_returns_130(
     rc = cli.main(
         [
             "run",
+            "--ver",
+            "1",
             "--games",
             "fake",
             "--models",
@@ -1381,7 +1387,7 @@ def test_cli_run_sigint_sets_stop_event_and_returns_130(
     assert rc == 130
     err = capsys.readouterr().err
     assert "b_int" in err
-    assert "pgb run --resume b_int" in err
+    assert "pgb run --ver 1 --resume b_int" in err
 
 
 def test_cli_leaderboard_show_build_serve(
@@ -1393,7 +1399,7 @@ def test_cli_leaderboard_show_build_serve(
     with BenchmarkDB(data_dir / "benchmark.db") as db:
         _seed_sample_db(db, data_dir / "replays", data_dir / "logs")
 
-    rc_show = cli.main(["leaderboard", "show", "--suite", "official", "--data-dir", str(data_dir)])
+    rc_show = cli.main(["leaderboard", "show", "--ver", "1", "--suite", "official", "--data-dir", str(data_dir)])
     assert rc_show == 0
     out_show = capsys.readouterr().out
     assert "claude-opus" in out_show
@@ -1407,6 +1413,8 @@ def test_cli_leaderboard_show_build_serve(
         [
             "leaderboard",
             "build",
+            "--ver",
+            "1",
             "--data-dir",
             str(data_dir),
             "--out",
@@ -1447,7 +1455,7 @@ def test_cli_leaderboard_rename_updates_runs_and_batch_metadata(
         "  llm_price: 2/10\n",
         encoding="utf-8",
     )
-    rename = ["leaderboard", "rename", "--config", str(config), "claude-opus"]
+    rename = ["leaderboard", "rename", "--ver", "1", "--config", str(config), "claude-opus"]
     new_model = "provider/新模型's"
     with BenchmarkDB(data_dir / "benchmark.db") as db:
         _seed_sample_db(db, data_dir / "replays", data_dir / "logs")
@@ -1479,13 +1487,13 @@ def test_cli_leaderboard_rename_updates_runs_and_batch_metadata(
         assert db.query_official_leaderboard()["leaderboard"][0]["model"] == new_model
 
         assert cli.main([
-            "leaderboard", "rename", new_model, "final-name", *data_args,
+            "leaderboard", "rename", "--ver", "1", new_model, "final-name", *data_args,
             "--config", str(tmp_path / "missing.yaml"),
         ]) == 0
 
     capsys.readouterr()
     assert cli.main([
-        "leaderboard", "show", "--json", *data_args, "--config", str(tmp_path / "missing.yaml"),
+        "leaderboard", "show", "--ver", "1", "--json", *data_args, "--config", str(tmp_path / "missing.yaml"),
     ]) == 0
     board = json.loads(capsys.readouterr().out)["leaderboard"]
     assert board[0]["model"] == "final-name"
@@ -1556,7 +1564,7 @@ def test_cli_leaderboard_rename_supports_unique_wildcard_and_rejects_ambiguous(
         # Multiple wildcard matches must fail and leave DB untouched.
         assert (
             cli.main([
-                "leaderboard", "rename", "deepseek-flash-*", "deepseek-renamed",
+                "leaderboard", "rename", "--ver", "1", "deepseek-flash-*", "deepseek-renamed",
                 "--config", str(config), *data_args,
             ])
             == 1
@@ -1570,7 +1578,7 @@ def test_cli_leaderboard_rename_supports_unique_wildcard_and_rejects_ambiguous(
         # No wildcard matches must fail cleanly.
         assert (
             cli.main([
-                "leaderboard", "rename", "no-such-model-*", "renamed",
+                "leaderboard", "rename", "--ver", "1", "no-such-model-*", "renamed",
                 "--config", str(config), *data_args,
             ])
             == 1
@@ -1580,7 +1588,7 @@ def test_cli_leaderboard_rename_supports_unique_wildcard_and_rejects_ambiguous(
         # Wildcard resolving to the exact same new name must fail cleanly.
         assert (
             cli.main([
-                "leaderboard", "rename", "sojufx/NemoChonk-Nano-95B-A7B*",
+                "leaderboard", "rename", "--ver", "1", "sojufx/NemoChonk-Nano-95B-A7B*",
                 "sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4",
                 "--config", str(config), *data_args,
             ])
@@ -1591,7 +1599,7 @@ def test_cli_leaderboard_rename_supports_unique_wildcard_and_rejects_ambiguous(
         # Unique wildcard match succeeds, prints resolved name, and preserves config price.
         assert (
             cli.main([
-                "leaderboard", "rename", "sojufx/NemoChonk-Nano-95B-A7B*",
+                "leaderboard", "rename", "--ver", "1", "sojufx/NemoChonk-Nano-95B-A7B*",
                 "Mistral-5-Nano", "--config", str(config), *data_args,
             ])
             == 0
@@ -1601,7 +1609,7 @@ def test_cli_leaderboard_rename_supports_unique_wildcard_and_rejects_ambiguous(
         assert "Mistral-5-Nano" in out
 
     assert cli.main([
-        "leaderboard", "show", "--json", *data_args, "--config", str(tmp_path / "missing.yaml"),
+        "leaderboard", "show", "--ver", "1", "--json", *data_args, "--config", str(tmp_path / "missing.yaml"),
     ]) == 0
     payload = json.loads(capsys.readouterr().out)
     entries = {e["model"]: e for e in payload["partial_leaderboard"]}
@@ -1625,7 +1633,7 @@ def test_cli_leaderboard_show_uses_saved_price_after_earlier_rename(
         )
 
     assert cli.main([
-        "leaderboard", "show", "--suite", "custom", "--json",
+        "leaderboard", "show", "--ver", "1", "--suite", "custom", "--json",
         "--data-dir", str(data_dir), "--config", str(tmp_path / "missing.yaml"),
     ]) == 0
     entry = json.loads(capsys.readouterr().out)["leaderboard"][0]
@@ -1639,7 +1647,7 @@ def test_cli_leaderboard_backup_restores_full_database(tmp_path: Path) -> None:
 
     data_dir = tmp_path / "data"
     output = tmp_path / "backups" / "b1.sql.gz"
-    backup = ["leaderboard", "backup", str(output), "--data-dir", str(data_dir)]
+    backup = ["leaderboard", "backup", "--ver", "1", str(output), "--data-dir", str(data_dir)]
     assert cli.main(backup) == 1
     assert not data_dir.exists()
     assert not output.exists()
@@ -1707,6 +1715,8 @@ def test_legacy_run_py_maps_args_and_warns_stderr(
     assert rc1 == 0
     assert forwarded[0] == [
         "run",
+            "--ver",
+            "1",
         "--games",
         "sokoban",
         "--models",
@@ -1730,6 +1740,8 @@ def test_legacy_run_py_maps_args_and_warns_stderr(
     assert rc2 == 0
     assert forwarded[1] == [
         "run",
+            "--ver",
+            "1",
         "--games",
         "cube",
         "--models",
@@ -1822,6 +1834,8 @@ def test_cli_run_tui_web_shows_url_in_header_and_exits_tui_before_keep_web(
     rc = cli.main(
         [
             "run",
+            "--ver",
+            "1",
             "--games",
             "fake",
             "--models",
@@ -2114,7 +2128,7 @@ def test_cli_leaderboard_show_custom_and_include_incomplete_dedupes_and_filters(
 
     # 1. Custom leaderboard: isolated to latest suite_id and deduped latest per (model, thinking, game_id)
     rc_custom = cli.main(
-        ["leaderboard", "show", "--suite", "custom", "--json", "--data-dir", str(data_dir)]
+        ["leaderboard", "show", "--ver", "1", "--suite", "custom", "--json", "--data-dir", str(data_dir)]
     )
     assert rc_custom == 0
     custom_data = json.loads(capsys.readouterr().out)
@@ -2130,6 +2144,8 @@ def test_cli_leaderboard_show_custom_and_include_incomplete_dedupes_and_filters(
         [
             "leaderboard",
             "show",
+            "--ver",
+            "1",
             "--suite",
             "official",
             "--include-incomplete",
@@ -2155,6 +2171,8 @@ def test_cli_leaderboard_show_custom_and_include_incomplete_dedupes_and_filters(
         [
             "leaderboard",
             "show",
+            "--ver",
+            "1",
             "--suite",
             "official",
             "--include-incomplete",
@@ -2247,6 +2265,8 @@ def test_subset_level_run_is_incomplete_and_does_not_replace_full_official_resul
     data_dir = tmp_path / "data"
     base = [
         "run",
+            "--ver",
+            "1",
         "--games",
         "fake",
         "--models",
@@ -2298,7 +2318,7 @@ def test_resume_rejects_changed_suite_identity_and_accepts_matching_suite(
     common = ["--config", str(cfg_path), "--data-dir", str(data_dir), "--custom-dir", str(custom_dir)]
     assert (
         cli.main(
-            ["run", "--games", "fake", "--models", "mock-m1", "--suite", "custom",
+            ["run", "--ver", "1", "--games", "fake", "--models", "mock-m1", "--suite", "custom",
              "--display", "none", "--quiet", *common]
         )
         == 0
@@ -2306,7 +2326,7 @@ def test_resume_rejects_changed_suite_identity_and_accepts_matching_suite(
     with BenchmarkDB(data_dir / "benchmark.db") as db:
         batch_id = str(db.query_batches()[0]["batch_id"])
         old_suite_id = str(db.get_batch(batch_id)["suite_id"])
-    resume = ["run", "--resume", batch_id, "--display", "none", "--quiet", *common]
+    resume = ["run", "--ver", "1", "--resume", batch_id, "--display", "none", "--quiet", *common]
 
     # Matching suite -> resumes normally
     assert cli.main(resume) == 0
@@ -2332,14 +2352,14 @@ def test_resume_rejects_changed_suite_identity_and_accepts_matching_suite(
     off_common = ["--config", str(cfg_path), "--data-dir", str(off_data)]
     assert (
         cli.main(
-            ["run", "--games", "fake", "--models", "mock-m1", "--suite", "official",
+            ["run", "--ver", "1", "--games", "fake", "--models", "mock-m1", "--suite", "official",
              "--display", "none", "--quiet", *off_common]
         )
         == 0
     )
     with BenchmarkDB(off_data / "benchmark.db") as db:
         off_batch = str(db.query_batches()[0]["batch_id"])
-    off_resume = ["run", "--resume", off_batch, "--display", "none", "--quiet", *off_common]
+    off_resume = ["run", "--ver", "1", "--resume", off_batch, "--display", "none", "--quiet", *off_common]
     assert cli.main(off_resume) == 0
 
     generate_suite(
@@ -2396,7 +2416,7 @@ def test_partial_coverage_models_are_isolated_in_cli_show_and_static_export(
     with BenchmarkDB(data_dir / "benchmark.db") as db:
         _seed_partial_coverage_db(db)
 
-    assert cli.main(["leaderboard", "show", "--suite", "official", "--json", "--data-dir", str(data_dir)]) == 0
+    assert cli.main(["leaderboard", "show", "--ver", "1", "--suite", "official", "--json", "--data-dir", str(data_dir)]) == 0
     data = json.loads(capsys.readouterr().out)
     assert [e["model"] for e in data["leaderboard"]] == ["full-a"]
     assert [e["model"] for e in data["partial_leaderboard"]] == ["part-b"]
@@ -2404,7 +2424,7 @@ def test_partial_coverage_models_are_isolated_in_cli_show_and_static_export(
     assert data["groups"][0]["partial_leaderboard"][0]["model"] == "part-b"
     assert data["groups"][0]["partial_leaderboard"][0]["resume_batch_id"] == "b_cov"
 
-    assert cli.main(["leaderboard", "show", "--suite", "official", "--data-dir", str(data_dir)]) == 0
+    assert cli.main(["leaderboard", "show", "--ver", "1", "--suite", "official", "--data-dir", str(data_dir)]) == 0
     out = capsys.readouterr().out
     assert "full-a" in out
     assert "Partial coverage" in out
@@ -2593,13 +2613,13 @@ def test_partial_coverage_selects_best_resume_batch_id_across_multiple_batches(
         )
         db.flush()
 
-    assert cli.main(["leaderboard", "show", "--suite", "official", "--json", "--data-dir", str(data_dir)]) == 0
+    assert cli.main(["leaderboard", "show", "--ver", "1", "--suite", "official", "--json", "--data-dir", str(data_dir)]) == 0
     payload = json.loads(capsys.readouterr().out)
     by_model = {e["model"]: e for e in payload["partial_leaderboard"]}
     assert by_model["part-m1"]["resume_batch_id"] == "b_m1_full"
     assert by_model["part-m2"]["resume_batch_id"] == "b_m2_tail"
 
-    assert cli.main(["leaderboard", "show", "--suite", "official", "--data-dir", str(data_dir)]) == 0
+    assert cli.main(["leaderboard", "show", "--ver", "1", "--suite", "official", "--data-dir", str(data_dir)]) == 0
     out = capsys.readouterr().out
     partial_lines = out.split("Partial coverage", 1)[1].splitlines()
     m1_line = next(line for line in partial_lines if "part-m1" in line)
@@ -2639,6 +2659,8 @@ def test_export_static_site_rejects_overlapping_replays_or_web_dist_paths(
         [
             "leaderboard",
             "build",
+            "--ver",
+            "1",
             "--data-dir",
             str(data_dir),
             "--out",
@@ -2734,7 +2756,7 @@ def test_official_leaderboard_requires_all_manifest_games_via_cli(
         )
         db.flush()
 
-    assert cli.main(["leaderboard", "show", "--suite", "official", "--json", "--data-dir", str(data_dir)]) == 0
+    assert cli.main(["leaderboard", "show", "--ver", "1", "--suite", "official", "--json", "--data-dir", str(data_dir)]) == 0
     shown = json.loads(capsys.readouterr().out)
     assert shown["leaderboard"] == []
     assert len(shown["partial_leaderboard"]) == 1
@@ -2742,7 +2764,7 @@ def test_official_leaderboard_requires_all_manifest_games_via_cli(
     assert len(shown["required_game_ids"]) == 16
     assert len(shown["groups"][0]["required_game_ids"]) == 16
 
-    assert cli.main(["leaderboard", "show", "--suite", "official", "--data-dir", str(data_dir)]) == 0
+    assert cli.main(["leaderboard", "show", "--ver", "1", "--suite", "official", "--data-dir", str(data_dir)]) == 0
     ascii_out = capsys.readouterr().out
     assert "1/16" in ascii_out
     assert "all 16 game(s)" in ascii_out
@@ -2751,6 +2773,8 @@ def test_official_leaderboard_requires_all_manifest_games_via_cli(
     assert cli.main([
         "leaderboard",
         "build",
+            "--ver",
+            "1",
         "--data-dir",
         str(data_dir),
         "--out",
@@ -2886,7 +2910,7 @@ def test_official_v1_0_complete_16_and_v1_2_19_and_v1_3_v2_core_12_leaderboard_c
             )
         db.flush()
 
-    assert cli.main(["leaderboard", "show", "--suite", "official", "--json", "--data-dir", str(data_dir)]) == 0
+    assert cli.main(["leaderboard", "show", "--ver", "1", "--suite", "official", "--json", "--data-dir", str(data_dir)]) == 0
     shown = json.loads(capsys.readouterr().out)
     assert shown["active_suite_version"] == "v1.3"
     groups = {(g["suite_version"], g["rules_version"]): g for g in shown["groups"]}
@@ -3026,12 +3050,12 @@ def test_custom_leaderboard_is_complete_filtering_and_tie_ranks(
         site_dir = export_static_site(db, data_dir / "replays", web_dist, tmp_path / "site")
 
     # 1. CLI `leaderboard show --suite custom` omits Cache column, pass %, and seconds in text output
-    assert cli.main(["leaderboard", "show", "--suite", "custom", "--data-dir", str(data_dir)]) == 0
+    assert cli.main(["leaderboard", "show", "--ver", "1", "--suite", "custom", "--data-dir", str(data_dir)]) == 0
     custom_txt = capsys.readouterr().out
     assert "Cache" not in custom_txt
     assert "%" not in custom_txt
     assert "tie-a" in custom_txt
-    assert cli.main(["leaderboard", "show", "--suite", "custom", "--json", "--data-dir", str(data_dir)]) == 0
+    assert cli.main(["leaderboard", "show", "--ver", "1", "--suite", "custom", "--json", "--data-dir", str(data_dir)]) == 0
     default_out = json.loads(capsys.readouterr().out)
     assert [(e["rank"], e["model"]) for e in default_out["leaderboard"]] == [
         (1, "tie-a"),
@@ -3044,7 +3068,9 @@ def test_custom_leaderboard_is_complete_filtering_and_tie_ranks(
         cli.main(
             [
                 "leaderboard",
-                "show",
+            "show",
+            "--ver",
+            "1",
                 "--suite",
                 "custom",
                 "--include-incomplete",
@@ -3396,6 +3422,8 @@ def test_cli_run_default_and_all_exclude_opt_in_games_and_allow_explicit(
 
     base_args = [
         "run",
+            "--ver",
+            "1",
         "--models",
         "mock-m",
         "--display",
@@ -3488,11 +3516,11 @@ def test_cli_run_default_and_all_exclude_opt_in_games_and_allow_explicit(
 
     # 6. list-games marks default_run=False / opt-in for the 10 excluded games
     capsys.readouterr()
-    assert cli.main(["list-games", "--json"]) == 0
+    assert cli.main(["list-games", "--ver", "1", "--json"]) == 0
     listed = json.loads(capsys.readouterr().out)
     assert len(listed) == 22
     assert {g["id"] for g in listed if not g["default_run"]} == set(OPT_IN_ONLY_GAMES)
-    assert cli.main(["list-games"]) == 0
+    assert cli.main(["list-games", "--ver", "1"]) == 0
     table_out = capsys.readouterr().out
     assert "opt-in" in table_out
 
@@ -3519,6 +3547,8 @@ def test_cli_run_prints_session_id_on_error_keyboard_interrupt_and_api_error(
     )
     base_args = [
         "run",
+            "--ver",
+            "1",
         "--games",
         "fake",
         "--models",
@@ -3552,7 +3582,7 @@ def test_cli_run_prints_session_id_on_error_keyboard_interrupt_and_api_error(
     err_crash = capsys.readouterr().err
     assert "boom disk full" in err_crash
     assert "Session ID: b_crash_01" in err_crash
-    assert "pgb run --resume b_crash_01" in err_crash
+    assert "pgb run --ver 1 --resume b_crash_01" in err_crash
 
     # 2. Direct KeyboardInterrupt escaping run_batch (summary is None)
     class _KbdIntOrchestrator:
@@ -3569,7 +3599,7 @@ def test_cli_run_prints_session_id_on_error_keyboard_interrupt_and_api_error(
     assert rc_kbd == 130
     err_kbd = capsys.readouterr().err
     assert "Session ID: b_kbd_02" in err_kbd
-    assert "pgb run --resume b_kbd_02" in err_kbd
+    assert "pgb run --ver 1 --resume b_kbd_02" in err_kbd
 
     # 3. Completed batch with failed status
     class _FailedStatusOrchestrator:
@@ -3595,7 +3625,7 @@ def test_cli_run_prints_session_id_on_error_keyboard_interrupt_and_api_error(
     assert rc_fail == 1
     err_fail = capsys.readouterr().err
     assert "Session ID: b_fail_03" in err_fail
-    assert "pgb run --resume b_fail_03" in err_fail
+    assert "pgb run --ver 1 --resume b_fail_03" in err_fail
 
     # 4. Completed batch with api_error level attempt prints warning + session ID
     class _ApiErrOrchestrator:
@@ -3651,4 +3681,4 @@ def test_cli_run_prints_session_id_on_error_keyboard_interrupt_and_api_error(
     err_api = capsys.readouterr().err
     assert "1 level(s) ended with api_error" in err_api
     assert "Session ID: b_apierr_04" in err_api
-    assert "pgb run --resume b_apierr_04" in err_api
+    assert "pgb run --ver 1 --resume b_apierr_04" in err_api

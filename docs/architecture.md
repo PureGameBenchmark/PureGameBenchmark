@@ -54,10 +54,30 @@ src/puregamebench/
 │   ├── replay.py           # write_replay_atomic (compact 3D replay JSON, summary truncated to 2000 chars)
 │   └── exporter.py         # export_static_site / serve_static_site (strict sanitization)
 ├── display/                # Headless / Rich TUI / WebLiveServer (HTTP + WebSocket)
-└── games/                  # 22 pure Python game plugins + shared solvers
-    ├── _solvers/           # exact_cover.py (DLX), exact_sqrt2.py (Q(sqrt(2))), union_find.py
-    └── <game_id>/          # __init__.py / engine.py / generator.py / render.py / plugin.py
+    └── games/                  # 22 pure Python game plugins + shared solvers
+        ├── _solvers/           # exact_cover.py (DLX), exact_sqrt2.py (Q(sqrt(2))), union_find.py
+        └── <game_id>/          # __init__.py / engine.py / generator.py / render.py / plugin.py
 ```
+
+### 2.1 v2 WitnessBench Layer (`src/puregamebench/v2/`)
+
+Added alongside v1 without modifying any of the 22 v1 game engines (`games/**`), `storage/replay.py`, `display/_state.py`, `suites/loader.py`, or `cli/`:
+
+```text
+src/puregamebench/v2/
+├── protocol.py   # V2 constants (300/150/16/15/2/5, v2-oae-1.0), select_v2_levels, OAE math, V2EnvAdapter & V2PersistenceSink
+├── baselines.py  # suites/official/v2_ref_steps.json loader/verifier, deterministic guess/blackbox/minesweeper solvers
+├── adapters.py   # V2GameAdapter wrapping all 22 games (syntax-only schemas, neutral aliases, reset, anti-leakage sanitization)
+├── knowledge.py  # RuleStore (15 max, +2/call, verbatim cross-level carry-over [carried])
+├── parse.py      # Exception-free XML tag & last-closed <plan> JSON parser
+├── history.py    # ObservationWindow (20), ActionUsageSummary, TrialMemory (5)
+├── prompts.py    # Stateless 2-message reflection prompt builder (game_prompt_code)
+└── runner.py     # run_v2_episode (L1->L3 serial, checkpoint resume) & run_v2_batch (concurrent pool + locked sink)
+```
+
+- **Dual-version routing**: `RuntimePaths.benchmark_ver` defaults to `1` in Python (protecting unedited `cli/`), while `pgb` CLI defaults `--ver` to `2` (`data/benchmark_v2.db`, `data/site/v2/`, shared `data/logs/` and `data/replays/` using `v2_<uuid>` IDs). `run.py` forwards `--ver 1`; `--suite legacy` and `db import-legacy` always target `data/benchmark.db`.
+- **LLM text-only mode**: `LLMClient.chat(tools=None)` omits `tools` (and `tool_choice` for OpenAI Responses) across all 3 provider protocols while preserving `thinking`/`reasoning` and `stop_reason == "max_tokens"`.
+- **Web v2 view**: When `index.json` carries `benchmark_version: 2`, `web/src/` switches to OAE `0–100` standings (`±oae_std`, `opt_in_leaderboard`), sorts run detail levels by `level_index` (`1→2→3`), and renders the **Reflection & Rule Book** evolution panel synced 1:1 by per-level 1-based `call_idx === turn_idx`.
 
 ### Mandatory Dependency Boundaries
 

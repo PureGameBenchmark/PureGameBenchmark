@@ -67,17 +67,30 @@ export function rankMedalHtml(rank: number): string {
   return `<span class="medal medal-n">#${rank}</span>`;
 }
 
+function formatCount(n: number): string {
+  if (!Number.isFinite(n)) return "0";
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
 export function renderAggregatedLeaderboardTable(
   container: HTMLElement,
   entries: readonly LeaderboardEntry[],
   _games: readonly GameMetadata[],
-  options: { includeIncomplete?: boolean } = {},
+  options: {
+    includeIncomplete?: boolean;
+    benchmarkVersion?: 1 | 2;
+    levelsHeader?: string;
+  } = {},
 ): void {
+  const isV2 = options.benchmarkVersion === 2;
   if (entries.length === 0) {
+    const emptyHint = isV2
+      ? `Run <code>pgb run --ver 2 --suite official</code> and <code>pgb leaderboard build --ver 2</code>.`
+      : `Run <code>pgb run --suite official</code> and <code>pgb leaderboard build</code>, or switch suite/filter controls above.`;
     container.innerHTML = `
       <div class="empty-state">
         <div class="empty-title">No matching runs in this cohort</div>
-        <p class="empty-sub">Run <code>pgb run --suite official</code> and <code>pgb leaderboard build</code>, or switch suite/filter controls above.</p>
+        <p class="empty-sub">${emptyHint}</p>
       </div>
     `;
     return;
@@ -95,6 +108,32 @@ export function renderAggregatedLeaderboardTable(
         entry.llm_type ?? Object.values(entry.games ?? {})[0]?.llm_type;
       const pct = Math.max(0, Math.min(100, entry.pass_rate * 100));
 
+      const scoreCellHtml = isV2
+        ? (() => {
+            const oae = entry.oae_score ?? entry.weighted_score;
+            const stdHtml =
+              entry.oae_std !== null &&
+              entry.oae_std !== undefined &&
+              Number.isFinite(entry.oae_std)
+                ? ` <span class="muted">±${entry.oae_std.toFixed(2)}</span>`
+                : "";
+            const seedsHtml =
+              typeof entry.seeds_count === "number" && entry.seeds_count > 1
+                ? `<div class="sub-metric">${entry.seeds_count} seeds</div>`
+                : "";
+            return `<strong>${oae.toFixed(2)}</strong>${stdHtml}${seedsHtml}`;
+          })()
+        : `<strong>${entry.weighted_score.toFixed(2)}</strong>
+            <span class="muted">/ ${entry.max_weighted_score.toFixed(2)}</span>`;
+
+      const levelsCellHtml = isV2
+        ? `${formatCount(entry.passed_count)}/${formatCount(entry.total_count)} <strong>(${formatPct(entry.pass_rate)})</strong>`
+        : `${entry.passed_count}/${entry.total_count} <strong>(${formatPct(entry.pass_rate)})</strong>`;
+
+      const reflectionsCellHtml = isV2
+        ? `<td class="num">${formatCount(entry.reflection_calls ?? 0)}</td>`
+        : "";
+
       return `
         <tr>
           <td class="col-rank">${rankMedalHtml(entry.rank)}</td>
@@ -108,13 +147,12 @@ export function renderAggregatedLeaderboardTable(
           </td>
           <td class="num">
             <div class="rate-wrap">
-              <span>${entry.passed_count}/${entry.total_count} <strong>(${formatPct(entry.pass_rate)})</strong></span>
+              <span>${levelsCellHtml}</span>
               <div class="mini-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
             </div>
           </td>
           <td class="num score-cell">
-            <strong>${entry.weighted_score.toFixed(2)}</strong>
-            <span class="muted">/ ${entry.max_weighted_score.toFixed(2)}</span>
+            ${scoreCellHtml}
           </td>
           <td class="num">
             <div><strong>${formatTokens(entry.total_tokens)}</strong></div>
@@ -124,10 +162,17 @@ export function renderAggregatedLeaderboardTable(
           </td>
           <td class="num">${formatDurationMs(entry.total_duration_ms)}</td>
           <td class="num">${entry.total_steps.toLocaleString("en-US")}</td>
+          ${reflectionsCellHtml}
         </tr>
       `;
     })
     .join("");
+
+  const levelsHeader = isV2
+    ? escHtml(options.levelsHeader ?? "Levels Beaten (x/36)")
+    : "Pass Rate";
+  const scoreHeader = isV2 ? "OAE Score (0–100)" : "Score";
+  const reflectionsHeader = isV2 ? `<th class="num">Reflections</th>` : "";
 
   container.innerHTML = `
     <div class="table-scroll">
@@ -137,11 +182,12 @@ export function renderAggregatedLeaderboardTable(
             <th>Rank</th>
             <th>Agent</th>
             <th>Model</th>
-            <th class="num">Pass Rate</th>
-            <th class="num">Score</th>
+            <th class="num">${levelsHeader}</th>
+            <th class="num">${scoreHeader}</th>
             <th class="num">Tokens (incl. cache)</th>
             <th class="num">Duration</th>
             <th class="num">Steps</th>
+            ${reflectionsHeader}
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>

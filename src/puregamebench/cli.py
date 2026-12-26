@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from contextlib import ExitStack
 import copy
 from dataclasses import asdict
+from datetime import datetime, timezone
 import json
 from math import inf
 from pathlib import Path
@@ -14,6 +15,7 @@ import sqlite3
 import sys
 import threading
 from typing import Any
+import uuid
 import webbrowser
 
 from yaml import YAMLError
@@ -30,6 +32,7 @@ from puregamebench.core.config import (
     resolve_model_price,
 )
 from puregamebench.core.events import EventBus
+from puregamebench.core.llm_client import LLMClient
 from puregamebench.core.orchestrator import BatchSummary, Orchestrator
 from puregamebench.core.paths import RuntimePaths, resolve_paths
 from puregamebench.core.protocol import (
@@ -67,6 +70,25 @@ from puregamebench.storage.eco import (
 from puregamebench.storage.exporter import export_static_site, serve_static_site
 from puregamebench.suites.generator import generate_suite
 from puregamebench.suites.loader import load_suite, verify_suite
+from puregamebench.v2.adapters import V2GameAdapter, translate_witness_action
+from puregamebench.v2.baselines import (
+    compute_ref_steps,
+    compute_v2_manifest_hash,
+    load_v2_ref_steps,
+    lookup_ref_steps,
+    verify_v2_ref_steps,
+)
+from puregamebench.v2.protocol import (
+    V2_MAX_REFLECTIONS_PER_EPISODE,
+    V2_MAX_STEPS_PER_LEVEL,
+    V2_PLAN_CAP,
+    V2_RULES_VERSION,
+    V2_SUITE_VERSION,
+    PlanAction,
+    oae_weight_sum,
+    select_v2_levels,
+)
+from puregamebench.v2.runner import V2EpisodeTask, run_v2_batch
 
 _VALID_TIERS = frozenset({"all", "easy", "medium", "hard"})
 
@@ -350,8 +372,65 @@ def _write_summary_json(path: Path, summary: BatchSummary) -> None:
 
 
 def _cmd_list_games(args: argparse.Namespace) -> int:
+    ver = int(getattr(args, "ver", 2))
     registry = _build_registry()
     plugins = registry.list_all()
+    if ver == 2:
+        paths = resolve_paths(ver=2)
+        try:
+            ref_data, _ = load_v2_ref_steps(paths.official_dir)
+            loaded = load_suite("official", paths, verify_hash=False)
+        except (FileNotFoundError, ValueError):
+            ref_data = {}
+            loaded = None
+        budgets = {
+            "max_steps_per_level": V2_MAX_STEPS_PER_LEVEL,
+            "max_reflections_per_episode": V2_MAX_REFLECTIONS_PER_EPISODE,
+            "plan_cap": V2_PLAN_CAP,
+        }
+        rows: list[dict[str, Any]] = []
+        for p in plugins:
+            gid = p.meta.id
+            pool = "opt-in" if gid in OPT_IN_ONLY_GAMES else "core"
+            levels_info: list[dict[str, Any]] = []
+            if loaded is not None and gid in loaded.puzzles_by_game:
+                for idx, puz in enumerate(select_v2_levels(loaded.puzzles_by_game[gid]), start=1):
+                    try:
+                        s_opt = lookup_ref_steps(ref_data, gid, puz.id)
+                    except (KeyError, ValueError):
+                        s_opt = None
+                    levels_info.append({"index": idx, "level_id": puz.id, "ref_steps": s_opt})
+            rows.append(
+                {
+                    "id": gid,
+                    "name": p.meta.name,
+                    "pool": pool,
+                    "has_hidden_state": p.meta.has_hidden_state,
+                    "rules_version": V2_RULES_VERSION,
+                    "budgets": budgets,
+                    "levels": levels_info,
+                }
+            )
+        if getattr(args, "json", False):
+            print(json.dumps(rows, ensure_ascii=False, indent=2))
+            return 0
+        print(
+            f"PureGameBenchmark v2 (WitnessBench OAE · {V2_SUITE_VERSION} · "
+            f"{V2_MAX_STEPS_PER_LEVEL} steps/lvl · {V2_MAX_REFLECTIONS_PER_EPISODE} refl/ep · "
+            f"{V2_PLAN_CAP} steps/plan)"
+        )
+        print(f"{'ID':<14} {'Pool':<7} {'Hidden':<6} {'Top-3 Hard Levels (S_opt)'}")
+        print("-" * 96)
+        for row in rows:
+            lvls = ", ".join(
+                f"L{lv['index']}:{lv['level_id']}({lv['ref_steps'] if lv['ref_steps'] is not None else '?'})"
+                for lv in row["levels"]
+            )
+            print(
+                f"{row['id']:<14} {row['pool']:<7} {'yes' if row['has_hidden_state'] else 'no':<6} {lvls}"
+            )
+        return 0
+
     if getattr(args, "json", False):
         data = [
             {
@@ -448,7 +527,429 @@ def _resolve_resume_level_ids(
     return inferred
 
 
+def _chunk_v2_witness_action(
+    game_id: str, v1_name: str, args: dict[str, Any], chunk_size: int = V2_PLAN_CAP
+) -> list[PlanAction]:
+    from puregamebench.v2.adapters import _BATCH_ARG_KEYS
+
+    v2_name = translate_witness_action(game_id, v1_name)
+    if game_id in ("sokoban", "baba_is_you") and v1_name == "move" and isinstance(args.get("moves"), str):
+        raw = args["moves"]
+        return [
+            PlanAction(v2_name, {"moves": raw[i : i + chunk_size]})
+            for i in range(0, len(raw), chunk_size)
+        ]
+    if game_id == "cube" and v1_name == "apply_moves" and isinstance(args.get("moves"), str):
+        toks = args["moves"].split()
+        return [
+            PlanAction(v2_name, {"moves": " ".join(toks[i : i + chunk_size])})
+            for i in range(0, len(toks), chunk_size)
+        ]
+    if game_id == "klotski" and v1_name == "move" and isinstance(args.get("moves"), list):
+        expanded: list[dict[str, Any]] = []
+        for entry in args["moves"]:
+            steps = entry.get("steps", 1) if isinstance(entry, dict) else 1
+            for _ in range(steps if isinstance(steps, int) and steps > 1 else 1):
+                expanded.append({**entry, "steps": 1} if isinstance(entry, dict) else entry)
+        return [
+            PlanAction(v2_name, {"moves": expanded[i : i + chunk_size]})
+            for i in range(0, len(expanded), chunk_size)
+        ]
+    batch_key = _BATCH_ARG_KEYS.get((game_id, v1_name))
+    if batch_key is not None and isinstance(args.get(batch_key), list):
+        items = args[batch_key]
+        if len(items) > chunk_size:
+            return [
+                PlanAction(v2_name, {**args, batch_key: items[i : i + chunk_size]})
+                for i in range(0, len(items), chunk_size)
+            ]
+    return [PlanAction(v2_name, dict(args))]
+
+
+def _verify_v2_witness_replay(plugin: GamePlugin, puzzle: PuzzleSpec) -> str | None:
+    gid = plugin.meta.id
+    adapter = V2GameAdapter(plugin, puzzle)
+    steps_used = 0
+    for tc in puzzle.witness.get("tool_calls", ()):
+        for action in _chunk_v2_witness_action(gid, tc["name"], tc["arguments"]):
+            while True:
+                res = adapter.execute_plan([action], remaining_level_steps=V2_MAX_STEPS_PER_LEVEL - steps_used)
+                steps_used += res.steps_consumed
+                if res.auto_reset:
+                    return f"[{puzzle.id}] unexpected auto_reset during witness replay"
+                if res.solved:
+                    return None
+                if gid == "freecell" and action.action == "auto_sweep" and res.steps_consumed == V2_PLAN_CAP:
+                    continue
+                break
+    return f"[{puzzle.id}] witness replay did not solve via V2GameAdapter (steps={steps_used})"
+
+
+def _render_v2_leaderboard_table(entries: Sequence[dict[str, Any]], *, levels_total: int = 36) -> str:
+    if not entries:
+        return "No v2 results yet."
+    header = (
+        f"{'Rank':>4}  {'Agent':<6} {'Model':<28} {'Think':<8} "
+        f"{'OAE (0-100)':>16}  {'Levels':>9}  {'Steps':>7}  {'Refl':>6}  {'Tokens':>9}"
+    )
+    lines = [header, "-" * len(header)]
+    for idx, e in enumerate(entries, start=1):
+        score = float(e.get("oae_score", e.get("weighted_score", 0.0)))
+        std = e.get("oae_std")
+        seeds_n = int(e.get("seeds_count", 1) or 1)
+        score_str = f"{score:.2f}±{float(std):.2f} (n={seeds_n})" if std is not None and seeds_n > 1 else f"{score:.2f}"
+        passed = float(e.get("passed_count", 0))
+        passed_str = f"{passed:.0f}" if passed.is_integer() else f"{passed:.1f}"
+        lines.append(
+            f"{int(e.get('rank', idx)):>4}  {str(e.get('agent') or 'PGB'):<6} "
+            f"{str(e['model']):<28} {str(e.get('thinking') or 'none'):<8} "
+            f"{score_str:>16}  {passed_str + '/' + str(levels_total):>9}  "
+            f"{int(e.get('total_steps', 0)):>7}  {int(e.get('reflection_calls', 0)):>6}  "
+            f"{int(e.get('total_tokens', 0)):>9}"
+        )
+    return "\n".join(lines)
+
+
+def _cmd_run_v2(args: argparse.Namespace) -> int:
+    if bool(getattr(args, "eco", False)):
+        print(
+            "Error: --eco is disabled in v2 (WitnessBench implicit-rule mode).",
+            file=sys.stderr,
+        )
+        return 2
+    if args.tier is not None and args.tier.strip().lower() != "hard":
+        print(
+            f"Error: v2 only evaluates the top-3 hard levels per game; got --tier {args.tier!r}.",
+            file=sys.stderr,
+        )
+        return 2
+    raw_seeds = getattr(args, "seeds", None)
+    seeds = 1 if raw_seeds is None else int(raw_seeds)
+    if seeds < 1:
+        print(f"Error: --seeds must be >= 1, got {seeds}.", file=sys.stderr)
+        return 2
+
+    try:
+        display_modes = parse_display_modes(args.display)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+    if "web" in display_modes:
+        try:
+            ensure_websockets_available()
+        except ImportError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+    paths: RuntimePaths = resolve_paths(
+        config=args.config,
+        data_dir=args.data_dir,
+        custom_dir=args.custom_dir,
+        ver=2,
+    )
+    raw_games = _split_csv_args(args.games)
+    explicit_all_games = len(raw_games) == 1 and raw_games[0].lower() == "all"
+    requested_games = [] if explicit_all_games else raw_games
+    exclude_opt_in = (not args.resume) and (not requested_games)
+    requested_models = _split_csv_args(args.models)
+    if requested_models == ["all"]:
+        requested_models = []
+    levels_list = _split_csv_args(args.levels)
+    levels_filter = None if (not levels_list or "all" in levels_list) else set(levels_list)
+
+    try:
+        all_models = load_models(paths.config_path)
+    except (FileNotFoundError, ValueError, OSError) as exc:
+        print(f"Error loading config: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        thinking_override = _resolve_thinking_override(args)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+    with BenchmarkDB(paths.db_path, benchmark_ver=2) as db:
+        suite_type: str = args.suite or "official"
+        saved_level_ids: dict[str, set[str]] = {}
+        if args.resume:
+            batch_row = db.get_batch(args.resume)
+            if batch_row is None:
+                print(
+                    f"Error: resume batch not found in database: {args.resume!r}",
+                    file=sys.stderr,
+                )
+                return 1
+            if args.suite is None:
+                suite_type = str(batch_row["suite_type"])
+            if not requested_games:
+                saved_games = json.loads(batch_row.get("games_json") or "[]")
+                requested_games = [str(g) for g in saved_games]
+            raw_cli = batch_row.get("cli_args_json")
+            if isinstance(raw_cli, str) and raw_cli.strip():
+                try:
+                    parsed_cli = json.loads(raw_cli)
+                except json.JSONDecodeError:
+                    parsed_cli = None
+                if isinstance(parsed_cli, dict):
+                    if raw_seeds is None and parsed_cli.get("seeds"):
+                        seeds = max(1, int(parsed_cli["seeds"]))
+                    if isinstance(parsed_cli.get("level_ids_by_game"), dict) and args.levels is None:
+                        saved_level_ids = {
+                            str(gid): {str(lid) for lid in ids}
+                            for gid, ids in parsed_cli["level_ids_by_game"].items()
+                            if isinstance(ids, list) and ids
+                        }
+            try:
+                models = _resolve_resume_models(
+                    all_models,
+                    str(batch_row.get("models_json") or "[]"),
+                    requested_models,
+                    thinking_override,
+                )
+            except SystemExit as exc:
+                print(str(exc), file=sys.stderr)
+                return 1
+            batch_id = str(args.resume)
+        else:
+            try:
+                models = filter_models(all_models, requested_models)
+            except SystemExit as exc:
+                print(str(exc), file=sys.stderr)
+                return 1
+            if thinking_override is not None:
+                for m in models:
+                    m.thinking = thinking_override
+            ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+            batch_id = f"v2_{ts}_{uuid.uuid4().hex[:8]}"
+
+        if not models:
+            print(f"Error: no models matched in {paths.config_path}.", file=sys.stderr)
+            return 1
+
+        try:
+            loaded_suite = load_suite(
+                suite_type,  # type: ignore[arg-type]
+                paths,
+                games=requested_games or None,
+                verify_hash=True,
+            )
+        except (FileNotFoundError, ValueError) as exc:
+            print(f"Error loading suite: {exc}", file=sys.stderr)
+            return 1
+
+        ref_data: dict[str, Any] = {}
+        manifest_hash = loaded_suite.manifest_hash
+        if suite_type == "official":
+            try:
+                ref_data, ref_bytes = load_v2_ref_steps(paths.official_dir)
+                manifest_hash = compute_v2_manifest_hash(loaded_suite.manifest_hash, ref_bytes)
+            except (FileNotFoundError, ValueError) as exc:
+                print(f"Error loading v2_ref_steps.json: {exc}", file=sys.stderr)
+                return 1
+
+        registry = _build_registry()
+        selected_games: list[tuple[GamePlugin, list[tuple[int, PuzzleSpec]], dict[int, int], int, bool]] = []
+        level_ids_by_game: dict[str, list[str]] = {}
+        for gid, puzzles in loaded_suite.puzzles_by_game.items():
+            if exclude_opt_in and gid in OPT_IN_ONLY_GAMES:
+                continue
+            try:
+                plugin = registry.get(gid)
+            except KeyError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            top_levels = select_v2_levels(list(puzzles))
+            if not top_levels:
+                continue
+            weight_sum = oae_weight_sum(len(top_levels))
+            indexed = list(enumerate(top_levels, start=1))
+            eff_filter = levels_filter if levels_filter is not None else saved_level_ids.get(gid)
+            if eff_filter is not None:
+                indexed = [(idx, p) for idx, p in indexed if p.id in eff_filter]
+            if not indexed:
+                continue
+            ref_map: dict[int, int] = {}
+            for idx, puz in indexed:
+                if suite_type == "official":
+                    ref_map[idx] = lookup_ref_steps(ref_data, gid, puz.id)
+                else:
+                    s_opt, _ = compute_ref_steps(plugin, puz)
+                    ref_map[idx] = s_opt
+            is_subset = len(indexed) != len(top_levels)
+            selected_games.append((plugin, indexed, ref_map, weight_sum, is_subset))
+            level_ids_by_game[gid] = [p.id for _, p in indexed]
+
+        if not selected_games:
+            print("Error: no v2 hard puzzles matched the requested filters.", file=sys.stderr)
+            return 1
+
+        model_cfg_by_key = {(m.llm_model, m.thinking, m.llm_type): m for m in models}
+        tasks: list[V2EpisodeTask] = []
+        for m in models:
+            for plugin, indexed, ref_map, weight_sum, is_subset in selected_games:
+                gid = plugin.meta.id
+                for seed in range(seeds):
+                    resume_ckpt = None
+                    resume_run_id = None
+                    if args.resume:
+                        prior = db.get_v2_resume_state(
+                            batch_id,
+                            model=m.llm_model,
+                            thinking=m.thinking,
+                            llm_type=m.llm_type,
+                            game_id=gid,
+                            seed=seed,
+                        )
+                        if prior is not None and int(prior.get("is_complete") or 0) == 1:
+                            continue
+                        if prior is not None:
+                            resume_ckpt = prior.get("checkpoint")
+                            resume_run_id = str(prior["run_id"])
+                    tasks.append(
+                        V2EpisodeTask(
+                            game_id=gid,
+                            puzzles=[p for _, p in indexed],
+                            ref_steps_by_level=ref_map,
+                            model_name=m.llm_model,
+                            thinking=m.thinking,
+                            llm_type=m.llm_type,
+                            seed=seed,
+                            level_indices=[idx for idx, _ in indexed],
+                            weight_sum=weight_sum,
+                            is_subset=is_subset,
+                            suite_manifest_hash=manifest_hash,
+                            resume_checkpoint=resume_ckpt,
+                            run_id=resume_run_id,
+                        )
+                    )
+
+        db.upsert_batch(
+            batch_id,
+            suite_type=suite_type,
+            suite_id=loaded_suite.suite_id,
+            games=[plugin.meta.id for plugin, *_ in selected_games],
+            models=[
+                {"model": m.llm_model, "thinking": m.thinking, "llm_type": m.llm_type}
+                for m in models
+            ],
+            status="running",
+            cli_args={
+                "ver": 2,
+                "seeds": seeds,
+                "level_ids_by_game": level_ids_by_game,
+            },
+        )
+        if not tasks:
+            db.upsert_batch(batch_id, status="complete")
+            return 0
+
+        concurrency = max(1, args.concurrency or 3)
+        if ("tui" in display_modes or "web" in display_modes) and concurrency > 3:
+            concurrency = 3
+
+        stop_event = threading.Event()
+        is_main = threading.current_thread() is threading.main_thread()
+        prev_sigint = signal.getsignal(signal.SIGINT) if is_main else None
+
+        def _handle_sigint(_signum: int, _frame: Any) -> None:
+            if not stop_event.is_set():
+                stop_event.set()
+
+        if is_main:
+            signal.signal(signal.SIGINT, _handle_sigint)
+
+        sink = db.as_v2_sink(
+            suite_type=suite_type,
+            suite_id=loaded_suite.suite_id,
+            suite_version=loaded_suite.suite_version,
+            game_file_hashes=loaded_suite.game_file_hashes,
+        )
+        event_bus = EventBus()
+        tui_active = "tui" in display_modes
+        results = []
+        try:
+            with ExitStack() as stack:
+                web_server: WebLiveServer | None = None
+                if "web" in display_modes:
+                    web_server = stack.enter_context(
+                        WebLiveServer(
+                            event_bus,
+                            web_dist_dir=paths.web_dist_dir,
+                            host="127.0.0.1",
+                            port=args.port,
+                        )
+                    )
+                    if args.open:
+                        webbrowser.open(web_server.url)
+                if tui_active:
+                    stack.enter_context(
+                        TUI(event_bus, web_url=(web_server.url if web_server else None))
+                    )
+                else:
+                    stack.enter_context(
+                        HeadlessDisplay(event_bus, quiet=args.quiet, print_podium=False)
+                    )
+                results = run_v2_batch(
+                    tasks,
+                    batch_id=batch_id,
+                    data_dir=paths.data_dir,
+                    adapter_factory=lambda p: V2GameAdapter(registry.get(p.game_id), p),
+                    llm_client_factory=lambda t: LLMClient(
+                        model_cfg_by_key[(t.model_name, t.thinking, t.llm_type)]
+                    ),
+                    concurrency=concurrency,
+                    sink=sink,
+                    event_bus=event_bus,
+                    stop_event=stop_event,
+                )
+        finally:
+            event_bus.close()
+            if is_main and prev_sigint is not None:
+                signal.signal(signal.SIGINT, prev_sigint)
+
+        interrupted = any(r.stop_reason == "interrupted" for r in results) or stop_event.is_set()
+        errored = any(r.stop_reason == "api_error" for r in results)
+        final_status = "interrupted" if interrupted else ("failed" if errored else "complete")
+        db.upsert_batch(batch_id, status=final_status)
+        db.flush()
+
+        if args.export_json:
+            Path(args.export_json).write_text(
+                json.dumps(
+                    {
+                        "batch_id": batch_id,
+                        "benchmark_version": 2,
+                        "status": final_status,
+                        "episodes": [asdict(r) for r in results],
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+
+        if interrupted:
+            print(
+                f"Interrupted. Session ID: {batch_id}\n"
+                f"Resume with: pgb run --ver 2 --resume {batch_id}",
+                file=sys.stderr,
+            )
+            return 130
+        if errored:
+            print(
+                f"Warning: one or more episodes ended with api_error. Session ID: {batch_id}\n"
+                f"Resume with: pgb run --ver 2 --resume {batch_id}",
+                file=sys.stderr,
+            )
+            return 1
+        return 0
+
+
 def _cmd_run(args: argparse.Namespace) -> int:
+    if int(getattr(args, "ver", 2)) == 2:
+        return _cmd_run_v2(args)
     try:
         display_modes = parse_display_modes(args.display)
         tiers_filter = _parse_tiers(args.tier if args.tier is not None else "all")
@@ -784,13 +1285,13 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 if session_id:
                     print(f"Interrupted. Session ID: {session_id}", file=sys.stderr)
                     if summary.interrupted or api_err_count > 0:
-                        print(f"Resume with: pgb run --resume {session_id}", file=sys.stderr)
+                        print(f"Resume with: pgb run --ver 1 --resume {session_id}", file=sys.stderr)
                 return 130
             if summary.status == "failed":
                 if session_id:
                     print(
                         f"Benchmark failed. Session ID: {session_id}\n"
-                        f"Resume with: pgb run --resume {session_id}",
+                        f"Resume with: pgb run --ver 1 --resume {session_id}",
                         file=sys.stderr,
                     )
                 return 1
@@ -828,7 +1329,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             if api_err_count > 0 and session_id:
                 print(
                     f"Warning: {api_err_count} level(s) ended with api_error. Session ID: {session_id}\n"
-                    f"Resume with: pgb run --resume {session_id}",
+                    f"Resume with: pgb run --ver 1 --resume {session_id}",
                     file=sys.stderr,
                 )
             return 0
@@ -838,14 +1339,14 @@ def _cmd_run(args: argparse.Namespace) -> int:
             if session_id:
                 print(
                     f"Session ID: {session_id}\n"
-                    f"Resume with: pgb run --resume {session_id}",
+                    f"Resume with: pgb run --ver 1 --resume {session_id}",
                     file=sys.stderr,
                 )
             return 1
         if session_id:
             print(
                 f"Interrupted. Session ID: {session_id}\n"
-                f"Resume with: pgb run --resume {session_id}",
+                f"Resume with: pgb run --ver 1 --resume {session_id}",
                 file=sys.stderr,
             )
         return 130 if stop_event.is_set() else 1
@@ -912,7 +1413,8 @@ def _cmd_generate(args: argparse.Namespace) -> int:
 
 
 def _cmd_verify_suite(args: argparse.Namespace) -> int:
-    paths = resolve_paths(data_dir=args.data_dir, custom_dir=args.custom_dir)
+    ver = int(getattr(args, "ver", 2))
+    paths = resolve_paths(data_dir=args.data_dir, custom_dir=args.custom_dir, ver=ver)
     registry = _build_registry()
     requested = _split_csv_args(args.games)
     if requested == ["all"]:
@@ -932,6 +1434,23 @@ def _cmd_verify_suite(args: argparse.Namespace) -> int:
     errors = verify_suite(
         registry, loaded, require_official_counts=(args.suite == "official")
     )
+    v2_level_count = 0
+    if not errors and ver == 2 and args.suite == "official":
+        try:
+            ref_data, _ = load_v2_ref_steps(paths.official_dir)
+        except (FileNotFoundError, ValueError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        errors.extend(verify_v2_ref_steps(loaded, ref_data))
+        if not errors:
+            for gid, puzzles in sorted(loaded.puzzles_by_game.items()):
+                plugin = registry.get(gid)
+                for puz in select_v2_levels(puzzles):
+                    v2_level_count += 1
+                    err = _verify_v2_witness_replay(plugin, puz)
+                    if err is not None:
+                        errors.append(err)
+
     if errors:
         for err in errors:
             print(f"FAIL: {err}", file=sys.stderr)
@@ -942,10 +1461,17 @@ def _cmd_verify_suite(args: argparse.Namespace) -> int:
         return 1
 
     total_puzzles = sum(len(ps) for ps in loaded.puzzles_by_game.values())
-    print(
-        f"Verified {args.suite} suite ({loaded.suite_id}): "
-        f"{len(loaded.puzzles_by_game)} game(s), {total_puzzles} puzzles OK."
-    )
+    if ver == 2 and args.suite == "official":
+        print(
+            f"Verified {args.suite} v2 suite ({loaded.suite_id}, {V2_SUITE_VERSION}): "
+            f"{len(loaded.puzzles_by_game)} game(s), {total_puzzles} v1 puzzles, "
+            f"{v2_level_count} v2 hard levels OK."
+        )
+    else:
+        print(
+            f"Verified {args.suite} suite ({loaded.suite_id}): "
+            f"{len(loaded.puzzles_by_game)} game(s), {total_puzzles} puzzles OK."
+        )
     return 0
 
 
@@ -1096,11 +1622,42 @@ def _render_leaderboard_table(entries: Sequence[Any]) -> str:
 
 
 def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
-    paths = resolve_paths(config=getattr(args, "config", None), data_dir=args.data_dir)
+    eff_ver = 1 if args.suite == "legacy" else int(getattr(args, "ver", 2))
+    paths = resolve_paths(config=getattr(args, "config", None), data_dir=args.data_dir, ver=eff_ver)
     price_map = _load_optional_price_map(paths.config_path)
-    with BenchmarkDB(paths.db_path) as db:
+    with BenchmarkDB(paths.db_path, benchmark_ver=eff_ver) as db:
         price_map.update(db.query_renamed_model_prices())
         _fill_saved_batch_prices(db, price_map)
+        if eff_ver == 2 and args.suite == "official" and not args.include_incomplete:
+            active_sv = _load_active_official_suite_version(paths)
+            result = db.query_v2_leaderboard(
+                suite_version=args.suite_version,
+                rules_version=args.rules_version or V2_RULES_VERSION,
+            )
+            result["active_suite_version"] = active_sv
+            result["active_rules_version"] = V2_RULES_VERSION
+            _attach_cost_fields(result.get("leaderboard", []), price_map)
+            _attach_cost_fields(result.get("partial_leaderboard", []), price_map)
+            _attach_cost_fields(result.get("opt_in_leaderboard", []), price_map)
+            for grp in result.get("groups", []):
+                _attach_cost_fields(grp.get("leaderboard", []), price_map)
+                _attach_cost_fields(grp.get("partial_leaderboard", []), price_map)
+                _attach_cost_fields(grp.get("opt_in_leaderboard", []), price_map)
+            if args.json:
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+                return 0
+            entries = result.get("leaderboard", [])
+            partial = result.get("partial_leaderboard", [])
+            opt_in = result.get("opt_in_leaderboard", [])
+            print(f"Official v2 OAE Leaderboard ({V2_SUITE_VERSION} · rules {V2_RULES_VERSION})")
+            print(_render_v2_leaderboard_table(entries, levels_total=36))
+            if partial:
+                print("\nPartial core coverage (not ranked on full 12-core board):")
+                print(_render_v2_leaderboard_table(partial, levels_total=36))
+            if opt_in:
+                print("\nOpt-In games (10 games, separate from 12-core mean):")
+                print(_render_v2_leaderboard_table(opt_in, levels_total=30))
+            return 0
         if args.suite == "official" and not args.include_incomplete:
             manifest_games = _load_official_manifest_games(paths)
             active_sv = _load_active_official_suite_version(paths)
@@ -1288,7 +1845,8 @@ def _cmd_leaderboard_show(args: argparse.Namespace) -> int:
 
 
 def _cmd_leaderboard_build(args: argparse.Namespace) -> int:
-    paths = resolve_paths(data_dir=args.data_dir)
+    ver = int(getattr(args, "ver", 2))
+    paths = resolve_paths(data_dir=args.data_dir, ver=ver)
     out_dir = Path(args.out).expanduser().resolve() if args.out else paths.site_dir
     web_dist = (
         Path(args.web_dist).expanduser().resolve()
@@ -1297,7 +1855,7 @@ def _cmd_leaderboard_build(args: argparse.Namespace) -> int:
     )
     manifest_games = _load_official_manifest_games(paths)
     active_sv = _load_active_official_suite_version(paths)
-    with BenchmarkDB(paths.db_path) as db:
+    with BenchmarkDB(paths.db_path, benchmark_ver=ver) as db:
         try:
             exported = export_static_site(
                 db,
@@ -1306,6 +1864,7 @@ def _cmd_leaderboard_build(args: argparse.Namespace) -> int:
                 out_dir,
                 official_manifest_games=manifest_games or None,
                 active_suite_version=active_sv,
+                benchmark_ver=ver,
             )
         except ValueError as exc:
             print(f"Error: {exc}", file=sys.stderr)
@@ -1315,7 +1874,8 @@ def _cmd_leaderboard_build(args: argparse.Namespace) -> int:
 
 
 def _cmd_leaderboard_serve(args: argparse.Namespace) -> int:
-    paths = resolve_paths(data_dir=args.data_dir)
+    ver = int(getattr(args, "ver", 2))
+    paths = resolve_paths(data_dir=args.data_dir, ver=ver)
     site_dir = Path(args.dir).expanduser().resolve() if args.dir else paths.site_dir
     try:
         serve_static_site(site_dir, host=args.host, port=args.port)
@@ -1326,7 +1886,8 @@ def _cmd_leaderboard_serve(args: argparse.Namespace) -> int:
 
 
 def _cmd_leaderboard_rename(args: argparse.Namespace) -> int:
-    paths = resolve_paths(config=args.config, data_dir=args.data_dir)
+    ver = int(getattr(args, "ver", 2))
+    paths = resolve_paths(config=args.config, data_dir=args.data_dir, ver=ver)
     price_map = _load_optional_price_map(paths.config_path)
     try:
         resolved_old, run_count = rename_model(
@@ -1340,7 +1901,8 @@ def _cmd_leaderboard_rename(args: argparse.Namespace) -> int:
 
 
 def _cmd_leaderboard_backup(args: argparse.Namespace) -> int:
-    paths = resolve_paths(data_dir=args.data_dir)
+    ver = int(getattr(args, "ver", 2))
+    paths = resolve_paths(data_dir=args.data_dir, ver=ver)
     output = Path(args.output).expanduser()
     try:
         backup_database(paths.db_path, output)
@@ -1352,7 +1914,7 @@ def _cmd_leaderboard_backup(args: argparse.Namespace) -> int:
 
 
 def _cmd_db_import_legacy(args: argparse.Namespace) -> int:
-    paths = resolve_paths(data_dir=args.data_dir)
+    paths = resolve_paths(data_dir=args.data_dir, ver=1)
     results_dir = Path(args.dir).expanduser().resolve()
     if not results_dir.is_dir():
         print(
@@ -1376,21 +1938,39 @@ def _cmd_db_import_legacy(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------
 
 
+def _add_ver_arg(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--ver",
+        type=int,
+        choices=(1, 2),
+        default=2,
+        help="Benchmark version: 2 (WitnessBench OAE, default) or 1 (legacy)",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the top-level ``pgb`` CLI argument parser."""
     parser = argparse.ArgumentParser(
         prog="pgb",
-        description="PureGameBenchmark — Multi-turn LLM reasoning benchmark across 16 games.",
+        description="PureGameBenchmark — Multi-turn (v1) and WitnessBench implicit-rule (v2) LLM benchmark across 22 games.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
     # list-games
     p_list = sub.add_parser("list-games", help="List registered games and default limits")
+    _add_ver_arg(p_list)
     p_list.add_argument("--json", action="store_true", help="Output game metadata as JSON")
     p_list.set_defaults(handler=_cmd_list_games)
 
     # run
     p_run = sub.add_parser("run", help="Run LLM benchmark evaluation")
+    _add_ver_arg(p_run)
+    p_run.add_argument(
+        "--seeds",
+        type=int,
+        default=None,
+        help="Independent trial count per (model, game) in v2 (default: 1; restored from batch on --resume)",
+    )
     opt_in_list = ", ".join(sorted(OPT_IN_ONLY_GAMES))
     p_run.add_argument(
         "--games",
@@ -1473,6 +2053,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     # verify-suite
     p_ver = sub.add_parser("verify-suite", help="Verify suite integrity, hashes, witnesses, and tier ordering")
+    _add_ver_arg(p_ver)
     p_ver.add_argument("--suite", choices=["official", "custom"], default="official", help="Suite type to verify")
     p_ver.add_argument("--games", nargs="+", default=None, help="Subset of games to verify")
     p_ver.add_argument("--data-dir", default=None, help="Path to data output directory")
@@ -1484,6 +2065,7 @@ def build_parser() -> argparse.ArgumentParser:
     lb_sub = p_lb.add_subparsers(dest="lb_command", required=True)
 
     p_lb_show = lb_sub.add_parser("show", help="Show leaderboard rankings in terminal")
+    _add_ver_arg(p_lb_show)
     p_lb_show.add_argument(
         "--suite", choices=["official", "custom", "legacy"], default="official"
     )
@@ -1496,19 +2078,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_lb_show.set_defaults(handler=_cmd_leaderboard_show)
 
     p_lb_build = lb_sub.add_parser("build", help="Export static leaderboard HTML + JSON site")
-    p_lb_build.add_argument("--out", default=None, help="Output directory (default: data/site)")
+    _add_ver_arg(p_lb_build)
+    p_lb_build.add_argument("--out", default=None, help="Output directory (default: data/site/v2 for ver=2, data/site for ver=1)")
     p_lb_build.add_argument("--data-dir", default=None, help="Path to data directory")
     p_lb_build.add_argument("--web-dist", default=None, help="Override path to built frontend bundle")
     p_lb_build.set_defaults(handler=_cmd_leaderboard_build)
 
     p_lb_serve = lb_sub.add_parser("serve", help="Serve exported static leaderboard locally over HTTP")
-    p_lb_serve.add_argument("--dir", default=None, help="Static site directory (default: data/site)")
+    _add_ver_arg(p_lb_serve)
+    p_lb_serve.add_argument("--dir", default=None, help="Static site directory (default: data/site/v2 for ver=2, data/site for ver=1)")
     p_lb_serve.add_argument("--host", default="127.0.0.1")
     p_lb_serve.add_argument("--port", type=int, default=8080)
     p_lb_serve.add_argument("--data-dir", default=None)
     p_lb_serve.set_defaults(handler=_cmd_leaderboard_serve)
 
     p_lb_rename = lb_sub.add_parser("rename", help="Rename a model in saved benchmark results")
+    _add_ver_arg(p_lb_rename)
     p_lb_rename.add_argument(
         "old",
         metavar="OLD",
@@ -1520,6 +2105,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_lb_rename.set_defaults(handler=_cmd_leaderboard_rename)
 
     p_lb_backup = lb_sub.add_parser("backup", help="Export the full benchmark database as SQL.gz")
+    _add_ver_arg(p_lb_backup)
     p_lb_backup.add_argument("output", metavar="OUTPUT.sql.gz", help="New backup file")
     p_lb_backup.add_argument("--data-dir", default=None, help="Path to data directory")
     p_lb_backup.set_defaults(handler=_cmd_leaderboard_backup)

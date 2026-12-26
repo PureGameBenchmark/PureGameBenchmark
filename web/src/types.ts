@@ -64,6 +64,10 @@ export interface RunRecord {
   total_duration_ms: number;
   total_steps: number;
   truncated_levels: number;
+  seed?: number;
+  oae_score?: number;
+  reflection_calls?: number;
+  stop_reason?: string;
 }
 
 export interface LeaderboardEntry {
@@ -80,6 +84,10 @@ export interface LeaderboardEntry {
   pass_rate: number;
   weighted_score: number;
   max_weighted_score: number;
+  oae_score?: number;
+  oae_std?: number | null;
+  seeds_count?: number;
+  reflection_calls?: number;
   total_input_tokens: number;
   cache_read_tokens: number;
   cache_creation_tokens: number;
@@ -102,6 +110,8 @@ export interface OfficialCohortGroup {
   /** Models missing at least one cohort game; never mixed into `leaderboard`. */
   partial_leaderboard?: LeaderboardEntry[];
   required_game_ids?: string[];
+  opt_in_leaderboard?: LeaderboardEntry[];
+  opt_in_game_ids?: string[];
 }
 
 export interface OfficialSection {
@@ -111,6 +121,8 @@ export interface OfficialSection {
   per_game_runs: RunRecord[];
   leaderboard: LeaderboardEntry[];
   partial_leaderboard?: LeaderboardEntry[];
+  opt_in_leaderboard?: LeaderboardEntry[];
+  opt_in_game_ids?: string[];
   groups: OfficialCohortGroup[];
 }
 
@@ -194,10 +206,17 @@ export interface AttemptIndexEntry {
   finished_at: string | null;
   extra_metrics: Record<string, unknown>;
   replay_url: string | null;
+  level_index?: number;
+  ref_steps?: number;
+  oae_efficiency?: number;
+  reflection_calls?: number;
+  reset_count?: number;
+  seed?: number;
 }
 
 export interface StaticIndexData {
   schema_version: number;
+  benchmark_version?: 1 | 2;
   generated_at: string;
   active_suite_version?: string;
   active_rules_version?: string;
@@ -255,12 +274,28 @@ export interface ReplayTurn {
   frames: Snapshot[];
 }
 
+export interface ReflectionReplayEntry {
+  call_idx: number;
+  meta: string;
+  added_rules: string[];
+  deleted_rules: number[];
+  rules_after: Array<{ id: number; text: string; carried?: boolean }>;
+  plan_actions: Array<{ action: string; args: Record<string, unknown> }>;
+  notices: string[];
+  steps_executed: number;
+  duration_ms: number;
+  input_tokens: number;
+  output_tokens: number;
+}
+
 export interface CompactReplay {
   schema_version: number;
+  benchmark_version?: 1 | 2;
   attempt_id: string;
   run_id: string;
   game_id: string;
   level_id: string;
+  level_index?: number;
   tier: string;
   puzzle_hash: string;
   model: string;
@@ -269,6 +304,10 @@ export interface CompactReplay {
   score: number;
   terminal: string;
   steps: number;
+  ref_steps?: number;
+  oae_efficiency?: number;
+  reflection_calls?: number;
+  reset_count?: number;
   tool_calls: number;
   chances_used: number;
   input_tokens: number;
@@ -284,6 +323,7 @@ export interface CompactReplay {
   secret_truth: Record<string, unknown> | null;
   extra_metrics: Record<string, unknown>;
   turns: ReplayTurn[];
+  reflections?: ReflectionReplayEntry[];
 }
 
 // --- Live WebSocket /ws Protocol ---

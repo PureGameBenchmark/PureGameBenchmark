@@ -1,0 +1,644 @@
+{
+  "schema_version": 1,
+  "v2_suite_version": "v2.0",
+  "games": {
+    "atomix": {
+      "pool": "opt-in",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "atomix-hard-01",
+          "puzzle_hash": "08e68b247f393a637a1e94e4e91180d1dd8e97e1bf7b6f2df4a5dd8737ecd7f1",
+          "primary": 27,
+          "ref_steps": 27,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "atomix-hard-04",
+          "puzzle_hash": "b950dc1fbb7a1bc9058f498b6a110f53994ff5b049d79967075784cc20cabc99",
+          "primary": 32,
+          "ref_steps": 32,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "atomix-hard-02",
+          "puzzle_hash": "4dc37a9abddb50833780170923c66193edd58755a6ec15da7e607030525577ad",
+          "primary": 35,
+          "ref_steps": 35,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "baba_is_you": {
+      "pool": "opt-in",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "baba_is_you-hard-05",
+          "puzzle_hash": "80af2f09e38db637ff9a6e8daaad260113d22bf448130a66d3fc341ddbeb7ce2",
+          "primary": 38,
+          "ref_steps": 38,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "baba_is_you-hard-01",
+          "puzzle_hash": "9d0151287d48fa93cdd3b1dcb5e51c4fd4ce7527179292ae298f114f4d2cad7d",
+          "primary": 40,
+          "ref_steps": 40,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "baba_is_you-hard-02",
+          "puzzle_hash": "426a95e9e3ebed5aec9b8906d1a01dc28c67f4da3a784f6f7e11124a0b4fdf02",
+          "primary": 40,
+          "ref_steps": 40,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "blackbox": {
+      "pool": "core",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "blackbox-hard-03",
+          "puzzle_hash": "acc239847708f050d010d6f6f3fcff63678e7c7d56788c8721227be8a3daa071",
+          "primary": 3078,
+          "ref_steps": 11,
+          "ref_method": "exact_equiv_ray_solver"
+        },
+        {
+          "index": 2,
+          "level_id": "blackbox-hard-05",
+          "puzzle_hash": "681b0368959c9bde3d626e8e6aa26b0dd1a3e7eca63bc53925dcfbd684986e61",
+          "primary": 3088,
+          "ref_steps": 13,
+          "ref_method": "exact_equiv_ray_solver"
+        },
+        {
+          "index": 3,
+          "level_id": "blackbox-hard-04",
+          "puzzle_hash": "46d30012d081a29ef69d3809980c05e140d90f3b13d7f0fbe9d1f52c587527e3",
+          "primary": 3090,
+          "ref_steps": 12,
+          "ref_method": "exact_equiv_ray_solver"
+        }
+      ]
+    },
+    "bridge_lab": {
+      "pool": "core",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "bridge_lab-hard-03",
+          "puzzle_hash": "a4ab83bdd5e14035962432b0efc956423d88d3e577032185dda17733ed4f09cd",
+          "primary": 2368.3,
+          "ref_steps": 1,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "bridge_lab-hard-05",
+          "puzzle_hash": "97923b142fb1b34a1cc871360817c4926a2eaa65f66adab657d0328868eb8f63",
+          "primary": 2388.5,
+          "ref_steps": 1,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "bridge_lab-hard-02",
+          "puzzle_hash": "a0623ade25e25b568362238aa811c9aab3e616bd38dcf744e4355fc23a98477f",
+          "primary": 2408.2,
+          "ref_steps": 1,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "bridges": {
+      "pool": "opt-in",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "bridges-hard-03",
+          "puzzle_hash": "d6ef1936627ffa8861f03bb54bb11440517476d3d873a13a3aa086fa62ee1a4b",
+          "primary": 3250,
+          "ref_steps": 24,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "bridges-hard-01",
+          "puzzle_hash": "ff425af1234e060ed4c38ce8c9a5700770a2d37b4d203eae9b524a6cdf2c507d",
+          "primary": 3270,
+          "ref_steps": 26,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "bridges-hard-05",
+          "puzzle_hash": "eab92f8a4090301df0f826c57a36cda093cda4b4718f25af4ae04ae23246b662",
+          "primary": 3270,
+          "ref_steps": 27,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "cube": {
+      "pool": "core",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "cube-hard-01",
+          "puzzle_hash": "578d524682286ab2bd7a6cd774e011e2da1ba63bce04aaed77c3d2c8ed0b40b7",
+          "primary": 112,
+          "ref_steps": 12,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "cube-hard-04",
+          "puzzle_hash": "e15a44fe9668acf8fc7301cc17a0dfa109f1dad98ee024032ae75c07cb8c66fd",
+          "primary": 114,
+          "ref_steps": 14,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "cube-hard-05",
+          "puzzle_hash": "be18c3313eb763129f05b1bbc8d3a0da402cfcca8cdb288109631ad7b8d7c62a",
+          "primary": 114,
+          "ref_steps": 14,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "dominosa": {
+      "pool": "opt-in",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "dominosa-hard-04",
+          "puzzle_hash": "4107837cfc716e581252a3d6ef25303f4fe8239fec6b57e89fd3591b5caeb7ad",
+          "primary": 3487,
+          "ref_steps": 28,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "dominosa-hard-01",
+          "puzzle_hash": "ac628be5972f029d54ef1d68664e56b440a0b7a5c5e7182418f8d19f7d679f81",
+          "primary": 3533,
+          "ref_steps": 28,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "dominosa-hard-02",
+          "puzzle_hash": "7030ec2a7d3986f97fb4bbb44ae2a71997e735cf0190b9976f378b8d36689224",
+          "primary": 3544,
+          "ref_steps": 28,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "flip": {
+      "pool": "opt-in",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "flip-hard-03",
+          "puzzle_hash": "bc799524e72d07a78eb636c2a5caf593aae54916ca293cd7dddac9d37576334e",
+          "primary": 3376,
+          "ref_steps": 9,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "flip-hard-02",
+          "puzzle_hash": "9618ce7a044b0135fac2eafe35029165ab3591eb427938eed9bb048b0daa5b1e",
+          "primary": 3435,
+          "ref_steps": 11,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "flip-hard-04",
+          "puzzle_hash": "21f863999ad8f2251a4fa30acbabdf8969933ced5e88c1261b68859011e09530",
+          "primary": 3484,
+          "ref_steps": 11,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "freecell": {
+      "pool": "core",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "freecell-hard-02",
+          "puzzle_hash": "2a4deaf734591e0934a0ef2ed5249e0dea8097eb424727373c4db38ade50d421",
+          "primary": 3091,
+          "ref_steps": 91,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "freecell-hard-01",
+          "puzzle_hash": "d3bbeef07cf2618ad0bb6bb5c81a30c07d67b881c3a4604815da0b9f3a50fee6",
+          "primary": 3101,
+          "ref_steps": 101,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "freecell-hard-04",
+          "puzzle_hash": "7f43ca09c913fc43f6c0aa2f786ab47be64f8459b818a5ebaac8fc446a2c689f",
+          "primary": 3103,
+          "ref_steps": 103,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "guess": {
+      "pool": "core",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "guess-hard-03",
+          "puzzle_hash": "4a40057d9b7b577498fe6ba286481808ef8f141ed475fd13a443676a2c2595b0",
+          "primary": 3172,
+          "ref_steps": 6,
+          "ref_method": "entropy_solver"
+        },
+        {
+          "index": 2,
+          "level_id": "guess-hard-04",
+          "puzzle_hash": "7e33a195f5bbf47c2b68997033eba44224755b656efe4cd9ae4d24609b52c01a",
+          "primary": 3173,
+          "ref_steps": 6,
+          "ref_method": "entropy_solver"
+        },
+        {
+          "index": 3,
+          "level_id": "guess-hard-01",
+          "puzzle_hash": "b36b3a20ad77cfea44dd2bf180db44225930a00d3884c5396c691521966a3ba3",
+          "primary": 3198,
+          "ref_steps": 7,
+          "ref_method": "entropy_solver"
+        }
+      ]
+    },
+    "kakuro": {
+      "pool": "opt-in",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "kakuro-hard-04",
+          "puzzle_hash": "8ae5ec67e2299928350aab09f773ffbe2435c42f65d47c93c5c0c96602c8db60",
+          "primary": 3450,
+          "ref_steps": 56,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "kakuro-hard-02",
+          "puzzle_hash": "6b80970ba11898356413451ebdec6c7377311bbed0d1617b0b47a24f4b4e3a47",
+          "primary": 3563,
+          "ref_steps": 44,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "kakuro-hard-05",
+          "puzzle_hash": "2a98547246303022bfac43f3f195f39ff23c1510223e26d6b183384b43c117a7",
+          "primary": 3565,
+          "ref_steps": 56,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "klotski": {
+      "pool": "core",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "klotski-hard-02",
+          "puzzle_hash": "bdb0c1c7aff5d6c8dbd85da0ec5b5aa5ae29f45e22f5975fcf0d10858bd127db",
+          "primary": 97,
+          "ref_steps": 97,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "klotski-hard-01",
+          "puzzle_hash": "67423f57ae3784c6ba5cc12cecd1538f5782593efebed3bc2b51d183e9830b97",
+          "primary": 100,
+          "ref_steps": 100,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "klotski-hard-05",
+          "puzzle_hash": "df37903a936f1a3cc87bb7006046d2fc15f7614763f2efddb80a9fb41c810668",
+          "primary": 114,
+          "ref_steps": 114,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "loopy": {
+      "pool": "core",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "loopy-hard-03",
+          "puzzle_hash": "726d446ecf28cd5b508a36085095a9e63aa30412f17d5e7d43ff9bf2c212be10",
+          "primary": 3211,
+          "ref_steps": 76,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "loopy-hard-05",
+          "puzzle_hash": "276bebecd3f5ddb4d737965b498931d5e31a9cd5dad237a031da3cf8712b54a4",
+          "primary": 3226,
+          "ref_steps": 92,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "loopy-hard-02",
+          "puzzle_hash": "8be5ec03f87b81a84e56d849cb26bf6d82e9bafda8ccc9a7a49ddad14850e330",
+          "primary": 3268,
+          "ref_steps": 96,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "marble_run": {
+      "pool": "opt-in",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "marble_run-hard-01",
+          "puzzle_hash": "3fcdc1c27afd0403072dc6aaac7e91a6b3aa0bf1da8d693900b122e5ffb9fd85",
+          "primary": 3666,
+          "ref_steps": 39,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "marble_run-hard-05",
+          "puzzle_hash": "2c1bca44d4d3fe0faa2eb8ab43b0ed6c4848d167b050d14660d170de133ac970",
+          "primary": 3672,
+          "ref_steps": 47,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "marble_run-hard-02",
+          "puzzle_hash": "ebe5b62030d3ddf17627142947bbdd890df6cb2f42d6387c37ccbcd3701666ad",
+          "primary": 3706,
+          "ref_steps": 48,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "minesweeper": {
+      "pool": "core",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "minesweeper-hard-01",
+          "puzzle_hash": "64865c74d128a7532dee191e9794c2046fb34170db2fec1dbb28806ebb9d33c7",
+          "primary": 3328,
+          "ref_steps": 92,
+          "ref_method": "logic_reveal_solver"
+        },
+        {
+          "index": 2,
+          "level_id": "minesweeper-hard-04",
+          "puzzle_hash": "aebbc318fdbbe198069af6aa2da7699d974b896fec0bad38b6906fbb5bf11209",
+          "primary": 3348,
+          "ref_steps": 117,
+          "ref_method": "logic_reveal_solver"
+        },
+        {
+          "index": 3,
+          "level_id": "minesweeper-hard-02",
+          "puzzle_hash": "03de248b4f5e2eebb6e7a1ccdab83016ab48aa86ce865d9a24a3b05c5ef2aa61",
+          "primary": 3394,
+          "ref_steps": 89,
+          "ref_method": "logic_reveal_solver"
+        }
+      ]
+    },
+    "pattern": {
+      "pool": "core",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "pattern-hard-04",
+          "puzzle_hash": "a2fccbc462b535c94c55033f6d68e9d0839798670b29dd6d449a10fba4ae2227",
+          "primary": 3441,
+          "ref_steps": 111,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "pattern-hard-05",
+          "puzzle_hash": "822bc7aa001ec1d18731c5e2ad5fa6c461ee9c8a44014ac07b5ae075be1383c9",
+          "primary": 3561,
+          "ref_steps": 58,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "pattern-hard-01",
+          "puzzle_hash": "d798e8fd9fbf59ef66ef1f37161c4c17202c10873ec12e2fb1c8b0817e97ea0f",
+          "primary": 3632,
+          "ref_steps": 77,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "pegs": {
+      "pool": "core",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "pegs-hard-03",
+          "puzzle_hash": "d91aa90dd5899f71808a1d9a2cac53d23b0cfa4bbe11a25c98cede39316db569",
+          "primary": 3732,
+          "ref_steps": 24,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "pegs-hard-05",
+          "puzzle_hash": "e2b928f17c2ae5e49095ae165f5bbd51831bfe0ad1c48b945373fd3d6727dfde",
+          "primary": 3732,
+          "ref_steps": 24,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "pegs-hard-04",
+          "puzzle_hash": "673b74c4f9e015f73022058d45a3e598cfe0731ae1f00860a5ed32979ef47c89",
+          "primary": 3923,
+          "ref_steps": 31,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "rush_hour": {
+      "pool": "opt-in",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "rush_hour-hard-01",
+          "puzzle_hash": "ed472a86349d723a10d4b76424c38fce45cb1c1da92e6114dda7e8e85c445150",
+          "primary": 43,
+          "ref_steps": 43,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "rush_hour-hard-04",
+          "puzzle_hash": "4a070ea73e60b23f11cf224c7ec28b730b8b4b7544af56a7282b1fb63b2a0e01",
+          "primary": 43,
+          "ref_steps": 43,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "rush_hour-hard-05",
+          "puzzle_hash": "71a0e44ee4531f85d78d21ad4edbc32733e5aa0bd1346e911fb8c8659932501e",
+          "primary": 43,
+          "ref_steps": 43,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "sokoban": {
+      "pool": "core",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "sokoban-hard-05",
+          "puzzle_hash": "93ad95eb9ba84f97b54d9499d10d8246e55167019e59da1fc20c14caaee15ad2",
+          "primary": 36,
+          "ref_steps": 82,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "sokoban-hard-01",
+          "puzzle_hash": "73f0ae2e911e85861c5719d0c44fbc795e18bc85d0681a1c6f44cba9bd12e988",
+          "primary": 44,
+          "ref_steps": 103,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "sokoban-hard-03",
+          "puzzle_hash": "b91bf580ab4a5f2a309bc3cc1a70de8c6eca0155b788e7289f05f68e5d1b5a7c",
+          "primary": 46,
+          "ref_steps": 135,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "sudoku": {
+      "pool": "opt-in",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "sudoku-hard-01",
+          "puzzle_hash": "b88e814afd2772fab8520cfc089f9c1801a48aae94947bb42abda6c30f40f3d5",
+          "primary": 358,
+          "ref_steps": 58,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "sudoku-hard-04",
+          "puzzle_hash": "591ac969d7a0ad97a69896e4d4321198f8ae32edf26e347bacfe92391a3e3aff",
+          "primary": 358,
+          "ref_steps": 58,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "sudoku-hard-05",
+          "puzzle_hash": "c9878cb120e5d93e6daed8fcc5ba8102823f6ef0f75e548244843f3ae58760e2",
+          "primary": 358,
+          "ref_steps": 58,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "tangram": {
+      "pool": "core",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "tangram-hard-01",
+          "puzzle_hash": "235758f70743c5dbdeb5e5583c21ce8ee921475b915467126a62bba6578ed1a7",
+          "primary": 3960,
+          "ref_steps": 8,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "tangram-hard-02",
+          "puzzle_hash": "e4115bf9453eccfab66c2881415984a9f605ad7ee9ef7587a6d6232a96b7bd65",
+          "primary": 3960,
+          "ref_steps": 8,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "tangram-hard-03",
+          "puzzle_hash": "ebd3be2142df3975873ffdd51702772e519f462c4a36566d42c9773eff012b31",
+          "primary": 3975,
+          "ref_steps": 8,
+          "ref_method": "witness_steps"
+        }
+      ]
+    },
+    "yinyang": {
+      "pool": "opt-in",
+      "levels": [
+        {
+          "index": 1,
+          "level_id": "yinyang-hard-01",
+          "puzzle_hash": "14a6ac58c020fa4281722d56109bdc87a0112b5a8f6e50873896011932e96559",
+          "primary": 3442,
+          "ref_steps": 67,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 2,
+          "level_id": "yinyang-hard-02",
+          "puzzle_hash": "f0bc7602161c2f0a7667a738b6d0cb2d2014ee05247250802e8cb115f2f2b678",
+          "primary": 3444,
+          "ref_steps": 66,
+          "ref_method": "witness_steps"
+        },
+        {
+          "index": 3,
+          "level_id": "yinyang-hard-04",
+          "puzzle_hash": "ebf7f67e06e4b6d5df543cf5898566a1f04bcc0b7b716ce47e6541dfc90faf14",
+          "primary": 3519,
+          "ref_steps": 68,
+          "ref_method": "witness_steps"
+        }
+      ]
+    }
+  }
+}

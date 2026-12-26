@@ -542,7 +542,7 @@ def test_exporter_and_cli_leaderboard_include_agent(
     ]
 
     # 5. CLI `leaderboard show` renders Agent column (without Cache, pass %, or seconds) and [agent] in partial/legacy listings.
-    assert cli.main(["leaderboard", "show", "--suite", "official", "--data-dir", str(data_dir)]) == 0
+    assert cli.main(["leaderboard", "show", "--ver", "1", "--suite", "official", "--data-dir", str(data_dir)]) == 0
     off_txt = capsys.readouterr().out
     assert "Agent" in off_txt
     assert "Cache" not in off_txt
@@ -552,7 +552,7 @@ def test_exporter_and_cli_leaderboard_include_agent(
     assert "[Claude]" in partial_sec and "partial-model" in partial_sec
     assert "--resume b_off" in partial_sec
 
-    assert cli.main(["leaderboard", "show", "--suite", "official", "--include-incomplete", "--data-dir", str(data_dir)]) == 0
+    assert cli.main(["leaderboard", "show", "--ver", "1", "--suite", "official", "--include-incomplete", "--data-dir", str(data_dir)]) == 0
     inc_txt = capsys.readouterr().out
     assert "Agent" in inc_txt
     assert "Cache" not in inc_txt

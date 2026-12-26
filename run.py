@@ -97,7 +97,7 @@ def translate_legacy_args(argv: Sequence[str] | None = None) -> tuple[list[str],
             args.module, f"No --module_mode docs for module: {args.module}"
         )
 
-    pgb_argv: list[str] = ["run", "--games", args.module]
+    pgb_argv: list[str] = ["run", "--ver", "1", "--games", args.module]
     pgb_argv.extend(["--models", *(args.models or ["all"])])
 
     mm = parse_module_mode(args.module_mode)

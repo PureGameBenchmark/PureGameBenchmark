@@ -2,7 +2,19 @@
 
 [中文文档](README.zh.md)
 
-A multi-turn interactive benchmark evaluating pure reasoning ability and token/step efficiency in Large Language Models (LLMs). Built on **plain-text state input + standard Tool Use action feedback**, the system includes **22 pure-Python game engines with zero external compilation dependencies**, an immutable `official v1.3` curated standard suite (22 games × 15 puzzles = 330 puzzles, 5 each for `easy/medium/hard`; `rules_version = 2.0` default/`all` evaluates **12 core games** = 180 puzzles with a max score of **450** = 360 base + 90 speed; 10 opt-in games—`atomix`, `baba_is_you`, `bridges`, `dominosa`, `flip`, `kakuro`, `marble_run`, `rush_hour`, `sudoku`, `yinyang`—can only be run when explicitly specified, bringing the total max score across all 22 games to **825.0**), local SQLite WAL persistence, a static leaderboard requiring no backend hosting, and a **3-way parallel 3D replay site**.
+A dual-version LLM reasoning benchmark featuring **22 pure-Python game engines with zero external compilation dependencies**:
+- **v2 — WitnessBench Paradigm (`--ver 2`, CLI default)**: Semi-implicit rule discovery across the **66 hardest puzzles** (Top-3 `hard` per game; 12 core = 36 levels + 10 opt-in = 30 levels, sidecar `suites/official/v2_ref_steps.json`), stateless single-turn reflection loop (`tools=None`, `<meta>` + explicit `RuleStore` + `<plan>`), uniform budgets (`300` atomic steps/level, `150` reflections/episode, `16` steps/plan, no wall-clock cap, `5` consecutive invalid abort), and strict **OAE `0–100` scoring** (12-core arithmetic mean, `--seeds N` multi-seed mean ± sample std; `--eco` disabled).
+- **v1 — Classic Multi-Turn Mode (`--ver 1`, legacy & `cli/` default)**: Full-rule plain-text state input + Tool Use over the immutable `official v1.3` standard suite (22 games × 15 puzzles = 330 puzzles; `rules_version = 2.0` default/`all` evaluates 12 core games = 180 puzzles, max score **450** = 360 base + 90 speed; 10 opt-in games bring all 22 games to **825.0**).
+
+Dual-version storage isolation:
+
+| Artifact | `--ver 1` | `--ver 2` (CLI default) |
+| :--- | :--- | :--- |
+| SQLite DB | `data/benchmark.db` | `data/benchmark_v2.db` |
+| Static site | `data/site/` | `data/site/v2/` |
+| Raw audit logs & 3D replays | `data/logs/`, `data/replays/` | Shared (`v2_<uuid>` ID prefix) |
+
+> `run.py` forwards `--ver 1`, `pgb db import-legacy` and `pgb leaderboard show --suite legacy` always target v1 `data/benchmark.db`, and `cli/` (`PureGameBenchmarkCli`) stays on v1 by default.
 
 ---
 
@@ -90,24 +102,26 @@ cp config.yaml.example config.yaml
 # List all 22 built-in games (12 core + 10 opt-in) and default resource budgets
 pgb list-games
 
-# Verify official v1.3 suite integrity (22 games, 330 puzzles)
-pgb verify-suite --suite official
+# Verify v2 66-level WitnessBench suite (default --ver 2) or v1 330-puzzle suite
+pgb verify-suite --ver 2
+pgb verify-suite --ver 1 --suite official
 
-# Default full evaluation (12 core games × 15 puzzles = 180 puzzles, official v1.3, live TUI, 3-way concurrency)
-pgb run --models deepseek-flash
+# Default v2 evaluation (12 core games × Top-3 Hard = 36 levels, OAE 0-100, stateless reflections)
+pgb run --models deepseek-flash --seeds 1
+
+# Explicit v1 evaluation (12 core games × 15 puzzles = 180 puzzles, Tool Use, speed bonus)
+pgb run --ver 1 --models deepseek-flash
 
 # Explicitly run Phase 5 / Phase 6 opt-in games
 pgb run --games kakuro,yinyang,marble_run,atomix,rush_hour,baba_is_you --models deepseek-flash
 
-# Run real-time multi-model comparison on one or more games (TUI + live Web spectator)
-pgb run --games sokoban,pattern --models claude-opus-5-5,deepseek-reasoner --display tui,web --keep-web
+# View v2 / v1 terminal leaderboards
+pgb leaderboard show --ver 2
+pgb leaderboard show --ver 1 --suite official
 
-# View terminal leaderboard
-pgb leaderboard show --suite official
-
-# Export static leaderboard & 3-way parallel 3D replay site, and start local preview server
-pgb leaderboard build
-pgb leaderboard serve --port 8080
+# Export static leaderboard & 3-way parallel 3D replay site (data/site/v2/ vs data/site/)
+pgb leaderboard build --ver 2
+pgb leaderboard serve --ver 2 --port 8080
 ```
 
 ---
@@ -116,16 +130,16 @@ pgb leaderboard serve --port 8080
 
 | Command | Core Purpose & Common Options |
 | :--- | :--- |
-| `pgb list-games [--json]` | List all 22 registered games, phases, default-run status (`Default: yes/opt-in`, JSON field `default_run`), hidden-state flag, and E/M/H default budgets |
-| `pgb run` | Run evaluation: `--games` (omit or `all` runs the 12 core games; `atomix`/`baba_is_you`/`bridges`/`dominosa`/`flip`/`kakuro`/`marble_run`/`rush_hour`/`sudoku`/`yinyang` require explicit specification) / `--models` (supports `real(alias)` aliases and inline `model@prov` per-model `llm_prov` pinning; omitting `@prov` picks the first match; `all` skips comma-separated multi-model entries) / `--suite {official,custom}` / `--tier {all,easy,medium,hard}` / `--levels` / `--game-opt KEY=VALUE` / `--display {none,tui,web,tui,web}` / `--concurrency` / `--thinking [none\|minimal\|low\|medium\|high\|xhigh\|max]` / `--no-thinking` / `--effort {minimal,low,medium,high,xhigh,max}` / `--eco` (requires explicit `--games`; backfills untested default core games with full score `37.5/37.5`, `0` tokens/`0ms`, `is_complete=1`, preserving any existing real complete runs) / `--resume BATCH_ID` (restores the original batch's game and level subset) / `--config` / `--data-dir` / `--custom-dir` / `--quiet` / `--export-json PATH` |
+| `pgb list-games [--ver {1,2}] [--json]` | List all 22 registered games; `--ver 2` (default) shows core/opt-in pool, Top-3 Hard IDs, `S_opt`, and `300/150/16` budgets; `--ver 1` shows legacy E/M/H budgets |
+| `pgb run [--ver {1,2}]` | Run evaluation (`--ver 2` default): v2 adds `--seeds N` (trial count, default `1`), disables `--eco`, restricts `--tier` to `hard`, and checkpoints after every solved level for `--resume BATCH_ID`; v1 retains `--eco`, `--tier {all,easy,medium,hard}`, and Tool Use scoring |
 | `pgb generate` | Generate randomized puzzle suite: `--games all` / `--per-tier 5` / `--seed INT` / `--workers N` / `--timeout SEC` (writes to `custom` by default; add `--freeze-official --force` to rebuild `official`) |
-| `pgb verify-suite` | Verify suite hashes, reference `witness` solutions, budget sufficiency, and difficulty monotonicity: `--suite {official,custom}` / `--games ...` |
-| `pgb leaderboard show` | Display leaderboard in terminal: `--suite {official,custom}` / `--suite-version` / `--rules-version` / `--include-incomplete` / `--json` / `--config` (estimates cost from model unit prices and token usage; partial-coverage rows include resumable `--resume <BATCH_ID>` / JSON `resume_batch_id`) |
-| `pgb leaderboard build` | Export static site to `data/site` (supports `--data-dir`, `--out`, `--web-dist`) |
-| `pgb leaderboard serve` | Start built-in HTTP static site preview server (`--host 127.0.0.1 --port 8080`) |
-| `pgb leaderboard rename OLD NEW` | Update existing run records and batch leaderboards by exact model name or unique glob pattern (`*`, `?`, `[]`) while preserving the original model's unit price (supports `--data-dir`, `--config`; exits if multiple models match or the target name already exists) |
-| `pgb leaderboard backup OUTPUT.sql.gz` | Export the entire `benchmark.db` as a gzip-compressed SQL file; target file must not already exist (supports `--data-dir`) |
-| `pgb db import-legacy` | Idempotently import legacy `results/*.json` into the SQLite database and mark `has_replay=0` (`--dir <path> [--data-dir <path>]`) |
+| `pgb verify-suite [--ver {1,2}]` | Verify suite hashes, reference `witness` solutions, and monotonicity; `--ver 2` additionally validates `suites/official/v2_ref_steps.json` and 66-level Witness replay through `V2GameAdapter` |
+| `pgb leaderboard show [--ver {1,2}]` | Display leaderboard (`--ver 2` shows 0–100 OAE mean ± `oae_std`, partial core, and separate 10 opt-in section; `--suite legacy` always queries v1 `benchmark.db`) |
+| `pgb leaderboard build [--ver {1,2}]` | Export static site (`data/site/v2/` for `--ver 2`, `data/site/` for `--ver 1`; supports `--data-dir`, `--out`, `--web-dist`) |
+| `pgb leaderboard serve [--ver {1,2}]` | Start built-in HTTP static site preview server (`--host 127.0.0.1 --port 8080`) |
+| `pgb leaderboard rename [--ver {1,2}] OLD NEW` | Update existing run records and batch leaderboards by exact model name or unique glob pattern while preserving unit price |
+| `pgb leaderboard backup [--ver {1,2}] OUTPUT.sql.gz` | Export `benchmark_v2.db` (`--ver 2`) or `benchmark.db` (`--ver 1`) as a gzip-compressed SQL file |
+| `pgb db import-legacy` | Idempotently import legacy `results/*.json` into v1 `data/benchmark.db` (`has_replay=0`) |
 
 After an evaluation finishes, you can back up the database before renaming models in historical records. An already-exported static leaderboard requires re-running `pgb leaderboard build` to reflect the new name.
 Renaming preserves the unit price from the original model configuration. For records renamed in earlier versions, the leaderboard falls back to the most recently saved unit price in the batch when the price cannot be found in configuration.

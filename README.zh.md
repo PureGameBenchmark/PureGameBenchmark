@@ -1,6 +1,18 @@
 # PureGameBenchmark (`pgb`)
 
-面向大语言模型（LLM）纯粹推理能力与 Token/步数效率的多轮交互评测基准。系统基于 **纯文本状态输入 + 标准 Tool Use 动作反馈**，内置 **22 款纯 Python 零外部编译依赖游戏引擎**、不可篡改的 `official v1.3` 精简标准题库（22 款 × 15 题 = 330 题，`easy/medium/hard` 各 5 题；`rules_version = 2.0` 缺省/`all` 评测 **12 款核心游戏** = 180 题，满分 **450** = 基础分 360 + 速度分 90；`atomix`、`baba_is_you`、`bridges`、`dominosa`、`flip`、`kakuro`、`marble_run`、`rush_hour`、`sudoku`、`yinyang` 共 10 款为 opt-in 可选游戏，仅支持显式单独指定，全部 22 款合计满分 **825.0**）、本地 SQLite WAL 持久化，以及无需后台托管服务的静态排行榜与 **3 路并行 3D 回放网站**。
+面向大语言模型（LLM）推理能力与效率的双版本评测基准，内置 **22 款纯 Python 零外部编译依赖游戏引擎**：
+- **v2 — WitnessBench 范式（`--ver 2`，CLI 默认）**：基于 **66 道最难关卡**（每款游戏取最难 Top-3 `hard`；12 核心 = 36 关 + 10 opt-in = 30 关，旁路基准 `suites/official/v2_ref_steps.json`），采用半隐式规则发现适配器、无历史单轮反思循环（`tools=None`、`<meta>` + `RuleStore` + `<plan>`）、统一常数预算（`300` 原子步/关、`150` 反思/局、`16` 步/计划、取消单关墙钟上限、连续 `5` 次无效中止）与严格 **OAE `0–100` 评分**（12 核心算术均值，支持 `--seeds N` 多种子均值±样本标准差，禁用 `--eco`）。
+- **v1 — 经典多轮模式（`--ver 1`，兼容与 `cli/` 默认）**：完整规则纯文本 + Tool Use，基于不可篡改的 `official v1.3` 标准题库（22 款 × 15 题 = 330 题；`rules_version = 2.0` 缺省评测 12 核心 = 180 题，满分 **450** = 基础分 360 + 速度分 90；10 opt-in 合计满分 **825.0**）。
+
+双版本存储隔离约定：
+
+| 产物 | `--ver 1` | `--ver 2`（CLI 默认） |
+| :--- | :--- | :--- |
+| SQLite 数据库 | `data/benchmark.db` | `data/benchmark_v2.db` |
+| 静态站点 | `data/site/` | `data/site/v2/` |
+| 原始日志与 3D 回放 | `data/logs/`、`data/replays/` | 共享目录（v2 使用 `v2_<uuid>` 前缀） |
+
+> `run.py` 固定转发 `--ver 1`；`pgb db import-legacy` 与 `pgb leaderboard show --suite legacy` 固定路由至 v1 `data/benchmark.db`；`cli/`（`PureGameBenchmarkCli`）保持 v1 默认行为不变。
 
 ---
 
@@ -88,24 +100,26 @@ cp config.yaml.example config.yaml
 # 查看 22 款内置游戏（12 核心 + 10 opt-in）及默认资源预算
 pgb list-games
 
-# 校验 official v1.3 题库完整性（22 款游戏，330 题）
-pgb verify-suite --suite official
+# 校验 v2 66 关 WitnessBench 基准（默认 --ver 2）或 v1 330 题套件
+pgb verify-suite --ver 2
+pgb verify-suite --ver 1 --suite official
 
-# 缺省全量评测（12 款核心游戏 × 15 题 = 180 题，official v1.3，TUI 实时展示，3 路并发）
-pgb run --models deepseek-flash
+# 默认 v2 评测（12 核心 × Top-3 Hard = 36 关，OAE 0-100，无历史反思）
+pgb run --models deepseek-flash --seeds 1
+
+# 显式运行 v1 评测（12 核心 × 15 题 = 180 题，Tool Use，速度加分）
+pgb run --ver 1 --models deepseek-flash
 
 # 显式运行 Phase 5 / Phase 6 opt-in 可选游戏
 pgb run --games kakuro,yinyang,marble_run,atomix,rush_hour,baba_is_you --models deepseek-flash
 
-# 运行单款或多款游戏的多模型实时对比（TUI + Web 实时观战）
-pgb run --games sokoban,pattern --models claude-opus-5-5,deepseek-reasoner --display tui,web --keep-web
+# 查看 v2 / v1 终端排行榜
+pgb leaderboard show --ver 2
+pgb leaderboard show --ver 1 --suite official
 
-# 查看终端排行榜
-pgb leaderboard show --suite official
-
-# 导出静态排行榜与 3 路并行 3D 回放网站，并启动本地预览服务器
-pgb leaderboard build
-pgb leaderboard serve --port 8080
+# 导出静态排行榜与 3 路并行 3D 回放网站（data/site/v2/ 与 data/site/ 互不覆盖）
+pgb leaderboard build --ver 2
+pgb leaderboard serve --ver 2 --port 8080
 ```
 
 ---
@@ -114,16 +128,16 @@ pgb leaderboard serve --port 8080
 
 | 命令 | 核心作用与常用选项 |
 | :--- | :--- |
-| `pgb list-games [--json]` | 列出全部 22 款注册游戏、阶段、是否默认运行（`Default: yes/opt-in`，JSON 字段 `default_run`）、隐藏状态与 E/M/H 默认预算 |
-| `pgb run` | 运行评测：`--games`（省略或 `all` 运行 12 款核心游戏；`atomix`/`baba_is_you`/`bridges`/`dominosa`/`flip`/`kakuro`/`marble_run`/`rush_hour`/`sudoku`/`yinyang` 仅支持显式指定） / `--models`（支持 `real(alias)` 简称与内联 `model@prov` 逐模型指定 `llm_prov`，省略 `@prov` 取首个匹配项，`all` 跳过逗号分隔多模型条目） / `--suite {official,custom}` / `--tier {all,easy,medium,hard}` / `--levels` / `--game-opt KEY=VALUE` / `--display {none,tui,web,tui,web}` / `--concurrency` / `--thinking [none\|minimal\|low\|medium\|high\|xhigh\|max]` / `--no-thinking` / `--effort {minimal,low,medium,high,xhigh,max}` / `--eco`（须显式传 `--games`；未测默认核心游戏按满分 `37.5/37.5`、`0` Token/`0ms`、`is_complete=1` 写入榜单，保留已有真实完整记录不覆盖） / `--resume BATCH_ID`（恢复原批次游戏与关卡子集） / `--config` / `--data-dir` / `--custom-dir` / `--quiet` / `--export-json PATH` |
+| `pgb list-games [--ver {1,2}] [--json]` | 列出全部 22 款注册游戏；`--ver 2`（默认）展示 core/opt-in 分池、Top-3 Hard 关卡、`S_opt` 与 `300/150/16` 预算；`--ver 1` 展示 E/M/H 默认预算 |
+| `pgb run [--ver {1,2}]` | 运行评测（默认 `--ver 2`）：v2 支持 `--seeds N`（默认 `1`），禁用 `--eco`，`--tier` 仅允许 `hard`，每关通关后持久化检查点供 `--resume BATCH_ID` 续跑；v1 保留 `--eco`、`--tier {all,easy,medium,hard}` 与 Tool Use 计分 |
 | `pgb generate` | 生成随机题库：`--games all` / `--per-tier 5` / `--seed INT` / `--workers N` / `--timeout SEC`（默认写入 `custom`，加 `--freeze-official --force` 可重建 `official`） |
-| `pgb verify-suite` | 校验题库哈希、参考解 `witness`、预算充足性与难度单调性：`--suite {official,custom}` / `--games ...` |
-| `pgb leaderboard show` | 终端展示榜单：`--suite {official,custom}` / `--suite-version` / `--rules-version` / `--include-incomplete` / `--json` / `--config`（按模型单价和 token 用量估算费用；`Partial coverage` 每行附带可续跑的 `--resume <BATCH_ID>` / JSON `resume_batch_id`） |
-| `pgb leaderboard build` | 导出静态站点到 `data/site`（支持 `--data-dir`、`--out`、`--web-dist`） |
-| `pgb leaderboard serve` | 启动内置 HTTP 静态站点预览服务（`--host 127.0.0.1 --port 8080`） |
-| `pgb leaderboard rename OLD NEW` | 按完整模型名或唯一匹配的通配符（`*`、`?`、`[]`）更新已有运行记录和批次榜单，并沿用原模型单价（支持 `--data-dir`、`--config`；匹配多个模型或目标名已存在时报错退出） |
-| `pgb leaderboard backup OUTPUT.sql.gz` | 将整个 `benchmark.db` 导出为 gzip 压缩的 SQL 文件，目标文件须为新文件（支持 `--data-dir`） |
-| `pgb db import-legacy` | 将旧版 `results/*.json` 幂等导入 SQLite 数据库并标记 `has_replay=0`（`--dir <path> [--data-dir <path>]`） |
+| `pgb verify-suite [--ver {1,2}]` | 校验题库哈希、参考解 `witness` 与难度单调性；`--ver 2` 额外校验 `suites/official/v2_ref_steps.json` 与经由 `V2GameAdapter` 的 66 关 Witness 回放 |
+| `pgb leaderboard show [--ver {1,2}]` | 终端展示榜单（`--ver 2` 输出 0–100 OAE 均值±`oae_std`、partial core 与独立 10 opt-in 分区；`--suite legacy` 固定读 v1 `benchmark.db`） |
+| `pgb leaderboard build [--ver {1,2}]` | 导出静态站点（`--ver 2` 输出 `data/site/v2/`，`--ver 1` 输出 `data/site/`；支持 `--data-dir`、`--out`、`--web-dist`） |
+| `pgb leaderboard serve [--ver {1,2}]` | 启动内置 HTTP 静态站点预览服务（`--host 127.0.0.1 --port 8080`） |
+| `pgb leaderboard rename [--ver {1,2}] OLD NEW` | 按完整模型名或唯一通配符更新已有运行记录和批次榜单并沿用原模型单价 |
+| `pgb leaderboard backup [--ver {1,2}] OUTPUT.sql.gz` | 导出 `benchmark_v2.db`（`--ver 2`）或 `benchmark.db`（`--ver 1`）为 gzip 压缩 SQL 文件 |
+| `pgb db import-legacy` | 将旧版 `results/*.json` 幂等导入 v1 `data/benchmark.db` 并标记 `has_replay=0` |
 
 评测结束后，可以先备份数据库，再修改历史记录中的模型名。已导出的静态榜单需要重新运行 `pgb leaderboard build` 才会显示新名。
 改名时会保存原模型配置的单价。对早期版本已改名的记录，榜单在配置查不到单价时使用批次中最近保存的单价。

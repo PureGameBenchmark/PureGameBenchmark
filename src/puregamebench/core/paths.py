@@ -7,6 +7,7 @@ from importlib.resources.abc import Traversable
 import os
 from pathlib import Path
 import re
+from typing import Literal
 
 _PROJECT_NAME_RE = re.compile(r'(?m)^\s*name\s*=\s*["\']puregamebench["\']')
 
@@ -21,9 +22,12 @@ class RuntimePaths:
     custom_dir: Path
     web_dist_dir: Path | Traversable
     repo_root: Path | None = None
+    benchmark_ver: Literal[1, 2] = 1
 
     @property
     def db_path(self) -> Path:
+        if self.benchmark_ver == 2:
+            return self.data_dir / "benchmark_v2.db"
         return self.data_dir / "benchmark.db"
 
     @property
@@ -36,6 +40,8 @@ class RuntimePaths:
 
     @property
     def site_dir(self) -> Path:
+        if self.benchmark_ver == 2:
+            return self.data_dir / "site" / "v2"
         return self.data_dir / "site"
 
 
@@ -74,6 +80,7 @@ def resolve_paths(
     config: str | Path | None = None,
     data_dir: str | Path | None = None,
     custom_dir: str | Path | None = None,
+    ver: int = 1,
 ) -> RuntimePaths:
     """Resolve runtime paths for config, data outputs, suites, and web assets.
 
@@ -83,7 +90,12 @@ def resolve_paths(
       falling back to ``importlib.resources.files("puregamebench").joinpath("_bundled", ...)``
     - ``custom_dir``: explicit ``custom_dir`` -> ``<repo>/suites/custom`` (in checkout)
       -> ``<data_dir>/custom_suite``
+    - ``ver``: ``1`` (default, protecting legacy callers) -> ``benchmark.db`` / ``site/``;
+      ``2`` -> ``benchmark_v2.db`` / ``site/v2/`` while sharing ``logs/`` and ``replays/``.
     """
+    if ver not in (1, 2):
+        raise ValueError(f"Unsupported benchmark version: {ver!r}; expected 1 or 2.")
+    benchmark_ver: Literal[1, 2] = 2 if ver == 2 else 1
     cwd = Path.cwd().resolve()
     repo_root = _find_repo_root(cwd)
 
@@ -122,4 +134,5 @@ def resolve_paths(
         custom_dir=resolved_custom,
         web_dist_dir=web_dist_dir,
         repo_root=repo_root,
+        benchmark_ver=benchmark_ver,
     )

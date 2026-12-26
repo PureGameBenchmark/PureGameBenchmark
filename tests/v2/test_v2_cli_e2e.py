@@ -1,0 +1,269 @@
+"""End-to-end TDD tests for `pgb --ver 1|2` CLI routing, resume, multi-seed, and export (Ticket 07)."""
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from puregamebench import cli
+from puregamebench.core.llm_client import ChatResponse
+from puregamebench.storage.db import BenchmarkDB
+
+
+def _write_config(path: Path, model: str = "mock-v2") -> Path:
+    path.write_text(
+        f"""
+- llm_model: {model}
+  llm_base_url: https://api.example.com/v1
+  llm_auth_token: sk-test
+  llm_type: openai_completion
+  thinking: none
+""".strip()
+        + "\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def _reply(text: str) -> ChatResponse:
+    return ChatResponse(
+        tool_calls=[],
+        stop_reason="end_turn",
+        input_tokens=10,
+        output_tokens=5,
+        text=text,
+    )
+
+
+def _load_run_wrapper() -> Any:
+    repo_root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location("legacy_run_wrapper_v2", repo_root / "run.py")
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_v2_cli_rejects_eco_and_invalid_tiers_and_seeds(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg = _write_config(tmp_path / "config.yaml")
+    data_dir = tmp_path / "data"
+
+    assert cli.main(["run", "--ver", "2", "--games", "cube", "--eco", "--config", str(cfg), "--data-dir", str(data_dir)]) == 2
+    assert "--eco" in capsys.readouterr().err
+
+    assert cli.main(["run", "--ver", "2", "--games", "cube", "--tier", "easy", "--config", str(cfg), "--data-dir", str(data_dir)]) == 2
+    assert "hard" in capsys.readouterr().err.lower()
+
+    assert cli.main(["run", "--ver", "2", "--games", "cube", "--tier", "medium", "--config", str(cfg), "--data-dir", str(data_dir)]) == 2
+    assert "hard" in capsys.readouterr().err.lower()
+
+    assert cli.main(["run", "--ver", "2", "--games", "cube", "--seeds", "0", "--config", str(cfg), "--data-dir", str(data_dir)]) == 2
+    assert "--seeds" in capsys.readouterr().err
+
+
+def test_run_py_wrapper_forwards_ver_1(monkeypatch: pytest.MonkeyPatch) -> None:
+    run_mod = _load_run_wrapper()
+    forwarded: list[list[str]] = []
+    monkeypatch.setattr(run_mod, "_forward_to_pgb", lambda argv: forwarded.append(list(argv)) or 0)
+    rc = run_mod.main(["--module", "sokoban", "--no-tui"])
+    assert rc == 0
+    assert forwarded[0][:3] == ["run", "--ver", "1"]
+
+
+def test_list_games_and_verify_suite_v2(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["list-games", "--ver", "2", "--json"]) == 0
+    games_payload = json.loads(capsys.readouterr().out)
+    assert len(games_payload) == 22
+    cube = next(g for g in games_payload if g["id"] == "cube")
+    assert cube["pool"] == "core"
+    assert [lvl["level_id"] for lvl in cube["levels"]] == ["cube-hard-01", "cube-hard-04", "cube-hard-05"]
+    assert cube["budgets"] == {"max_steps_per_level": 300, "max_reflections_per_episode": 150, "plan_cap": 16}
+
+    assert cli.main(["list-games", "--ver", "2"]) == 0
+    out_txt = capsys.readouterr().out
+    assert "300" in out_txt and "150" in out_txt and "16" in out_txt
+
+    assert cli.main(["verify-suite", "--ver", "2"]) == 0
+    verify_out = capsys.readouterr().out
+    assert "66" in verify_out
+
+
+def test_e2e_v2_multiseed_interrupt_resume_leaderboard_and_dual_site_isolation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from puregamebench.suites.loader import load_suite
+    from puregamebench.core.paths import resolve_paths
+    from puregamebench.v2.adapters import translate_witness_action
+    from puregamebench.v2.protocol import select_v2_levels
+
+    cfg = _write_config(tmp_path / "config.yaml")
+    data_dir = tmp_path / "data"
+
+    # Build witness-solving <plan> replies for cube L1..L3 so real V2GameAdapter runs end-to-end.
+    paths = resolve_paths(data_dir=data_dir, ver=2)
+    cube_levels = select_v2_levels(load_suite("official", paths, games=["cube"]).puzzles_by_game["cube"])
+    plans_by_level: dict[str, list[dict[str, Any]]] = {}
+    for puz in cube_levels:
+        actions: list[dict[str, Any]] = []
+        for tc in puz.witness["tool_calls"]:
+            v2_name = translate_witness_action("cube", tc["name"])
+            toks = tc["arguments"]["moves"].split()
+            for i in range(0, len(toks), 16):
+                actions.append({"action": v2_name, "args": {"moves": " ".join(toks[i : i + 16])}})
+        plans_by_level[puz.id] = actions
+
+    seen_prompts: list[str] = []
+    call_counter = {"seed1_l2": 0, "fail_once": True}
+
+    class _MockLLM:
+        def __init__(self, _cfg: Any) -> None:
+            pass
+
+        def chat(self, messages: list[dict[str, Any]], tools: Any = None, **kwargs: Any) -> ChatResponse:
+            assert tools is None
+            user_txt = messages[1]["content"]
+            seen_prompts.append(user_txt)
+            # Determine level index from progress header
+            if "Level 1/3" in user_txt:
+                puz = cube_levels[0]
+                return _reply(
+                    f"<meta>solve L1</meta><add>Cube turns change visible faces</add>"
+                    f"<plan>{json.dumps(plans_by_level[puz.id])}</plan>"
+                )
+            if "Level 2/3" in user_txt:
+                call_counter["seed1_l2"] += 1
+                # Inject an api_error on the second episode's L2 to verify resume from checkpoint.
+                if call_counter["seed1_l2"] == 2 and call_counter["fail_once"]:
+                    call_counter["fail_once"] = False
+                    raise RuntimeError("transient network drop")
+                puz = cube_levels[1]
+                return _reply(
+                    f"<meta>solve L2</meta><keep/>"
+                    f"<plan>{json.dumps(plans_by_level[puz.id])}</plan>"
+                )
+            puz = cube_levels[2]
+            return _reply(
+                f"<meta>solve L3</meta><keep/>"
+                f"<plan>{json.dumps(plans_by_level[puz.id])}</plan>"
+            )
+
+    monkeypatch.setattr(cli, "LLMClient", _MockLLM)
+
+    # First run: seed 0 completes, seed 1 errors on L2 after checkpointing L1.
+    rc1 = cli.main(
+        [
+            "run",
+            "--ver",
+            "2",
+            "--games",
+            "cube",
+            "--seeds",
+            "2",
+            "--concurrency",
+            "1",
+            "--display",
+            "none",
+            "--quiet",
+            "--config",
+            str(cfg),
+            "--data-dir",
+            str(data_dir),
+        ]
+    )
+    err1 = capsys.readouterr().err
+    assert rc1 == 1
+    assert "pgb run --ver 2 --resume " in err1
+    batch_id = err1.split("pgb run --ver 2 --resume ", 1)[1].split()[0]
+
+    # Resume: seed 0 skipped, seed 1 resumes at L2 with carried rule from L1.
+    prompts_before_resume = len(seen_prompts)
+    rc2 = cli.main(
+        [
+            "run",
+            "--ver",
+            "2",
+            "--resume",
+            batch_id,
+            "--concurrency",
+            "1",
+            "--display",
+            "none",
+            "--quiet",
+            "--config",
+            str(cfg),
+            "--data-dir",
+            str(data_dir),
+        ]
+    )
+    assert rc2 == 0
+    resumed_prompts = seen_prompts[prompts_before_resume:]
+    assert len(resumed_prompts) == 2  # L2 and L3 only for seed 1
+    assert "Level 2/3" in resumed_prompts[0]
+    assert "[carried] Cube turns change visible faces" in resumed_prompts[0]
+
+    # Verify DB isolation (benchmark_v2.db created; v1 benchmark.db untouched) and shared logs/replays
+    assert (data_dir / "benchmark_v2.db").is_file()
+    assert not (data_dir / "benchmark.db").exists()
+    assert list((data_dir / "logs").glob("v2_*.jsonl"))
+    assert list((data_dir / "replays").glob("v2_*.json"))
+
+    # leaderboard show --ver 2 (JSON + text)
+    assert cli.main(["leaderboard", "show", "--ver", "2", "--json", "--data-dir", str(data_dir)]) == 0
+    lb_json = json.loads(capsys.readouterr().out)
+    assert lb_json["benchmark_version"] == 2
+    assert len(lb_json["partial_leaderboard"]) == 1
+    entry = lb_json["partial_leaderboard"][0]
+    assert entry["seeds_count"] == 2
+    assert entry["oae_std"] == 0.0
+    assert entry["games"]["cube"]["oae_score"] == 100.0
+
+    assert cli.main(["leaderboard", "show", "--ver", "2", "--data-dir", str(data_dir)]) == 0
+    lb_txt = capsys.readouterr().out
+    assert "OAE" in lb_txt and "mock-v2" in lb_txt
+
+    # leaderboard build --ver 2 -> data/site/v2/
+    assert cli.main(["leaderboard", "build", "--ver", "2", "--data-dir", str(data_dir)]) == 0
+    v2_index_path = data_dir / "site" / "v2" / "data" / "index.json"
+    assert v2_index_path.is_file()
+    v2_index = json.loads(v2_index_path.read_text(encoding="utf-8"))
+    assert v2_index["benchmark_version"] == 2
+    assert "opt_in_leaderboard" in v2_index["official"]
+    assert "opt_in_game_ids" in v2_index["official"]
+    assert all("level_index" in a and "oae_efficiency" in a and "seed" in a for a in v2_index["attempts_index"])
+    exported_replay = next((data_dir / "site" / "v2" / "data" / "replays").glob("v2_*.json"))
+    replay_obj = json.loads(exported_replay.read_text(encoding="utf-8"))
+    assert replay_obj["reflections"][0]["call_idx"] == replay_obj["turns"][0]["turn_idx"] == 1
+
+    # Seed a legacy v1 DB row and verify `--suite legacy` routes to v1 DB even without `--ver 1`
+    with BenchmarkDB(data_dir / "benchmark.db") as v1_db:
+        v1_db.upsert_batch("legacy-b1", suite_type="legacy", suite_id="legacy", games=["cube"], status="complete")
+        v1_db.upsert_run(
+            "legacy-r1",
+            batch_id="legacy-b1",
+            game_id="cube",
+            model="legacy-model",
+            llm_type="openai_completion",
+            thinking="none",
+            suite_type="legacy",
+            suite_id="legacy",
+            suite_version="legacy",
+            rules_version="1.0",
+            game_file_hash="h",
+            suite_manifest_hash="m",
+            expected_count=1,
+            is_complete=True,
+            started_at="2026-01-01T00:00:00.000Z",
+            finished_at="2026-01-01T00:01:00.000Z",
+            status="complete",
+            passed_count=1,
+            total_count=1,
+            weighted_score=1.0,
+            max_weighted_score=1.0,
+        )
+    assert cli.main(["leaderboard", "show", "--suite", "legacy", "--data-dir", str(data_dir)]) == 0
+    assert "legacy-model" in capsys.readouterr().out

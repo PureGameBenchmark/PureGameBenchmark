@@ -1,0 +1,717 @@
+"""Semi-implicit WitnessBench adapter wrapping all 22 v1 game plugins without modifying them."""
+from __future__ import annotations
+
+from collections.abc import Sequence
+import copy
+from dataclasses import replace
+import json
+import re
+from typing import Any
+
+from rich.text import Text
+
+from puregamebench.core.protocol import (
+    GameInstance,
+    GamePlugin,
+    PuzzleSpec,
+    StepBudget,
+    StepOutcome,
+    TerminalReason,
+)
+from puregamebench.v2.protocol import (
+    V2_MAX_STEPS_PER_LEVEL,
+    V2_PLAN_CAP,
+    AtomicStepResult,
+    PlanAction,
+    PlanExecutionResult,
+)
+
+# Maps (game_id, v1_tool_name) -> neutral v2 action name.
+_V1_TO_V2_ACTION: dict[tuple[str, str], str] = {
+    ("freecell", "auto_move_foundations"): "auto_sweep",
+    ("dominosa", "place_domino"): "place_pair",
+    ("dominosa", "remove_domino"): "remove_pair",
+    ("bridges", "set_bridge"): "set_link",
+    ("guess", "guess"): "propose",
+    ("blackbox", "toggle_guess"): "toggle_mark",
+}
+
+_V2_TO_V1_ACTION: dict[tuple[str, str], str] = {
+    (gid, v2_name): v1_name for (gid, v1_name), v2_name in _V1_TO_V2_ACTION.items()
+}
+
+_LEGACY_RESET_TOOLS: frozenset[str] = frozenset({"restart", "clear_board"})
+
+_RESET_SCHEMA: dict[str, Any] = {
+    "name": "reset",
+    "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": False,
+    },
+}
+
+_INTERNAL_BUDGET_LIMIT = 999_999
+_BLACKBOX_MAX_RAYS = 32
+
+_CATEGORY_A: frozenset[str] = frozenset(
+    {"sokoban", "cube", "klotski", "pegs", "atomix", "rush_hour", "baba_is_you"}
+)
+_CATEGORY_B: frozenset[str] = frozenset(
+    {"sudoku", "bridges", "dominosa", "loopy", "flip", "pattern", "kakuro", "yinyang", "freecell"}
+)
+_SUBMISSION_GAMES: frozenset[str] = frozenset({"blackbox", "bridge_lab", "tangram", "guess"})
+
+# Batch array argument keys sliced to the remaining per-plan step cap.
+_BATCH_ARG_KEYS: dict[tuple[str, str], str] = {
+    ("atomix", "slide"): "moves",
+    ("blackbox", "fire"): "ports",
+    ("bridges", "set_bridge"): "bridges",
+    ("dominosa", "place_domino"): "pairs",
+    ("dominosa", "remove_domino"): "pairs",
+    ("flip", "press"): "cells",
+    ("freecell", "move"): "moves",
+    ("kakuro", "set_cells"): "edits",
+    ("loopy", "set_edges"): "edges",
+    ("marble_run", "place_blocks"): "blocks",
+    ("marble_run", "remove_blocks"): "cells",
+    ("minesweeper", "reveal"): "cells",
+    ("minesweeper", "flag"): "cells",
+    ("minesweeper", "unflag"): "cells",
+    ("pattern", "set_cells"): "cells",
+    ("pegs", "jump"): "moves",
+    ("rush_hour", "move"): "moves",
+    ("sudoku", "set_cells"): "moves",
+    ("sudoku", "clear_cells"): "cells",
+    ("tangram", "place"): "pieces",
+    ("tangram", "remove"): "ids",
+    ("yinyang", "set_cells"): "edits",
+}
+
+_BRIDGE_LAB_STRIP_KEYS: frozenset[str] = frozenset(
+    {"title", "rules", "description", "notes", "version"}
+)
+
+_COMPONENT_COUNT_RE = re.compile(r"\s*\(\d+\s+components?\)")
+_GOAL_WORD_RE = re.compile(r"\bgoal\b", re.IGNORECASE)
+_YINYANG_GIVENS_RE = re.compile(r"givens:\s*\d+,\s*")
+_TANG_SUBMITS_RE = re.compile(r"\s*\|\s*Submits:\s*\d+/\d+")
+_BB_FIRE_LINE_RE = re.compile(r"^-\s+[TBLR]\d+\s+->\s+.*$", re.MULTILINE)
+
+
+def translate_witness_action(game_id: str, v1_tool_name: str) -> str:
+    """Translate a v1 tool name into its neutral v2 action alias."""
+    if v1_tool_name in _LEGACY_RESET_TOOLS:
+        return "reset"
+    return _V1_TO_V2_ACTION.get((game_id, v1_tool_name), v1_tool_name)
+
+
+def _strip_descriptions(obj: Any) -> Any:
+    if isinstance(obj, dict):
+        return {k: _strip_descriptions(v) for k, v in obj.items() if k != "description"}
+    if isinstance(obj, list):
+        return [_strip_descriptions(v) for v in obj]
+    return obj
+
+
+def _strip_bridge_lab_problem(obj: Any) -> Any:
+    if isinstance(obj, dict):
+        return {
+            k: _strip_bridge_lab_problem(v)
+            for k, v in obj.items()
+            if k not in _BRIDGE_LAB_STRIP_KEYS
+            and not (k in {"kind", "task"} and isinstance(v, str) and v in {"drawbridge", "bridge", "bridge-lab"})
+        }
+    if isinstance(obj, list):
+        return [_strip_bridge_lab_problem(v) for v in obj]
+    return obj
+
+
+def _fold_guess_ascii(ascii_text: str) -> str:
+    lines = ascii_text.splitlines()
+    out: list[str] = []
+    emitted_empty = False
+    for line in lines:
+        if line.startswith("| ") and " | - " in line and ". " in line:
+            if not emitted_empty:
+                out.append(line)
+                emitted_empty = True
+            continue
+        out.append(line)
+    return "\n".join(out)
+
+
+def _tangram_piece_specs() -> str:
+    from puregamebench.games.tangram.engine import BASE_PIECES, format_qsqrt2
+
+    parts: list[str] = []
+    for pid, verts in BASE_PIECES.items():
+        pts = [(format_qsqrt2(x), format_qsqrt2(y)) for x, y in verts]
+        parts.append(f"{pid}={pts}")
+    return "Primitives: " + "; ".join(parts)
+
+
+def _format_marble_run_spec(payload: dict[str, Any]) -> str:
+    rows = payload["rows"]
+    cols = payload["cols"]
+    layers = payload["layers"]
+    inv = payload["inventory"]
+    inv_str = ", ".join(f"{k}={v}" for k, v in inv.items())
+    return f"Grid: {rows}x{cols}x{layers} | Inventory: {inv_str}"
+
+
+def _sanitize_ascii(game_id: str, ascii_text: str, payload: dict[str, Any]) -> str:
+    if game_id == "guess":
+        return _fold_guess_ascii(ascii_text)
+
+    if game_id == "freecell":
+        return ascii_text.replace("Foundations:", "Targets:")
+
+    if game_id == "atomix":
+        return ascii_text.replace(
+            "Target Pattern (fixed orientation, any valid floor translation):",
+            "Target Pattern:",
+        )
+
+    if game_id == "flip":
+        return "\n".join(
+            ln
+            for ln in ascii_text.splitlines()
+            if not ln.lstrip().startswith("Legend:") and "Goal:" not in ln
+        )
+
+    if game_id == "pegs":
+        return "\n".join(
+            ln
+            for ln in ascii_text.splitlines()
+            if not ln.lstrip().startswith(("Legend:", "Goal:"))
+        )
+
+    if game_id == "kakuro":
+        out: list[str] = []
+        for ln in ascii_text.splitlines():
+            if ln.startswith("Unsatisfied runs"):
+                break
+            out.append(ln)
+        return "\n".join(out)
+
+    if game_id == "yinyang":
+        out = []
+        for ln in ascii_text.splitlines():
+            if ln.startswith("2x2 violations"):
+                continue
+            if ln.startswith("Filled:"):
+                ln = _COMPONENT_COUNT_RE.sub("", ln)
+                ln = _YINYANG_GIVENS_RE.sub("", ln)
+            out.append(ln)
+        return "\n".join(out)
+
+    if game_id == "minesweeper":
+        return "\n".join(
+            ln for ln in ascii_text.splitlines() if "mine" not in ln.lower()
+        )
+
+    if game_id == "baba_is_you":
+        out = []
+        for ln in ascii_text.splitlines():
+            if ln.startswith("Active Rules:"):
+                break
+            out.append(ln)
+        return "\n".join(out)
+
+    if game_id == "marble_run":
+        out = [_format_marble_run_spec(payload)]
+        for ln in ascii_text.splitlines():
+            if ln.startswith("Start:") and "Goal:" in ln:
+                ln = ln.replace("Goal:", "End:").replace("Max momentum:", "Limit:")
+            elif ln.startswith(("Last simulate:", "Trace:")):
+                ln = _GOAL_WORD_RE.sub("end", ln)
+            out.append(ln)
+        return "\n".join(out)
+
+    if game_id == "tangram":
+        out = []
+        for ln in ascii_text.splitlines():
+            ln = _TANG_SUBMITS_RE.sub("", ln)
+            if ln.startswith("Legend:"):
+                ln = ln.replace("Legend:", "Symbols:", 1)
+            out.append(ln)
+        out.append(_tangram_piece_specs())
+        return "\n".join(out)
+
+    if game_id == "blackbox":
+        n = payload["atom_count"]
+        rows = payload["rows"]
+        cols = payload["cols"]
+        return (
+            f"{ascii_text}\n"
+            f"Submit count: {n} distinct [r, c] coordinates on {rows}x{cols} grid."
+        )
+
+    if game_id == "bridge_lab":
+        out = []
+        for ln in ascii_text.splitlines():
+            if ln.startswith(("Stress ratio:", "FAILED CHECK:", "PASSED:", "INVALID DESIGN:")):
+                continue
+            if "| Span:" in ln:
+                span_part = ln[ln.index("Span:") :]
+                span_part = re.sub(r"\s*\|\s*Attempts:\s*\d+/\d+", "", span_part)
+                out.append(span_part)
+                continue
+            ln = re.sub(r"\s*\|\s*Attempts:\s*\d+/\d+", "", ln)
+            out.append(ln)
+        clean_spec = _strip_bridge_lab_problem(payload["problem"])
+        out.append(json.dumps(clean_spec, ensure_ascii=False))
+        return "\n".join(out)
+
+    return ascii_text
+
+
+def _slice_action(
+    game_id: str,
+    v1_name: str,
+    args: dict[str, Any],
+    rem: int,
+    cap: int,
+) -> tuple[list[dict[str, Any]], bool, str | None]:
+    """Expand or slice one tool action so it cannot exceed ``rem`` atomic steps."""
+    # Sequence-string games: execute one elementary token per call.
+    if game_id in ("sokoban", "baba_is_you") and v1_name == "move":
+        raw = args.get("moves")
+        if isinstance(raw, str) and raw:
+            if len(raw) > rem:
+                msg = f"Plan truncated at step cap {cap}: dropped {len(raw) - rem} move(s)."
+                return ([{"moves": ch} for ch in raw[:rem]], True, msg)
+            return ([{"moves": ch} for ch in raw], False, None)
+        return ([dict(args)], False, None)
+
+    if game_id == "cube" and v1_name == "apply_moves":
+        raw = args.get("moves")
+        if isinstance(raw, str) and raw.strip():
+            tokens = raw.split()
+            if len(tokens) > rem:
+                msg = f"Plan truncated at step cap {cap}: dropped {len(tokens) - rem} move(s)."
+                return ([{"moves": tok} for tok in tokens[:rem]], True, msg)
+            return ([{"moves": tok} for tok in tokens], False, None)
+        return ([dict(args)], False, None)
+
+    # klotski: expand multi-cell `steps` into 1-cell slides so `steps=20` cannot bypass `rem`.
+    if game_id == "klotski" and v1_name == "move":
+        raw_moves = args.get("moves")
+        if isinstance(raw_moves, list) and raw_moves:
+            expanded: list[dict[str, Any]] = []
+            for entry in raw_moves:
+                if (
+                    isinstance(entry, dict)
+                    and isinstance(entry.get("steps"), int)
+                    and not isinstance(entry.get("steps"), bool)
+                    and entry["steps"] > 1
+                ):
+                    for _ in range(entry["steps"]):
+                        expanded.append({**entry, "steps": 1})
+                else:
+                    expanded.append(entry)
+            if len(expanded) > rem:
+                msg = f"Plan truncated at step cap {cap}: dropped {len(expanded) - rem} item(s)."
+                return ([{"moves": expanded[:rem]}], True, msg)
+            return ([{"moves": expanded}], False, None)
+        return ([dict(args)], False, None)
+
+    batch_key = _BATCH_ARG_KEYS.get((game_id, v1_name))
+    if batch_key is not None:
+        items = args.get(batch_key)
+        if isinstance(items, list) and len(items) > rem:
+            msg = f"Plan truncated at step cap {cap}: dropped {len(items) - rem} item(s)."
+            sliced_args = dict(args)
+            sliced_args[batch_key] = items[:rem]
+            return ([sliced_args], True, msg)
+
+    return ([dict(args)], False, None)
+
+
+class V2GameAdapter:
+    """Wraps a single v1 (GamePlugin, PuzzleSpec) session with the v2 V2EnvAdapter contract."""
+
+    def __init__(self, plugin: GamePlugin, puzzle: PuzzleSpec) -> None:
+        self._plugin = plugin
+        self._puzzle = puzzle
+        self.game_id = plugin.meta.id
+        self._inst = self._make_instance()
+        self._state_dirty = False
+
+    def _make_instance(self) -> GameInstance:
+        effective_puzzle = self._puzzle
+        if self.game_id == "guess":
+            payload = copy.deepcopy(self._puzzle.payload)
+            payload["max_guesses"] = V2_MAX_STEPS_PER_LEVEL
+            effective_puzzle = replace(self._puzzle, payload=payload)
+        elif self.game_id == "blackbox":
+            payload = copy.deepcopy(self._puzzle.payload)
+            payload["max_rays"] = _BLACKBOX_MAX_RAYS
+            effective_puzzle = replace(self._puzzle, payload=payload)
+
+        inst = self._plugin.create_instance(effective_puzzle)
+        if self.game_id == "bridge_lab":
+            inst._limits = replace(
+                inst._limits,
+                max_steps=V2_MAX_STEPS_PER_LEVEL,
+                max_tool_calls=V2_MAX_STEPS_PER_LEVEL,
+            )
+        elif self.game_id == "tangram":
+            inst._game.max_submits = V2_MAX_STEPS_PER_LEVEL
+        return inst
+
+    def _resolve_v1_tool_name(self, v2_action: str) -> str | None:
+        if (self.game_id, v2_action) in _V2_TO_V1_ACTION:
+            return _V2_TO_V1_ACTION[(self.game_id, v2_action)]
+        if (self.game_id, v2_action) in _V1_TO_V2_ACTION or v2_action in _LEGACY_RESET_TOOLS:
+            return None
+        return v2_action
+
+    def action_schemas(self) -> list[dict[str, Any]]:
+        """Return pure-syntax action schemas stripped of descriptions and rule text."""
+        schemas: list[dict[str, Any]] = []
+        for tool in self._inst.tools():
+            v1_name = str(tool["name"])
+            if v1_name in _LEGACY_RESET_TOOLS:
+                continue
+            v2_name = _V1_TO_V2_ACTION.get((self.game_id, v1_name), v1_name)
+            params = _strip_descriptions(
+                tool.get("parameters", {"type": "object", "properties": {}})
+            )
+            schemas.append({"name": v2_name, "parameters": params})
+        schemas.append({"name": _RESET_SCHEMA["name"], "parameters": dict(_RESET_SCHEMA["parameters"])})
+        return schemas
+
+    def render_neutral_state(self) -> str:
+        return _sanitize_ascii(self.game_id, self._inst.render_ascii(), self._puzzle.payload)
+
+    def render_neutral_rich(self) -> Text:
+        return Text(self.render_neutral_state())
+
+    def snapshot(self, reveal_secret: bool = False) -> dict[str, Any]:
+        return self._inst.snapshot(reveal_secret=reveal_secret)
+
+    def public_secret_truth(self) -> dict[str, Any] | None:
+        return self._inst.public_secret_truth()
+
+    def _replay_blackbox_state(
+        self, fired_ports: list[str], marks: set[tuple[int, int]]
+    ) -> None:
+        """Rebuild blackbox after a failed submit and silently restore fired ports and marks."""
+        self._inst = self._make_instance()
+        budget = StepBudget(
+            remaining_steps=_INTERNAL_BUDGET_LIMIT,
+            remaining_calls=_INTERNAL_BUDGET_LIMIT,
+            max_batch_size=V2_PLAN_CAP,
+        )
+        for i in range(0, len(fired_ports), V2_PLAN_CAP):
+            self._inst.apply_tool_call(
+                "fire", {"ports": fired_ports[i : i + V2_PLAN_CAP]}, budget
+            )
+        for r, c in sorted(marks):
+            self._inst.apply_tool_call("toggle_guess", {"r": r, "c": c}, budget)
+
+    def _format_feedback(
+        self,
+        v1_name: str,
+        outcome: StepOutcome,
+        *,
+        changed: bool,
+        solved: bool,
+    ) -> str:
+        if solved:
+            if self.game_id == "guess":
+                b = int(outcome.extra_metrics.get("black", 0))
+                w = int(outcome.extra_metrics.get("white", 0))
+                return f"SOLVED (exact={b}, partial={w})\n{self.render_neutral_state()}"
+            if self.game_id == "bridge_lab":
+                cost = float(outcome.extra_metrics.get("cost", 0.0))
+                return f"SOLVED (cost={cost:.2f})\n{self.render_neutral_state()}"
+            return f"SOLVED\n{self.render_neutral_state()}"
+
+        if self.game_id in _CATEGORY_A:
+            if not outcome.valid or not changed:
+                return f"REJECTED (no state change)\n{self.render_neutral_state()}"
+            return f"OK (moved)\n{self.render_neutral_state()}"
+
+        if self.game_id in _CATEGORY_B:
+            if not outcome.valid:
+                return f"REJECTED\n{self.render_neutral_state()}"
+            if self.game_id == "freecell" and v1_name == "auto_move_foundations":
+                return f"OK ({outcome.steps_delta} moved)\n{self.render_neutral_state()}"
+            return f"OK\n{self.render_neutral_state()}"
+
+        if self.game_id == "minesweeper":
+            prefix = "OK" if outcome.valid else "REJECTED"
+            return f"{prefix}\n{self.render_neutral_state()}"
+
+        if self.game_id == "guess":
+            if not outcome.valid:
+                return f"REJECTED\n{self.render_neutral_state()}"
+            b = int(outcome.extra_metrics.get("black", 0))
+            w = int(outcome.extra_metrics.get("white", 0))
+            return f"RESULT: exact={b}, partial={w}\n{self.render_neutral_state()}"
+
+        if self.game_id == "blackbox":
+            if not outcome.valid:
+                return f"REJECTED\n{self.render_neutral_state()}"
+            if v1_name == "fire":
+                lines = _BB_FIRE_LINE_RE.findall(outcome.feedback)
+                header = "\n".join(lines) if lines else "OK"
+                return f"{header}\n{self.render_neutral_state()}"
+            if v1_name == "submit":
+                return f"SUBMIT_REJECTED\n{self.render_neutral_state()}"
+            return f"OK\n{self.render_neutral_state()}"
+
+        if self.game_id == "bridge_lab":
+            if not outcome.valid:
+                return f"REJECTED\n{self.render_neutral_state()}"
+            return self._format_bridge_lab_failure()
+
+        if self.game_id == "tangram":
+            if not outcome.valid:
+                return f"REJECTED\n{self.render_neutral_state()}"
+            if v1_name == "submit":
+                hint = outcome.frames[-1].get("anim_hint", {}) if outcome.frames else {}
+                missing = hint.get("missing", [])
+                overlaps = bool(hint.get("overlaps"))
+                oob = hint.get("out_of_bounds", [])
+                area_diff = hint.get("area_diff", "?")
+                return (
+                    f"SUBMIT_REJECTED (missing={missing}, overlap={overlaps}, "
+                    f"out_of_bounds={oob}, area_diff={area_diff})\n"
+                    f"{self.render_neutral_state()}"
+                )
+            return f"OK\n{self.render_neutral_state()}"
+
+        if self.game_id == "marble_run":
+            if not outcome.valid:
+                return f"REJECTED\n{self.render_neutral_state()}"
+            if v1_name == "simulate":
+                sim = self._inst._game.last_sim
+                if sim is None:
+                    return f"SUBMIT_REJECTED\n{self.render_neutral_state()}"
+                reason = _GOAL_WORD_RE.sub("end", str(sim.reason))
+                path = [[s.r, s.c, s.z] for s in sim.path]
+                return (
+                    f"SIMULATION_STOPPED (reason={reason}, stop={list(sim.stop_voxel)}, "
+                    f"face={sim.stop_face}, momentum={sim.final_momentum}, "
+                    f"path={path})\n{self.render_neutral_state()}"
+                )
+            return f"OK\n{self.render_neutral_state()}"
+
+        prefix = "OK" if outcome.valid else "REJECTED"
+        return f"{prefix}\n{self.render_neutral_state()}"
+
+    def _format_bridge_lab_failure(self) -> str:
+        res = self._inst._last_result
+        if res is None or not res.valid:
+            return f"SUBMIT_REJECTED (invalid design)\n{self.render_neutral_state()}"
+        cost = float(res.cost)
+        ff = res.first_failure or {}
+        lim = ff.get("limit") or {}
+        if lim:
+            kind = lim.get("kind", "limit")
+            mid = lim.get("id", "unknown")
+            ratio = float(lim.get("ratio", 0.0))
+            val = float(lim.get("value", 0.0))
+            cap = float(lim.get("capacity", 0.0))
+            front_m = float(ff.get("front_m", 0.0))
+            return (
+                f"SUBMIT_REJECTED (cost={cost:.2f}, kind={kind}, id={mid}, "
+                f"ratio={ratio:.4f}, value={val:.4g}, capacity={cap:.4g}, "
+                f"front_m={front_m:.2f})\n{self.render_neutral_state()}"
+            )
+        return f"SUBMIT_REJECTED (cost={cost:.2f})\n{self.render_neutral_state()}"
+
+    def _is_fatal_reset(self, outcome: StepOutcome) -> bool:
+        if outcome.chance_reset:
+            return True
+        if self.game_id in _SUBMISSION_GAMES:
+            return False
+        return outcome.terminal in {
+            TerminalReason.DEADLOCK,
+            TerminalReason.FAILED_FINAL_ATTEMPT,
+            TerminalReason.OUT_OF_CHANCES,
+        }
+
+    def execute_plan(
+        self,
+        actions: Sequence[PlanAction],
+        remaining_level_steps: int,
+    ) -> PlanExecutionResult:
+        cap = max(0, min(V2_PLAN_CAP, int(remaining_level_steps)))
+        result = PlanExecutionResult()
+        if cap == 0:
+            if actions:
+                result.truncated = True
+                result.notices.append("Plan truncated: 0 remaining steps in level budget.")
+            return result
+
+        allowed_names = {s["name"] for s in self.action_schemas()}
+        for item in actions:
+            rem = cap - result.steps_consumed
+            if rem <= 0:
+                result.truncated = True
+                result.notices.append(f"Plan truncated at step cap {cap}.")
+                break
+
+            if item.action == "reset":
+                step = self._apply_reset()
+                result.steps.append(step)
+                result.steps_consumed += step.steps_delta
+                continue
+
+            v1_name = self._resolve_v1_tool_name(item.action)
+            if v1_name is None or item.action not in allowed_names:
+                step = AtomicStepResult(
+                    action=item.action,
+                    args=dict(item.args),
+                    feedback=f"REJECTED: unknown action {item.action!r}",
+                    steps_delta=1,
+                    valid=False,
+                    state_changed=False,
+                    frames=[self.snapshot(False)],
+                    action_label=f"unknown({item.action})",
+                )
+                result.steps.append(step)
+                result.steps_consumed += 1
+                continue
+
+            sub_args_list, was_truncated, trunc_notice = _slice_action(
+                self.game_id, v1_name, dict(item.args), rem, cap
+            )
+            if was_truncated:
+                result.truncated = True
+                if trunc_notice:
+                    result.notices.append(trunc_notice)
+
+            stop_plan = False
+            for sub_args in sub_args_list:
+                rem = cap - result.steps_consumed
+                if rem <= 0:
+                    result.truncated = True
+                    result.notices.append(f"Plan truncated at step cap {cap}.")
+                    stop_plan = True
+                    break
+
+                budget_steps = (
+                    rem
+                    if (self.game_id == "freecell" and v1_name == "auto_move_foundations")
+                    else _INTERNAL_BUDGET_LIMIT
+                )
+                budget = StepBudget(
+                    remaining_steps=budget_steps,
+                    remaining_calls=_INTERNAL_BUDGET_LIMIT,
+                    max_batch_size=V2_PLAN_CAP,
+                )
+                before_ascii = self._inst.render_ascii()
+                outcome = self._inst.apply_tool_call(v1_name, sub_args, budget)
+                cost = max(1, int(outcome.steps_delta))
+                frames = list(outcome.frames) or [self.snapshot(False)]
+                solved = outcome.terminal == TerminalReason.SOLVED
+
+                if self._is_fatal_reset(outcome):
+                    hit_coord = outcome.extra_metrics.get("hit_mine")
+                    self._inst = self._make_instance()
+                    self._state_dirty = False
+                    if self.game_id == "minesweeper" and hit_coord is not None:
+                        fb = (
+                            f"TRIGGERED at ({hit_coord[0]}, {hit_coord[1]})\n"
+                            "STATE_RESET: board returned to initial state"
+                        )
+                    else:
+                        fb = "STATE_RESET: board returned to initial state"
+                    step = AtomicStepResult(
+                        action=item.action,
+                        args=sub_args,
+                        feedback=fb,
+                        steps_delta=cost,
+                        valid=outcome.valid,
+                        state_changed=True,
+                        auto_reset=True,
+                        solved=False,
+                        frames=frames,
+                        action_label=outcome.action_label,
+                        extra_metrics=dict(outcome.extra_metrics),
+                    )
+                    result.steps.append(step)
+                    result.steps_consumed += cost
+                    result.auto_reset = True
+                    stop_plan = True
+                    break
+
+                if (
+                    self.game_id == "blackbox"
+                    and v1_name == "submit"
+                    and not solved
+                    and outcome.terminal == TerminalReason.FAILED_FINAL_ATTEMPT
+                ):
+                    fired_ports = [rec["port"] for rec in self._inst._game._fired_rays]
+                    marks = set(self._inst._game._guesses)
+                    self._replay_blackbox_state(fired_ports, marks)
+                    self._state_dirty = bool(fired_ports or marks)
+
+                after_ascii = self._inst.render_ascii()
+                changed = (after_ascii != before_ascii) or (
+                    self.game_id == "bridge_lab" and outcome.valid and outcome.steps_delta > 0
+                )
+                if changed:
+                    self._state_dirty = True
+
+                fb = self._format_feedback(
+                    v1_name, outcome, changed=changed, solved=solved
+                )
+                step = AtomicStepResult(
+                    action=item.action,
+                    args=sub_args,
+                    feedback=fb,
+                    steps_delta=cost,
+                    valid=outcome.valid,
+                    state_changed=changed,
+                    solved=solved,
+                    frames=frames,
+                    action_label=outcome.action_label,
+                    extra_metrics=dict(outcome.extra_metrics),
+                )
+                result.steps.append(step)
+                result.steps_consumed += cost
+                if solved:
+                    result.solved = True
+                    stop_plan = True
+                    break
+
+            if stop_plan:
+                break
+
+        return result
+
+    def _apply_reset(self) -> AtomicStepResult:
+        if not self._state_dirty:
+            return AtomicStepResult(
+                action="reset",
+                args={},
+                feedback="NOOP_RESET: board is already at initial state",
+                steps_delta=1,
+                valid=True,
+                state_changed=False,
+                noop_reset=True,
+                frames=[self.snapshot(False)],
+                action_label="reset(noop)",
+            )
+        self._inst = self._make_instance()
+        self._state_dirty = False
+        return AtomicStepResult(
+            action="reset",
+            args={},
+            feedback="STATE_RESET: board returned to initial state",
+            steps_delta=1,
+            valid=True,
+            state_changed=True,
+            frames=[self.snapshot(False)],
+            action_label="reset",
+        )
+
+
+__all__ = ["V2GameAdapter", "translate_witness_action"]
