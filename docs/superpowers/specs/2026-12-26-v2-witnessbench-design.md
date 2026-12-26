@@ -62,7 +62,7 @@
 | `pgb leaderboard backup / rename` | 操作 `benchmark.db` | 操作 `benchmark_v2.db` |
 | `pgb verify-suite` | 校验 v1 `suites/official/*.json` 与 `manifest.json` | 校验 v1 套件完整性的同时，校验 `suites/official/v2_ref_steps.json` 中 66 题 ID、`S_opt` 与正整数约束 |
 
-> 约束：`pgb run --ver 2 --eco` 立即以退出码 2 报错退出，提示 v2 隐式规则模式下禁用 `--eco`。`pgb run --ver 2 --tier ...` 仅允许 `hard` 或省略（若显式传入 `easy`/`medium` 报错提示 v2 仅保留最难 3 关）。
+> 约束：`pgb run --ver 2 --eco` 立即以退出码 2 报错退出，提示 v2 隐式规则模式下禁用 `--eco`。`pgb run --ver 2 --tier ...` 仅允许 `hard` 或省略（若显式传入 `easy`/`medium` 报错提示 v2 仅保留最难 3 关）。`pgb leaderboard show --suite legacy` 固定路由读取 v1 `benchmark.db`（与 `pgb db import-legacy` 保持一致）；仓库根 `run.py` 旧版兼容包装器固定转发 `--ver 1`。
 
 ---
 
@@ -71,7 +71,7 @@
 ### 3.1 选关规则与冻结清单
 
 - **选关算法**：对每个游戏读取 `suites/official/<game_id>.json` 中 `tier == "hard"` 的 5 道题，按 `(float(difficulty_metrics["primary"]), id)` **降序取前 3 题**作为该游戏最难 3 关；随后将这 3 题按 `(float(difficulty_metrics["primary"]), id)` **升序排列为 `L1 → L2 → L3`**（由浅入深串行闯关，OAE 权重依次为 `1, 2, 3`，权重和为 `6`）。
-- **旁路冻结文件**：新建 `suites/official/v2_ref_steps.json`（与 `manifest.json` 同级，绝不修改任何现有 `.json`），记录 `schema_version = 1`、`v2_suite_version = "v2.0"`、每个游戏的 `levels: [{index, level_id, puzzle_hash, primary, ref_steps, ref_method}]` 及整个文件的校验摘要。
+- **旁路冻结文件**：新建 `suites/official/v2_ref_steps.json`（与 `manifest.json` 同级，绝不修改任何现有 `.json`），记录 `schema_version = 1`、`v2_suite_version = "v2.0"` 及每个游戏的 `levels: [{index, level_id, puzzle_hash, primary, ref_steps, ref_method}]`（完整性由外部联合 SHA-256 与逐题 `puzzle_hash` 校验，不设文件内部自指校验和）。
 
 以下为全部 22 个游戏的精确冻结关卡清单（已基于现有 `suites/official/*.json` 核实；表中 `hard-XX` 为官方完整 `level_id = "<game_id>-hard-XX"` 的简写，`v2_ref_steps.json` 存储完整 `level_id`）：
 
@@ -104,7 +104,7 @@
 为避免“作弊直猜 `S_opt=1`”导致评分失真，由独立模块 `src/puregamebench/v2/baselines.py` 生成并冻结 `v2_ref_steps.json`（冻结前全部 66 关须经 `V2GameAdapter` 实测回放校验）：
 1. **`guess`（6 槽 8 色可重复，全空间 $8^6 = 262,144$）**：确定性最大香农熵候选集求解器。首猜固定规范模式 `colors[:2]*2 + colors[2:4]`（6 槽 8 色可重复时为 `[R, R, G, G, B, Y]`；不可重复时为 `colors[:length]`）；每轮精确过滤剩余合法候选集 $C$，从 $C$（当 $|C| > 2000$ 时取确定性等步长子集 `C[::max(1, len(C)//2000)][:2000]` 评估分桶熵，避免首轮 $O(|C|^2)$ 爆炸）中选择反馈分桶香农熵最大的猜测（字典序最小平局决胜），直至精确命中，记录步数写入 `v2_ref_steps.json`。
 2. **`blackbox`（8×8 棋盘 5–6 原子）**：贪心选端口与精确终止判定分离。每步利用确定性固定种子一致样本池评估尚未发射端口的分桶熵以贪心选取下一发射端口（样本耗尽时由回溯搜索补充一致样本）；**终止判定不依赖采样**，而是运行 8×8 网格精确回溯约束搜索，验证是否不存在任何“与已发射端口观测一致、但全 32 端口签名 `all_port_signature` 不同”的合法原子配置（与 `BlackBoxGame.submit()` 判定严格等价）。唯一确定后记 `ref_steps = 发射光线数 + 1 (submit)`。
-3. **`minesweeper`（16×16 45 雷）**：复用 `minesweeper` 内置无猜逻辑求解器，在禁止标雷作弊前提下计算推演翻开所有安全格路径上的 `reveal` 单元格步数（已被级联洪泛自动翻开的格子不重复计步，实测 `92 / 117 / 89`；若有模型走更短合法路径则由 OAE `1.15` 上限自然封顶）。
+3. **`minesweeper`（16×16 45 雷）**：直接复用 `puregamebench.games.minesweeper.generator.solve_minesweeper_logic`（地雷集从 `plugin.create_instance(puzzle)._game.mines` 或 `puzzle.witness["mines"]` 读取，因 `puzzle.payload` 不含地雷），在禁止标雷作弊前提下计算推演翻开所有安全格路径上的 `reveal` 单元格步数（已被级联洪泛自动翻开的格子不重复计步，实测 `92 / 117 / 89`；若有模型走更短合法路径则由 OAE `1.15` 上限自然封顶）。
 
 > 自定义套件（`--suite custom --ver 2`）运行时，按相同排序规则取最多 3 关（$K \in \{1,2,3\}$），实时调用 `baselines.compute_ref_steps()` 计算 `S_opt`。
 
@@ -117,8 +117,8 @@
 ```text
 src/puregamebench/v2/
 ├── __init__.py
-├── protocol.py       # v2 常量（300/150/16）、OAE 评分函数、Episode/Reflection 数据结构
-├── baselines.py      # Top-3 选关、v2_ref_steps.json 加载/校验、3 类隐藏态求解器
+├── protocol.py       # v2 常量（300/150/16）、select_v2_levels、OAE 评分、V2EnvAdapter/V2PersistenceSink 契约
+├── baselines.py      # v2_ref_steps.json 加载/校验、3 类隐藏态求解器
 ├── knowledge.py      # RuleStore（15 条上限、单轮最多 +2、去重、跨关原样继承 [carried]）
 ├── parse.py          # 纯函数标签解析器（<meta>/<add>/<delete>/<keep/>/<plan> JSON 数组）
 ├── prompts.py        # 无历史双消息构造器（system_prompt + user_message）
@@ -196,13 +196,13 @@ src/puregamebench/v2/
 采用 **Adapter 装饰器模式（`V2GameAdapter`）** 包装各游戏已有 `GamePlugin` / `GameInstance`，保证 **v1 引擎代码零破坏**，同时统一完成 4 项改造：
 
 1. **中性 Prompt、纯语法 Schema 与公开参数补齐**：
-   - v2 完全不调用 v1 的 `instance.system_prompt()` 和 `instance.initial_message()`，改由 `V2GameAdapter` 提供精简中性 `action_schemas()`（仅含动作名、参数名、类型与值域，无任何规则解释；将暴露游戏身份的动作名在适配器层映射为中性名：`auto_move_foundations` → `auto_sweep`、`place_domino`/`remove_domino` → `place_pair`/`remove_pair`、`set_bridge` → `set_link`）。
-   - `render_neutral_state()` 在调用棋盘渲染时，**剥离 `render_ascii()` 正文与页脚中内嵌的规则/目标/违规统计行**（包括 `flip` 规则头与 `Goal: turn all tiles OFF`、`pegs` `Goal: finish with 1 peg at target`、`kakuro` `Unsatisfied runs`、`yinyang` `2x2 violations`、`minesweeper` `safe / mines` 状态词），并**附上原 `initial_message()` 中必不可少的中性公开规格数据**（`bridge_lab` 剥离标题/描述文案后的节点/支座/材料/预算数值 JSON、`tangram` 各块基元顶点与目标多边形 $\mathbb{Q}(\sqrt{2})$ 顶点坐标、`blackbox` 提交所需坐标数量 `N`、`marble_run` 三维尺寸与可用组件库存计数）。
+   - v2 完全不调用 v1 的 `instance.system_prompt()` 和 `instance.initial_message()`，改由 `V2GameAdapter` 提供精简中性 `action_schemas()`（仅含动作名、参数名、类型与值域，无任何规则解释；将暴露游戏身份或真名的动作名在适配器层统一映射为中性名：`auto_move_foundations` → `auto_sweep`、`place_domino`/`remove_domino` → `place_pair`/`remove_pair`、`set_bridge` → `set_link`、`guess` → `propose`、`toggle_guess` → `toggle_mark`）。
+   - `render_neutral_state()`（以及供 TUI 显示的脱敏 `render_neutral_rich()`）在渲染棋盘时，**剥离 `render_ascii()` 正文与页脚中内嵌的规则/目标/违规统计与状态膨胀行**（包括 `flip` 规则头与 `Goal: turn all tiles OFF`、`pegs` `Goal:` 与含 `peg` 的 `Legend:` 行、`kakuro` `Unsatisfied runs`、`yinyang` `2x2 violations` 与 `(N components)`、`minesweeper` `safe / mines`、`freecell` 首行 `Foundations:` 替换为 `Targets:`、`baba_is_you` 底部 `Active Rules:` 块、`marble_run` `Goal:` 与 `Max momentum`、`atomix` `Target Pattern (...):` 规则解释文字仅留图案与偏移、`tangram` `Submits: x/3`、`bridge_lab` `Attempts: x/2`；同时将 `guess` `max_guesses=300` 产生的尾部空占位行折叠为仅保留已提交记录与最多 1 行待填行），并**附上原 `initial_message()` 中必不可少的中性公开规格数据**（`bridge_lab` 递归剔除顶层及 `advanced.leaves[*].problem` 中 `"title"`/`"rules"`/`"description"`/`"notes"` 后的结构数值 JSON、`tangram` 各块基元顶点与目标多边形 $\mathbb{Q}(\sqrt{2})$ 顶点坐标、`blackbox` 提交所需坐标数量 `N`、`marble_run` 三维尺寸与可用组件库存计数）。
 2. **统一 `reset` 动作**：所有 22 个游戏均暴露 `{"action": "reset", "args": {}}`（替代 v1 零散的 `restart` / `clear_board`）：
    - 将当前关卡重建回初始 `PuzzleSpec` 状态，保留已消耗的 `level_steps` 与 `RuleStore`。
    - 若自开局或上次 `reset` 后尚未改变状态，不重建引擎，标记 `noop_reset` 并消耗 `1` 原子步（对齐 WitnessBench）。
 3. **取消一错即死、`chance` 上限与引擎内部锁死**：拦截所有非通关终局信号，并在构造实例时用浅拷贝配置解除底层次数锁死（**绝不原地修改与 v1 共享的 `plugin.meta` 或官方 `PuzzleSpec` 字典**）：
-   - **解除内部锁死**：`guess` 拷贝 `payload` 设 `max_guesses = 300`；`blackbox` 拷贝 `payload` 设 `max_rays = 32`（覆盖全部 32 个边界端口），且在错误 `submit` 置 `_failed = True` 后自动重建实例并静默重放已发射端口与草稿标记；`bridge_lab` 传入 `LevelLimits(max_steps=300, max_tool_calls=300)`；`tangram` 实例化后设 `_game.max_submits = 300`。
+   - **解除内部锁死**：`guess` 拷贝 `payload` 设 `max_guesses = 300`；`blackbox` 拷贝 `payload` 设 `max_rays = 32`（覆盖全部 32 个边界端口），且在错误 `submit` 置 `_failed = True` 后自动重建实例并静默重放已发射端口与草稿标记；`bridge_lab` 实例化后覆写 `inst._limits = LevelLimits(..., max_steps=300, max_tool_calls=300)`（因 `BridgeLabPlugin.create_instance(puzzle)` 仅收单参数）；`tangram` 实例化后设 `_game.max_submits = 300`。
    - **不可恢复状态**（`minesweeper` 踩雷、`pegs` 死局、`sokoban`/`atomix`/`baba_is_you` 死锁或无 YOU）：记录本次触发事件与终态快照帧，自动重置回当前关初始棋盘（计入已耗原子步），返回中性通知 `"STATE_RESET: board returned to initial state"`。
    - **提交校验失败**（`blackbox`、`bridge_lab`、`tangram`、`guess` 未猜中、`marble_run` 模拟未到达终点）：不重置已搭建的草稿（`guess` 保留历史猜测记录；`bridge_lab`/`tangram`/`marble_run`/`blackbox` 保留当前布局允许增量修改或自行 `reset`），返回脱敏后的否定/观测结果并允许继续试错。
 4. **运行时反馈脱敏（分层策略）**：
@@ -211,7 +211,7 @@ src/puregamebench/v2/
 | :--- | :--- | :--- | :--- |
 | **A. 空间移动与推箱类**（7 个） | `sokoban`, `cube`, `klotski`, `pegs`, `atomix`, `rush_hour`, `baba_is_you` | 方向/方块滑动/旋转/跳跃 + `reset` | 成功返回 `"OK (moved)"` + 中性棋盘；撞墙/非法移动返回 `"REJECTED (no state change)"`（不解释碰撞/推箱/轴向规则）；死锁自动重置返回 `"STATE_RESET"` |
 | **B. 网格填涂与拓扑约束类**（9 个） | `sudoku`, `bridges`, `dominosa`, `loopy`, `flip`, `pattern`, `kakuro`, `yinyang`, `freecell` | `set_cells`/`clear_cells`/`set_edges`/`set_link`/`place_pair`/`remove_pair`/`press`/`move`/`auto_sweep` + `reset` | 语法越界返回明确坐标/范围错误；规则冲突（如锁定格、交叉、重复、非法移牌）仅返 `"REJECTED"` + 当前中性棋盘（删除 `"duplicates in row"`, `"crosses bridge"`, `"not alternating colors"` 等规则提示）；填满未通关时不剧透具体违背哪条规则 |
-| **C. 隐藏态主动实验类**（3 个） | `minesweeper`, `blackbox`, `guess` | `reveal`/`flag`/`unflag`、`fire`/`toggle_guess`/`submit`、`guess` + `reset` | **保留客观实验观测**：`minesweeper` 保留翻开后的数字格，踩雷显示触发坐标并触发 `"STATE_RESET"`（隐藏 `"mine"` 等词）；`blackbox` 保留端口观测结果（`HIT` / `REFLECT` / `EXIT:<port>`），错误 `submit` 仅返 `"SUBMIT_REJECTED"`；`guess` 保留 `(exact, partial)` 两个计数，取消 10 轮死亡上限（受 300 步约束） |
+| **C. 隐藏态主动实验类**（3 个） | `minesweeper`, `blackbox`, `guess` | `reveal`/`flag`/`unflag`、`fire`/`toggle_mark`/`submit`、`propose` + `reset` | **保留客观实验观测**：`minesweeper` 保留翻开后的数字格，踩雷显示触发坐标并触发 `"STATE_RESET"`（隐藏 `"mine"` 等词）；`blackbox` 保留端口观测结果（`HIT` / `REFLECT` / `EXIT:<port>`），错误 `submit` 仅返 `"SUBMIT_REJECTED"`；`guess` 保留 `(exact, partial)` 两个计数，取消 10 轮死亡上限（受 300 步约束） |
 | **D. 物理与几何构造类**（3 个） | `bridge_lab`, `tangram`, `marble_run` | `submit(design)`、`place`/`remove`/`submit`、`place_blocks`/`remove_blocks`/`simulate` + `reset` | **保留现有客观物理/仿真数值观测并隐藏规则文案**：`bridge_lab` 保留引擎已有的定量校验回传（造价 `cost` 与首个超限项的 `ratio`/`value`/`capacity`/`front_m` 数值，隐藏力学规范教学文本，不额外改写引擎）；`tangram` 保留 `"SUBMIT_REJECTED"` 及客观覆盖比例/重叠布尔值；`marble_run` `simulate()` 保留物体逐步 `(r, c, z)` 客观轨迹与停驻位置，隐藏规则名词解释 |
 
 > **统一去泄露防线**：在 `tests/v2/test_v2_anti_leakage.py` 中，对全部 22 个游戏的 v2 `system_prompt`、`initial_user_message`、`action_schemas` 以及**执行动作后的 `render_neutral_state()` 与错误/重置反馈**执行全生命周期断言——不仅禁止真实游戏名与别名（含 `domino`, `foundation`, `mines`），还禁止出现暴露胜利条件/规则机制的黑名单词汇（如 `"win by"`, `"Goal:"`, `"must sum to"`, `"cannot pull"`, `"single closed loop"`, `"2x2"`, `"Unsatisfied runs"`, `"push box onto goal"` 等）。
@@ -237,7 +237,7 @@ src/puregamebench/v2/
 
 - **多种子重复试验（`--seeds N`，默认 `1`，试验序号 `seed = 0..N-1`）**：
   - 因官方谜题本身固定且上游 LLM API 不保证跨厂商确定性随机种子，`seed` 定义为**独立重复评测序号（trial index）**。
-  - 同一批次（`batch_id`）内单模型在同一游戏上跑 $N$ 个 `seed` 时，每个 `(game_id, seed)` 独立执行完整 3 关 Episode 并写入独立 `runs` 行；榜单按各 `(model, thinking, agent, game_id)` 最新完整批次内的全部已完成 `seed` 聚合：游戏得分取 $\mathrm{Score}_g$ 算术均值，样本标准差记为 `std`（$N=1$ 时 `std=null`），通关数 `Levels Beaten` 取各 `seed` 通关数的均值。
+  - 同一批次（`batch_id`）内单模型在同一游戏上跑 $N$ 个 `seed` 时，每个 `(game_id, seed)` 独立执行完整 3 关 Episode 并写入独立 `runs` 行；前后端统一按各 `(model, thinking, agent, game_id)` 最新已完成（`is_complete = 1`）`run` 所属 `batch_id` 内的全部已完成 `seed`（按 `seed` 去重）聚合：游戏得分取 $\mathrm{Score}_g$ 算术均值，样本标准差（`ddof = 1`）记为 `oae_std`（`seeds_count == 1` 时为 `null`），通关数 `Levels Beaten` 取各 `seed` 通关数的均值。
 - **总榜评分与版本标识（12 core + 10 opt-in）**：
   - **独立规则版本标识**：v2 固定写入 `rules_version = "v2-oae-1.0"`（避免与 v1 的 `SCORING_RULES_VERSION = "2.0"` 冲突），`runs.suite_manifest_hash` 取 `manifest.json` 与 `v2_ref_steps.json` 的联合 SHA-256，防止基准变更混榜。
   - **主榜（Full Core Leaderboard）**：由专用聚合函数 `db.query_v2_leaderboard()` 计算（不走 v1 的 12 游戏求和逻辑）；仅纳入完整跑完（`is_complete = 1`）全部 12 个 core 游戏的模型，**总分 = 12 个 core 游戏 $\mathrm{Score}_g$ 的算术均值（范围 `0.00 – 100.00`）**，同时展示 `Levels Beaten`（满分 `36`）、`Core Mean OAE`、总原子步数、总反思调用数、总 Token 与耗时。
@@ -283,18 +283,18 @@ src/puregamebench/v2/
 - **压缩 3D 回放（`data/replays/<attempt_id>.json`）**：直接复用 `write_replay_atomic` 输出标准 `.json`（与 `exporter.py` 及前端 `staticClient.ts` 完全一致）；在保持现有 `CompactReplay` 顶层字段与 `turns[].frames` 兼容（保证现有 22 套 3D 渲染场景零改动即可播放）的基础上，扩展：
   - `benchmark_version: 2`
   - `level_index`, `ref_steps`, `oae_efficiency`, `reflection_calls`, `reset_count`
-  - `reflections: list[{call_idx, meta, added_rules, deleted_rules, rules_after, plan_actions, notices, steps_executed, duration_ms, input_tokens, output_tokens}]`
+  - `reflections: list[{call_idx, meta, added_rules, deleted_rules, rules_after, plan_actions, notices, steps_executed, duration_ms, input_tokens, output_tokens}]`（其中 `call_idx` 为**单关内 `1`-based 序号 `1..K`**，与 `turns[].turn_idx` 严格 `1:1` 对齐）
 
 ---
 
 ## 8. 静态 Web 榜单与回放面板（`data/site/v2/`）
 
 - **导出管线（`src/puregamebench/storage/exporter.py`）**：
-  - `export_static_site(..., benchmark_ver=2)` 写入 `index.json` 新增 `benchmark_version: 2`、各模型的 0–100 OAE 均值、`levels_beaten` / `max_levels`、12 core / 10 opt-in 标识、多 seed `std` 及反思调用统计。
+  - `export_static_site(..., benchmark_ver=2)` 写入 `index.json` 顶层 `benchmark_version: 2`：在 `runs[]` 中包含 `seed`, `oae_score`, `reflection_calls`, `stop_reason`；在 `official` 与 `official_groups[]` 中除 12 core `leaderboard` / `partial_leaderboard` 外同步输出 `opt_in_leaderboard` 与 `opt_in_game_ids`；在 `attempts_index[]` 顶层包含 `level_index`, `ref_steps`, `oae_efficiency`, `reflection_calls`, `reset_count`, `seed`。
   - v1 导出路径（`data/site/`）保持 `benchmark_version: 1` 且字段 100% 向后兼容。
 - **前端改造（`web/src/`）**：
-  - `LeaderboardPage.ts` & `rankingTable.ts`：检测到 `benchmark_version === 2` 时，切换列标题与口径为 **OAE Score (0–100)**、**Levels Beaten (x/36)**、**Steps**、**Reflections**（隐藏 v1 的 Speed Bonus 展示），保留 12 core 主榜 + 10 opt-in 独立展开视图。
-  - `RunDetailPage.ts` & `ParallelReplayPage.ts`：3D 场景渲染器复用全部现有 22 套 `web/src/scenes/*.ts`；当回放含 `reflections[]` 时，右侧/下方新增 **Reflection & Rule Book 演化时间轴面板**，随 3D 回放进度同步高亮当前反思轮次的 `<meta>` 分析、新增/删除规则与完整规则本快照。
+  - `LeaderboardPage.ts` & `rankingTable.ts`：检测到 `benchmark_version === 2` 时，切换列标题与口径为 **OAE Score (0–100)**（多 `seed` 显示 `±oae_std`）、**Levels Beaten (x/36)**、**Steps**、**Reflections**（隐藏 v1 的 Speed Bonus 展示），保留 12 core 主榜 + `opt_in_leaderboard` 10 opt-in 独立展开视图，且本地 `aggregateRunsFrontend` 同步采用多 `seed` 均值 + 12 core 算术均值口径。
+  - `RunDetailPage.ts` & `ParallelReplayPage.ts`：单局详情页按 `level_index`（`1 → 2 → 3`）升序排列关卡并展示 `oae_efficiency`/`ref_steps`/`reflection_calls`/`reset_count`；3D 场景渲染器复用全部现有 22 套 `web/src/scenes/*.ts`，当回放含 `reflections[]` 时，右侧/下方新增 **Reflection & Rule Book 演化时间轴面板**，按 `call_idx === turn_idx`（`1`-based）随 3D 回放进度同步高亮当前反思轮次的 `<meta>` 分析、新增/删除规则与完整规则本快照。
 
 ---
 
