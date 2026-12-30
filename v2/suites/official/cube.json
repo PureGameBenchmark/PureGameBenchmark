@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "game_id": "cube",
+  "rules_version": "1.0",
+  "suite_type": "official",
+  "suite_id": "v2.0",
+  "generated_at": "2026-12-13T16:05:55Z",
+  "puzzles": [
+    {
+      "id": "cube-hard-01",
+      "game_id": "cube",
+      "tier": "hard",
+      "seed": 1516065137,
+      "difficulty_metrics": {
+        "primary": 112,
+        "size": 3,
+        "depth": 12
+      },
+      "payload": {
+        "size": 3,
+        "state": "FURBUDFRULLFRRDRBFDFBLFDBUDLLBFDURUUURLFLBBLDDFRBBDLRU"
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "apply_moves",
+            "arguments": {
+              "moves": "F' L B U2 B F2 U2 R2 U' L' D2 F2"
+            }
+          }
+        ],
+        "moves": "F' L B U2 B F2 U2 R2 U' L' D2 F2",
+        "scramble": "F2 D2 L U R2 U2 F2 B' U2 B' L' F"
+      },
+      "puzzle_hash": "578d524682286ab2bd7a6cd774e011e2da1ba63bce04aaed77c3d2c8ed0b40b7"
+    },
+    {
+      "id": "cube-hard-04",
+      "game_id": "cube",
+      "tier": "hard",
+      "seed": 1353496530,
+      "difficulty_metrics": {
+        "primary": 114,
+        "size": 3,
+        "depth": 14
+      },
+      "payload": {
+        "size": 3,
+        "state": "BFRUUDULUFRFBRUFLFLBLRFDBFRRRURDFDDLLBBFLUBBUDDDLBUDLR"
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "apply_moves",
+            "arguments": {
+              "moves": "L' F L' D2 B R' U2 L2 B2 D2 L D R' U"
+            }
+          }
+        ],
+        "moves": "L' F L' D2 B R' U2 L2 B2 D2 L D R' U",
+        "scramble": "U' R D' L' D2 B2 L2 U2 R B' D2 L F' L"
+      },
+      "puzzle_hash": "e15a44fe9668acf8fc7301cc17a0dfa109f1dad98ee024032ae75c07cb8c66fd"
+    },
+    {
+      "id": "cube-hard-05",
+      "game_id": "cube",
+      "tier": "hard",
+      "seed": 2039886527,
+      "difficulty_metrics": {
+        "primary": 114,
+        "size": 3,
+        "depth": 14
+      },
+      "payload": {
+        "size": 3,
+        "state": "BULDUDLBLUBDURRBRFBLFFFFLUUDLRFDFRDDDLUULLUDBFBRBBRRRF"
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "apply_moves",
+            "arguments": {
+              "moves": "B' R2 U L2 R2 F' U2 B' U2 R2 B2 L D F'"
+            }
+          }
+        ],
+        "moves": "B' R2 U L2 R2 F' U2 B' U2 R2 B2 L D F'",
+        "scramble": "F D' L' B2 R2 U2 B U2 F R2 L2 U' R2 B"
+      },
+      "puzzle_hash": "be18c3313eb763129f05b1bbc8d3a0da402cfcca8cdb288109631ad7b8d7c62a"
+    }
+  ]
+}

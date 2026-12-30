@@ -231,10 +231,12 @@ results/
 
 # Upgraded benchmark artifacts, custom suites, frontend builds, and worktrees
 data/
-suites/custom/*
-!suites/custom/.gitkeep
-web/node_modules/
-web/dist/
+**/node_modules/
+**/node_modules
+v*/web/dist/
+v*/web/dist
+v*/suites/custom/*
+!v*/suites/custom/.gitkeep
 .worktrees/
 .superpowers/
 

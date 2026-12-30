@@ -1,0 +1,1112 @@
+{
+  "schema_version": 1,
+  "game_id": "pegs",
+  "rules_version": "1.0",
+  "suite_type": "official",
+  "suite_id": "v2.0",
+  "generated_at": "2026-12-13T16:05:55Z",
+  "puzzles": [
+    {
+      "id": "pegs-hard-03",
+      "game_id": "pegs",
+      "tier": "hard",
+      "seed": 1785296258,
+      "difficulty_metrics": {
+        "primary": 3732,
+        "rows": 7,
+        "cols": 7,
+        "variant": "english_7x7",
+        "hole_count": 33,
+        "initial_peg_count": 25,
+        "solution_steps": 24
+      },
+      "payload": {
+        "rows": 7,
+        "cols": 7,
+        "variant": "english_7x7",
+        "grid": [
+          [
+            "void",
+            "void",
+            "empty",
+            "empty",
+            "peg",
+            "void",
+            "void"
+          ],
+          [
+            "void",
+            "void",
+            "peg",
+            "peg",
+            "empty",
+            "void",
+            "void"
+          ],
+          [
+            "empty",
+            "peg",
+            "peg",
+            "peg",
+            "empty",
+            "peg",
+            "peg"
+          ],
+          [
+            "peg",
+            "peg",
+            "peg",
+            "peg",
+            "peg",
+            "peg",
+            "peg"
+          ],
+          [
+            "peg",
+            "empty",
+            "empty",
+            "peg",
+            "peg",
+            "peg",
+            "empty"
+          ],
+          [
+            "void",
+            "void",
+            "peg",
+            "peg",
+            "peg",
+            "void",
+            "void"
+          ],
+          [
+            "void",
+            "void",
+            "peg",
+            "peg",
+            "peg",
+            "void",
+            "void"
+          ]
+        ],
+        "target": [
+          5,
+          3
+        ]
+      },
+      "witness": {
+        "solution_steps": 24,
+        "moves": [
+          {
+            "r": 2,
+            "c": 3,
+            "dir": "U"
+          },
+          {
+            "r": 6,
+            "c": 2,
+            "dir": "U"
+          },
+          {
+            "r": 4,
+            "c": 3,
+            "dir": "L"
+          },
+          {
+            "r": 5,
+            "c": 4,
+            "dir": "L"
+          },
+          {
+            "r": 4,
+            "c": 0,
+            "dir": "U"
+          },
+          {
+            "r": 3,
+            "c": 2,
+            "dir": "L"
+          },
+          {
+            "r": 2,
+            "c": 1,
+            "dir": "R"
+          },
+          {
+            "r": 0,
+            "c": 4,
+            "dir": "L"
+          },
+          {
+            "r": 2,
+            "c": 6,
+            "dir": "L"
+          },
+          {
+            "r": 3,
+            "c": 4,
+            "dir": "D"
+          },
+          {
+            "r": 3,
+            "c": 6,
+            "dir": "L"
+          },
+          {
+            "r": 3,
+            "c": 4,
+            "dir": "U"
+          },
+          {
+            "r": 6,
+            "c": 4,
+            "dir": "U"
+          },
+          {
+            "r": 0,
+            "c": 2,
+            "dir": "D"
+          },
+          {
+            "r": 2,
+            "c": 0,
+            "dir": "D"
+          },
+          {
+            "r": 2,
+            "c": 2,
+            "dir": "R"
+          },
+          {
+            "r": 1,
+            "c": 4,
+            "dir": "D"
+          },
+          {
+            "r": 3,
+            "c": 4,
+            "dir": "D"
+          },
+          {
+            "r": 4,
+            "c": 0,
+            "dir": "R"
+          },
+          {
+            "r": 4,
+            "c": 2,
+            "dir": "D"
+          },
+          {
+            "r": 6,
+            "c": 2,
+            "dir": "R"
+          },
+          {
+            "r": 6,
+            "c": 4,
+            "dir": "U"
+          },
+          {
+            "r": 4,
+            "c": 5,
+            "dir": "L"
+          },
+          {
+            "r": 3,
+            "c": 3,
+            "dir": "D"
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "jump",
+            "arguments": {
+              "moves": [
+                {
+                  "r": 2,
+                  "c": 3,
+                  "dir": "U"
+                },
+                {
+                  "r": 6,
+                  "c": 2,
+                  "dir": "U"
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "dir": "L"
+                },
+                {
+                  "r": 5,
+                  "c": 4,
+                  "dir": "L"
+                },
+                {
+                  "r": 4,
+                  "c": 0,
+                  "dir": "U"
+                },
+                {
+                  "r": 3,
+                  "c": 2,
+                  "dir": "L"
+                },
+                {
+                  "r": 2,
+                  "c": 1,
+                  "dir": "R"
+                },
+                {
+                  "r": 0,
+                  "c": 4,
+                  "dir": "L"
+                },
+                {
+                  "r": 2,
+                  "c": 6,
+                  "dir": "L"
+                },
+                {
+                  "r": 3,
+                  "c": 4,
+                  "dir": "D"
+                },
+                {
+                  "r": 3,
+                  "c": 6,
+                  "dir": "L"
+                },
+                {
+                  "r": 3,
+                  "c": 4,
+                  "dir": "U"
+                },
+                {
+                  "r": 6,
+                  "c": 4,
+                  "dir": "U"
+                },
+                {
+                  "r": 0,
+                  "c": 2,
+                  "dir": "D"
+                },
+                {
+                  "r": 2,
+                  "c": 0,
+                  "dir": "D"
+                },
+                {
+                  "r": 2,
+                  "c": 2,
+                  "dir": "R"
+                },
+                {
+                  "r": 1,
+                  "c": 4,
+                  "dir": "D"
+                },
+                {
+                  "r": 3,
+                  "c": 4,
+                  "dir": "D"
+                },
+                {
+                  "r": 4,
+                  "c": 0,
+                  "dir": "R"
+                },
+                {
+                  "r": 4,
+                  "c": 2,
+                  "dir": "D"
+                },
+                {
+                  "r": 6,
+                  "c": 2,
+                  "dir": "R"
+                },
+                {
+                  "r": 6,
+                  "c": 4,
+                  "dir": "U"
+                },
+                {
+                  "r": 4,
+                  "c": 5,
+                  "dir": "L"
+                },
+                {
+                  "r": 3,
+                  "c": 3,
+                  "dir": "D"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "d91aa90dd5899f71808a1d9a2cac53d23b0cfa4bbe11a25c98cede39316db569"
+    },
+    {
+      "id": "pegs-hard-05",
+      "game_id": "pegs",
+      "tier": "hard",
+      "seed": 1351961383,
+      "difficulty_metrics": {
+        "primary": 3732,
+        "rows": 7,
+        "cols": 7,
+        "variant": "english_7x7",
+        "hole_count": 33,
+        "initial_peg_count": 25,
+        "solution_steps": 24
+      },
+      "payload": {
+        "rows": 7,
+        "cols": 7,
+        "variant": "english_7x7",
+        "grid": [
+          [
+            "void",
+            "void",
+            "peg",
+            "peg",
+            "peg",
+            "void",
+            "void"
+          ],
+          [
+            "void",
+            "void",
+            "peg",
+            "empty",
+            "peg",
+            "void",
+            "void"
+          ],
+          [
+            "peg",
+            "peg",
+            "empty",
+            "peg",
+            "empty",
+            "peg",
+            "empty"
+          ],
+          [
+            "peg",
+            "peg",
+            "peg",
+            "peg",
+            "empty",
+            "peg",
+            "peg"
+          ],
+          [
+            "peg",
+            "empty",
+            "peg",
+            "peg",
+            "empty",
+            "peg",
+            "empty"
+          ],
+          [
+            "void",
+            "void",
+            "peg",
+            "peg",
+            "peg",
+            "void",
+            "void"
+          ],
+          [
+            "void",
+            "void",
+            "peg",
+            "peg",
+            "peg",
+            "void",
+            "void"
+          ]
+        ],
+        "target": [
+          0,
+          4
+        ]
+      },
+      "witness": {
+        "solution_steps": 24,
+        "moves": [
+          {
+            "r": 3,
+            "c": 3,
+            "dir": "U"
+          },
+          {
+            "r": 4,
+            "c": 2,
+            "dir": "R"
+          },
+          {
+            "r": 3,
+            "c": 1,
+            "dir": "R"
+          },
+          {
+            "r": 4,
+            "c": 5,
+            "dir": "L"
+          },
+          {
+            "r": 0,
+            "c": 4,
+            "dir": "D"
+          },
+          {
+            "r": 3,
+            "c": 6,
+            "dir": "L"
+          },
+          {
+            "r": 3,
+            "c": 4,
+            "dir": "U"
+          },
+          {
+            "r": 6,
+            "c": 4,
+            "dir": "U"
+          },
+          {
+            "r": 0,
+            "c": 2,
+            "dir": "D"
+          },
+          {
+            "r": 0,
+            "c": 3,
+            "dir": "D"
+          },
+          {
+            "r": 5,
+            "c": 2,
+            "dir": "R"
+          },
+          {
+            "r": 4,
+            "c": 3,
+            "dir": "R"
+          },
+          {
+            "r": 2,
+            "c": 2,
+            "dir": "R"
+          },
+          {
+            "r": 2,
+            "c": 5,
+            "dir": "L"
+          },
+          {
+            "r": 2,
+            "c": 0,
+            "dir": "R"
+          },
+          {
+            "r": 2,
+            "c": 3,
+            "dir": "L"
+          },
+          {
+            "r": 4,
+            "c": 0,
+            "dir": "U"
+          },
+          {
+            "r": 2,
+            "c": 0,
+            "dir": "R"
+          },
+          {
+            "r": 6,
+            "c": 2,
+            "dir": "R"
+          },
+          {
+            "r": 6,
+            "c": 4,
+            "dir": "U"
+          },
+          {
+            "r": 4,
+            "c": 5,
+            "dir": "L"
+          },
+          {
+            "r": 4,
+            "c": 3,
+            "dir": "U"
+          },
+          {
+            "r": 2,
+            "c": 2,
+            "dir": "R"
+          },
+          {
+            "r": 2,
+            "c": 4,
+            "dir": "U"
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "jump",
+            "arguments": {
+              "moves": [
+                {
+                  "r": 3,
+                  "c": 3,
+                  "dir": "U"
+                },
+                {
+                  "r": 4,
+                  "c": 2,
+                  "dir": "R"
+                },
+                {
+                  "r": 3,
+                  "c": 1,
+                  "dir": "R"
+                },
+                {
+                  "r": 4,
+                  "c": 5,
+                  "dir": "L"
+                },
+                {
+                  "r": 0,
+                  "c": 4,
+                  "dir": "D"
+                },
+                {
+                  "r": 3,
+                  "c": 6,
+                  "dir": "L"
+                },
+                {
+                  "r": 3,
+                  "c": 4,
+                  "dir": "U"
+                },
+                {
+                  "r": 6,
+                  "c": 4,
+                  "dir": "U"
+                },
+                {
+                  "r": 0,
+                  "c": 2,
+                  "dir": "D"
+                },
+                {
+                  "r": 0,
+                  "c": 3,
+                  "dir": "D"
+                },
+                {
+                  "r": 5,
+                  "c": 2,
+                  "dir": "R"
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "dir": "R"
+                },
+                {
+                  "r": 2,
+                  "c": 2,
+                  "dir": "R"
+                },
+                {
+                  "r": 2,
+                  "c": 5,
+                  "dir": "L"
+                },
+                {
+                  "r": 2,
+                  "c": 0,
+                  "dir": "R"
+                },
+                {
+                  "r": 2,
+                  "c": 3,
+                  "dir": "L"
+                },
+                {
+                  "r": 4,
+                  "c": 0,
+                  "dir": "U"
+                },
+                {
+                  "r": 2,
+                  "c": 0,
+                  "dir": "R"
+                },
+                {
+                  "r": 6,
+                  "c": 2,
+                  "dir": "R"
+                },
+                {
+                  "r": 6,
+                  "c": 4,
+                  "dir": "U"
+                },
+                {
+                  "r": 4,
+                  "c": 5,
+                  "dir": "L"
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "dir": "U"
+                },
+                {
+                  "r": 2,
+                  "c": 2,
+                  "dir": "R"
+                },
+                {
+                  "r": 2,
+                  "c": 4,
+                  "dir": "U"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "e2b928f17c2ae5e49095ae165f5bbd51831bfe0ad1c48b945373fd3d6727dfde"
+    },
+    {
+      "id": "pegs-hard-04",
+      "game_id": "pegs",
+      "tier": "hard",
+      "seed": 234342441,
+      "difficulty_metrics": {
+        "primary": 3923,
+        "rows": 7,
+        "cols": 7,
+        "variant": "european_7x7",
+        "hole_count": 37,
+        "initial_peg_count": 32,
+        "solution_steps": 31
+      },
+      "payload": {
+        "rows": 7,
+        "cols": 7,
+        "variant": "european_7x7",
+        "grid": [
+          [
+            "void",
+            "void",
+            "peg",
+            "peg",
+            "peg",
+            "void",
+            "void"
+          ],
+          [
+            "void",
+            "peg",
+            "peg",
+            "empty",
+            "peg",
+            "peg",
+            "void"
+          ],
+          [
+            "peg",
+            "peg",
+            "empty",
+            "peg",
+            "peg",
+            "peg",
+            "peg"
+          ],
+          [
+            "peg",
+            "peg",
+            "peg",
+            "peg",
+            "peg",
+            "peg",
+            "peg"
+          ],
+          [
+            "empty",
+            "peg",
+            "peg",
+            "peg",
+            "peg",
+            "peg",
+            "empty"
+          ],
+          [
+            "void",
+            "peg",
+            "peg",
+            "peg",
+            "peg",
+            "peg",
+            "void"
+          ],
+          [
+            "void",
+            "void",
+            "peg",
+            "peg",
+            "empty",
+            "void",
+            "void"
+          ]
+        ],
+        "target": [
+          1,
+          1
+        ]
+      },
+      "witness": {
+        "solution_steps": 31,
+        "moves": [
+          {
+            "r": 6,
+            "c": 2,
+            "dir": "R"
+          },
+          {
+            "r": 4,
+            "c": 3,
+            "dir": "D"
+          },
+          {
+            "r": 2,
+            "c": 3,
+            "dir": "D"
+          },
+          {
+            "r": 3,
+            "c": 5,
+            "dir": "L"
+          },
+          {
+            "r": 1,
+            "c": 5,
+            "dir": "D"
+          },
+          {
+            "r": 4,
+            "c": 5,
+            "dir": "U"
+          },
+          {
+            "r": 4,
+            "c": 3,
+            "dir": "R"
+          },
+          {
+            "r": 0,
+            "c": 2,
+            "dir": "D"
+          },
+          {
+            "r": 3,
+            "c": 2,
+            "dir": "U"
+          },
+          {
+            "r": 5,
+            "c": 2,
+            "dir": "U"
+          },
+          {
+            "r": 1,
+            "c": 1,
+            "dir": "R"
+          },
+          {
+            "r": 2,
+            "c": 5,
+            "dir": "L"
+          },
+          {
+            "r": 0,
+            "c": 4,
+            "dir": "L"
+          },
+          {
+            "r": 2,
+            "c": 0,
+            "dir": "R"
+          },
+          {
+            "r": 3,
+            "c": 2,
+            "dir": "U"
+          },
+          {
+            "r": 0,
+            "c": 2,
+            "dir": "D"
+          },
+          {
+            "r": 1,
+            "c": 4,
+            "dir": "L"
+          },
+          {
+            "r": 1,
+            "c": 2,
+            "dir": "D"
+          },
+          {
+            "r": 6,
+            "c": 4,
+            "dir": "U"
+          },
+          {
+            "r": 3,
+            "c": 2,
+            "dir": "R"
+          },
+          {
+            "r": 3,
+            "c": 0,
+            "dir": "R"
+          },
+          {
+            "r": 3,
+            "c": 4,
+            "dir": "D"
+          },
+          {
+            "r": 2,
+            "c": 6,
+            "dir": "D"
+          },
+          {
+            "r": 4,
+            "c": 6,
+            "dir": "L"
+          },
+          {
+            "r": 5,
+            "c": 5,
+            "dir": "L"
+          },
+          {
+            "r": 5,
+            "c": 1,
+            "dir": "U"
+          },
+          {
+            "r": 6,
+            "c": 3,
+            "dir": "U"
+          },
+          {
+            "r": 4,
+            "c": 4,
+            "dir": "L"
+          },
+          {
+            "r": 4,
+            "c": 2,
+            "dir": "U"
+          },
+          {
+            "r": 2,
+            "c": 3,
+            "dir": "L"
+          },
+          {
+            "r": 3,
+            "c": 1,
+            "dir": "U"
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "jump",
+            "arguments": {
+              "moves": [
+                {
+                  "r": 6,
+                  "c": 2,
+                  "dir": "R"
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "dir": "D"
+                },
+                {
+                  "r": 2,
+                  "c": 3,
+                  "dir": "D"
+                },
+                {
+                  "r": 3,
+                  "c": 5,
+                  "dir": "L"
+                },
+                {
+                  "r": 1,
+                  "c": 5,
+                  "dir": "D"
+                },
+                {
+                  "r": 4,
+                  "c": 5,
+                  "dir": "U"
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "dir": "R"
+                },
+                {
+                  "r": 0,
+                  "c": 2,
+                  "dir": "D"
+                },
+                {
+                  "r": 3,
+                  "c": 2,
+                  "dir": "U"
+                },
+                {
+                  "r": 5,
+                  "c": 2,
+                  "dir": "U"
+                },
+                {
+                  "r": 1,
+                  "c": 1,
+                  "dir": "R"
+                },
+                {
+                  "r": 2,
+                  "c": 5,
+                  "dir": "L"
+                },
+                {
+                  "r": 0,
+                  "c": 4,
+                  "dir": "L"
+                },
+                {
+                  "r": 2,
+                  "c": 0,
+                  "dir": "R"
+                },
+                {
+                  "r": 3,
+                  "c": 2,
+                  "dir": "U"
+                },
+                {
+                  "r": 0,
+                  "c": 2,
+                  "dir": "D"
+                },
+                {
+                  "r": 1,
+                  "c": 4,
+                  "dir": "L"
+                },
+                {
+                  "r": 1,
+                  "c": 2,
+                  "dir": "D"
+                },
+                {
+                  "r": 6,
+                  "c": 4,
+                  "dir": "U"
+                },
+                {
+                  "r": 3,
+                  "c": 2,
+                  "dir": "R"
+                },
+                {
+                  "r": 3,
+                  "c": 0,
+                  "dir": "R"
+                },
+                {
+                  "r": 3,
+                  "c": 4,
+                  "dir": "D"
+                },
+                {
+                  "r": 2,
+                  "c": 6,
+                  "dir": "D"
+                },
+                {
+                  "r": 4,
+                  "c": 6,
+                  "dir": "L"
+                },
+                {
+                  "r": 5,
+                  "c": 5,
+                  "dir": "L"
+                },
+                {
+                  "r": 5,
+                  "c": 1,
+                  "dir": "U"
+                },
+                {
+                  "r": 6,
+                  "c": 3,
+                  "dir": "U"
+                },
+                {
+                  "r": 4,
+                  "c": 4,
+                  "dir": "L"
+                },
+                {
+                  "r": 4,
+                  "c": 2,
+                  "dir": "U"
+                },
+                {
+                  "r": 2,
+                  "c": 3,
+                  "dir": "L"
+                },
+                {
+                  "r": 3,
+                  "c": 1,
+                  "dir": "U"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "673b74c4f9e015f73022058d45a3e598cfe0731ae1f00860a5ed32979ef47c89"
+    }
+  ]
+}

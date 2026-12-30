@@ -1,0 +1,1363 @@
+{
+  "schema_version": 1,
+  "game_id": "marble_run",
+  "rules_version": "1.0",
+  "suite_type": "official",
+  "suite_id": "v2.0",
+  "generated_at": "2026-12-13T16:05:55Z",
+  "puzzles": [
+    {
+      "id": "marble_run-hard-01",
+      "game_id": "marble_run",
+      "tier": "hard",
+      "seed": 201115683,
+      "difficulty_metrics": {
+        "primary": 3666,
+        "rows": 6,
+        "cols": 6,
+        "layers": 5,
+        "max_momentum": 7,
+        "track_blocks": 22,
+        "spacer_blocks": 16,
+        "decoy_blocks": 2,
+        "obstacles": 14,
+        "checkpoints": 2,
+        "drops": 4,
+        "double_crosses": 1,
+        "path_nodes": 25
+      },
+      "payload": {
+        "rows": 6,
+        "cols": 6,
+        "layers": 5,
+        "max_momentum": 7,
+        "start": {
+          "r": 5,
+          "c": 2,
+          "z": 4,
+          "exit_face": "N"
+        },
+        "goal": {
+          "r": 2,
+          "c": 1,
+          "z": 0,
+          "entry_face": "E"
+        },
+        "obstacles": [
+          {
+            "r": 3,
+            "c": 1,
+            "z": 0
+          },
+          {
+            "r": 4,
+            "c": 0,
+            "z": 0
+          },
+          {
+            "r": 4,
+            "c": 1,
+            "z": 0
+          },
+          {
+            "r": 5,
+            "c": 1,
+            "z": 0
+          },
+          {
+            "r": 5,
+            "c": 2,
+            "z": 0
+          },
+          {
+            "r": 3,
+            "c": 1,
+            "z": 1
+          },
+          {
+            "r": 4,
+            "c": 0,
+            "z": 1
+          },
+          {
+            "r": 4,
+            "c": 1,
+            "z": 1
+          },
+          {
+            "r": 5,
+            "c": 1,
+            "z": 1
+          },
+          {
+            "r": 5,
+            "c": 2,
+            "z": 1
+          },
+          {
+            "r": 4,
+            "c": 0,
+            "z": 2
+          },
+          {
+            "r": 5,
+            "c": 2,
+            "z": 2
+          },
+          {
+            "r": 4,
+            "c": 0,
+            "z": 3
+          },
+          {
+            "r": 5,
+            "c": 2,
+            "z": 3
+          }
+        ],
+        "checkpoints": [
+          {
+            "r": 2,
+            "c": 4,
+            "z": 0
+          },
+          {
+            "r": 4,
+            "c": 4,
+            "z": 1
+          }
+        ],
+        "inventory": {
+          "straight": 2,
+          "turn": 12,
+          "drop": 4,
+          "ramp": 5,
+          "cross": 1,
+          "spacer": 16
+        }
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "place_blocks",
+            "arguments": {
+              "blocks": [
+                {
+                  "r": 1,
+                  "c": 2,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 1,
+                  "c": 3,
+                  "z": 0,
+                  "kind": "turn",
+                  "rot": 90
+                },
+                {
+                  "r": 1,
+                  "c": 4,
+                  "z": 0,
+                  "kind": "turn",
+                  "rot": 180
+                },
+                {
+                  "r": 2,
+                  "c": 2,
+                  "z": 0,
+                  "kind": "straight",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 3,
+                  "z": 0,
+                  "kind": "cross",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 4,
+                  "z": 0,
+                  "kind": "turn",
+                  "rot": 270
+                },
+                {
+                  "r": 3,
+                  "c": 2,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 3,
+                  "z": 0,
+                  "kind": "ramp",
+                  "rot": 270
+                },
+                {
+                  "r": 3,
+                  "c": 4,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 2,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 4,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 1,
+                  "c": 2,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 1,
+                  "c": 3,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 2,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 3,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 2,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 3,
+                  "z": 1,
+                  "kind": "drop",
+                  "rot": 270
+                },
+                {
+                  "r": 3,
+                  "c": 4,
+                  "z": 1,
+                  "kind": "ramp",
+                  "rot": 90
+                },
+                {
+                  "r": 4,
+                  "c": 2,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "z": 1,
+                  "kind": "turn",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 4,
+                  "z": 1,
+                  "kind": "turn",
+                  "rot": 270
+                },
+                {
+                  "r": 1,
+                  "c": 2,
+                  "z": 2,
+                  "kind": "ramp",
+                  "rot": 90
+                },
+                {
+                  "r": 1,
+                  "c": 3,
+                  "z": 2,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 2,
+                  "z": 2,
+                  "kind": "turn",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 3,
+                  "z": 2,
+                  "kind": "turn",
+                  "rot": 180
+                },
+                {
+                  "r": 3,
+                  "c": 2,
+                  "z": 2,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 3,
+                  "z": 2,
+                  "kind": "turn",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 4,
+                  "z": 2,
+                  "kind": "drop",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 2,
+                  "z": 2,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 1,
+                  "c": 2,
+                  "z": 3,
+                  "kind": "drop",
+                  "rot": 180
+                },
+                {
+                  "r": 1,
+                  "c": 3,
+                  "z": 3,
+                  "kind": "turn",
+                  "rot": 180
+                },
+                {
+                  "r": 2,
+                  "c": 2,
+                  "z": 3,
+                  "kind": "turn",
+                  "rot": 90
+                },
+                {
+                  "r": 2,
+                  "c": 3,
+                  "z": 3,
+                  "kind": "turn",
+                  "rot": 270
+                },
+                {
+                  "r": 3,
+                  "c": 2,
+                  "z": 3,
+                  "kind": "ramp",
+                  "rot": 270
+                },
+                {
+                  "r": 4,
+                  "c": 2,
+                  "z": 3,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 2,
+                  "z": 4,
+                  "kind": "drop",
+                  "rot": 270
+                },
+                {
+                  "r": 4,
+                  "c": 2,
+                  "z": 4,
+                  "kind": "straight",
+                  "rot": 90
+                }
+              ]
+            }
+          },
+          {
+            "name": "simulate",
+            "arguments": {}
+          }
+        ]
+      },
+      "puzzle_hash": "3fcdc1c27afd0403072dc6aaac7e91a6b3aa0bf1da8d693900b122e5ffb9fd85"
+    },
+    {
+      "id": "marble_run-hard-05",
+      "game_id": "marble_run",
+      "tier": "hard",
+      "seed": 689110528,
+      "difficulty_metrics": {
+        "primary": 3672,
+        "rows": 6,
+        "cols": 6,
+        "layers": 5,
+        "max_momentum": 7,
+        "track_blocks": 22,
+        "spacer_blocks": 24,
+        "decoy_blocks": 2,
+        "obstacles": 12,
+        "checkpoints": 2,
+        "drops": 4,
+        "double_crosses": 1,
+        "path_nodes": 25
+      },
+      "payload": {
+        "rows": 6,
+        "cols": 6,
+        "layers": 5,
+        "max_momentum": 7,
+        "start": {
+          "r": 4,
+          "c": 4,
+          "z": 4,
+          "exit_face": "E"
+        },
+        "goal": {
+          "r": 2,
+          "c": 2,
+          "z": 0,
+          "entry_face": "S"
+        },
+        "obstacles": [
+          {
+            "r": 2,
+            "c": 3,
+            "z": 0
+          },
+          {
+            "r": 3,
+            "c": 4,
+            "z": 0
+          },
+          {
+            "r": 3,
+            "c": 5,
+            "z": 0
+          },
+          {
+            "r": 4,
+            "c": 4,
+            "z": 0
+          },
+          {
+            "r": 3,
+            "c": 4,
+            "z": 1
+          },
+          {
+            "r": 3,
+            "c": 5,
+            "z": 1
+          },
+          {
+            "r": 4,
+            "c": 4,
+            "z": 1
+          },
+          {
+            "r": 3,
+            "c": 4,
+            "z": 2
+          },
+          {
+            "r": 3,
+            "c": 5,
+            "z": 2
+          },
+          {
+            "r": 4,
+            "c": 4,
+            "z": 2
+          },
+          {
+            "r": 3,
+            "c": 4,
+            "z": 3
+          },
+          {
+            "r": 4,
+            "c": 4,
+            "z": 3
+          }
+        ],
+        "checkpoints": [
+          {
+            "r": 2,
+            "c": 1,
+            "z": 2
+          },
+          {
+            "r": 5,
+            "c": 5,
+            "z": 4
+          }
+        ],
+        "inventory": {
+          "straight": 4,
+          "turn": 10,
+          "drop": 4,
+          "ramp": 4,
+          "cross": 1,
+          "spacer": 25
+        }
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "place_blocks",
+            "arguments": {
+              "blocks": [
+                {
+                  "r": 2,
+                  "c": 1,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 1,
+                  "z": 0,
+                  "kind": "ramp",
+                  "rot": 90
+                },
+                {
+                  "r": 3,
+                  "c": 2,
+                  "z": 0,
+                  "kind": "straight",
+                  "rot": 90
+                },
+                {
+                  "r": 3,
+                  "c": 3,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 1,
+                  "z": 0,
+                  "kind": "turn",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 2,
+                  "z": 0,
+                  "kind": "turn",
+                  "rot": 270
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 5,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 2,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 3,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 4,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 5,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 1,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 2,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 1,
+                  "z": 1,
+                  "kind": "drop",
+                  "rot": 180
+                },
+                {
+                  "r": 3,
+                  "c": 2,
+                  "z": 1,
+                  "kind": "straight",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 3,
+                  "z": 1,
+                  "kind": "ramp",
+                  "rot": 180
+                },
+                {
+                  "r": 4,
+                  "c": 2,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 5,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 2,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 3,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 4,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 5,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 1,
+                  "z": 2,
+                  "kind": "turn",
+                  "rot": 90
+                },
+                {
+                  "r": 2,
+                  "c": 2,
+                  "z": 2,
+                  "kind": "turn",
+                  "rot": 180
+                },
+                {
+                  "r": 3,
+                  "c": 1,
+                  "z": 2,
+                  "kind": "turn",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 2,
+                  "z": 2,
+                  "kind": "cross",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 3,
+                  "z": 2,
+                  "kind": "drop",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 2,
+                  "z": 2,
+                  "kind": "straight",
+                  "rot": 90
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "z": 2,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 5,
+                  "z": 2,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 2,
+                  "z": 2,
+                  "kind": "ramp",
+                  "rot": 270
+                },
+                {
+                  "r": 5,
+                  "c": 3,
+                  "z": 2,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 4,
+                  "z": 2,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 5,
+                  "z": 2,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 2,
+                  "z": 3,
+                  "kind": "turn",
+                  "rot": 90
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "z": 3,
+                  "kind": "turn",
+                  "rot": 180
+                },
+                {
+                  "r": 4,
+                  "c": 5,
+                  "z": 3,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 2,
+                  "z": 3,
+                  "kind": "drop",
+                  "rot": 90
+                },
+                {
+                  "r": 5,
+                  "c": 3,
+                  "z": 3,
+                  "kind": "turn",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 4,
+                  "z": 3,
+                  "kind": "ramp",
+                  "rot": 180
+                },
+                {
+                  "r": 5,
+                  "c": 5,
+                  "z": 3,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 5,
+                  "z": 4,
+                  "kind": "turn",
+                  "rot": 180
+                },
+                {
+                  "r": 5,
+                  "c": 4,
+                  "z": 4,
+                  "kind": "drop",
+                  "rot": 180
+                },
+                {
+                  "r": 5,
+                  "c": 5,
+                  "z": 4,
+                  "kind": "turn",
+                  "rot": 270
+                }
+              ]
+            }
+          },
+          {
+            "name": "simulate",
+            "arguments": {}
+          }
+        ]
+      },
+      "puzzle_hash": "2c1bca44d4d3fe0faa2eb8ab43b0ed6c4848d167b050d14660d170de133ac970"
+    },
+    {
+      "id": "marble_run-hard-02",
+      "game_id": "marble_run",
+      "tier": "hard",
+      "seed": 754879347,
+      "difficulty_metrics": {
+        "primary": 3706,
+        "rows": 6,
+        "cols": 6,
+        "layers": 5,
+        "max_momentum": 7,
+        "track_blocks": 21,
+        "spacer_blocks": 26,
+        "decoy_blocks": 1,
+        "obstacles": 14,
+        "checkpoints": 3,
+        "drops": 4,
+        "double_crosses": 1,
+        "path_nodes": 24
+      },
+      "payload": {
+        "rows": 6,
+        "cols": 6,
+        "layers": 5,
+        "max_momentum": 7,
+        "start": {
+          "r": 5,
+          "c": 4,
+          "z": 4,
+          "exit_face": "W"
+        },
+        "goal": {
+          "r": 1,
+          "c": 1,
+          "z": 0,
+          "entry_face": "W"
+        },
+        "obstacles": [
+          {
+            "r": 3,
+            "c": 1,
+            "z": 0
+          },
+          {
+            "r": 3,
+            "c": 2,
+            "z": 0
+          },
+          {
+            "r": 4,
+            "c": 1,
+            "z": 0
+          },
+          {
+            "r": 4,
+            "c": 2,
+            "z": 0
+          },
+          {
+            "r": 5,
+            "c": 4,
+            "z": 0
+          },
+          {
+            "r": 3,
+            "c": 2,
+            "z": 1
+          },
+          {
+            "r": 4,
+            "c": 1,
+            "z": 1
+          },
+          {
+            "r": 4,
+            "c": 2,
+            "z": 1
+          },
+          {
+            "r": 5,
+            "c": 4,
+            "z": 1
+          },
+          {
+            "r": 3,
+            "c": 2,
+            "z": 2
+          },
+          {
+            "r": 4,
+            "c": 2,
+            "z": 2
+          },
+          {
+            "r": 5,
+            "c": 4,
+            "z": 2
+          },
+          {
+            "r": 4,
+            "c": 2,
+            "z": 3
+          },
+          {
+            "r": 5,
+            "c": 4,
+            "z": 3
+          }
+        ],
+        "checkpoints": [
+          {
+            "r": 1,
+            "c": 0,
+            "z": 1
+          },
+          {
+            "r": 3,
+            "c": 3,
+            "z": 3
+          },
+          {
+            "r": 4,
+            "c": 4,
+            "z": 4
+          }
+        ],
+        "inventory": {
+          "straight": 2,
+          "turn": 11,
+          "drop": 4,
+          "ramp": 4,
+          "cross": 1,
+          "spacer": 26
+        }
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "place_blocks",
+            "arguments": {
+              "blocks": [
+                {
+                  "r": 0,
+                  "c": 0,
+                  "z": 0,
+                  "kind": "turn",
+                  "rot": 90
+                },
+                {
+                  "r": 0,
+                  "c": 1,
+                  "z": 0,
+                  "kind": "ramp",
+                  "rot": 180
+                },
+                {
+                  "r": 1,
+                  "c": 0,
+                  "z": 0,
+                  "kind": "turn",
+                  "rot": 0
+                },
+                {
+                  "r": 1,
+                  "c": 2,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 1,
+                  "c": 3,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 0,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 1,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 2,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 3,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 3,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 4,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 4,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 3,
+                  "z": 0,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 0,
+                  "c": 1,
+                  "z": 1,
+                  "kind": "drop",
+                  "rot": 270
+                },
+                {
+                  "r": 1,
+                  "c": 0,
+                  "z": 1,
+                  "kind": "turn",
+                  "rot": 90
+                },
+                {
+                  "r": 1,
+                  "c": 1,
+                  "z": 1,
+                  "kind": "cross",
+                  "rot": 0
+                },
+                {
+                  "r": 1,
+                  "c": 2,
+                  "z": 1,
+                  "kind": "straight",
+                  "rot": 0
+                },
+                {
+                  "r": 1,
+                  "c": 3,
+                  "z": 1,
+                  "kind": "ramp",
+                  "rot": 180
+                },
+                {
+                  "r": 2,
+                  "c": 0,
+                  "z": 1,
+                  "kind": "turn",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 1,
+                  "z": 1,
+                  "kind": "turn",
+                  "rot": 270
+                },
+                {
+                  "r": 2,
+                  "c": 2,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 3,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 3,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 4,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 4,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 3,
+                  "z": 1,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 1,
+                  "c": 2,
+                  "z": 2,
+                  "kind": "turn",
+                  "rot": 90
+                },
+                {
+                  "r": 1,
+                  "c": 3,
+                  "z": 2,
+                  "kind": "drop",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 2,
+                  "z": 2,
+                  "kind": "turn",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 3,
+                  "z": 2,
+                  "kind": "ramp",
+                  "rot": 180
+                },
+                {
+                  "r": 3,
+                  "c": 3,
+                  "z": 2,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 4,
+                  "z": 2,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "z": 2,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 4,
+                  "z": 2,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 3,
+                  "z": 2,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 2,
+                  "c": 3,
+                  "z": 3,
+                  "kind": "drop",
+                  "rot": 270
+                },
+                {
+                  "r": 3,
+                  "c": 3,
+                  "z": 3,
+                  "kind": "turn",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 4,
+                  "z": 3,
+                  "kind": "ramp",
+                  "rot": 180
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "z": 3,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 4,
+                  "c": 4,
+                  "z": 3,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 5,
+                  "c": 3,
+                  "z": 3,
+                  "kind": "spacer",
+                  "rot": 0
+                },
+                {
+                  "r": 3,
+                  "c": 4,
+                  "z": 4,
+                  "kind": "drop",
+                  "rot": 270
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "z": 4,
+                  "kind": "turn",
+                  "rot": 90
+                },
+                {
+                  "r": 4,
+                  "c": 4,
+                  "z": 4,
+                  "kind": "turn",
+                  "rot": 270
+                },
+                {
+                  "r": 5,
+                  "c": 3,
+                  "z": 4,
+                  "kind": "turn",
+                  "rot": 0
+                }
+              ]
+            }
+          },
+          {
+            "name": "simulate",
+            "arguments": {}
+          }
+        ]
+      },
+      "puzzle_hash": "ebe5b62030d3ddf17627142947bbdd890df6cb2f42d6387c37ccbcd3701666ad"
+    }
+  ]
+}

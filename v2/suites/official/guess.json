@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "game_id": "guess",
+  "rules_version": "1.0",
+  "suite_type": "official",
+  "suite_id": "v2.0",
+  "generated_at": "2026-12-13T16:05:55Z",
+  "puzzles": [
+    {
+      "id": "guess-hard-03",
+      "game_id": "guess",
+      "tier": "hard",
+      "seed": 1506085930,
+      "difficulty_metrics": {
+        "primary": 3172,
+        "length": 6,
+        "num_colors": 8,
+        "allow_duplicates": true,
+        "max_guesses": 10,
+        "distinct_colors": 4,
+        "repeat_count": 2,
+        "max_multiplicity": 2
+      },
+      "payload": {
+        "length": 6,
+        "colors": [
+          "R",
+          "G",
+          "B",
+          "Y",
+          "O",
+          "P",
+          "C",
+          "W"
+        ],
+        "allow_duplicates": true,
+        "max_guesses": 10,
+        "code_fingerprint": "fd988da35b0c35b408bfb5ab68af68f33e755d8b8f68e4118aa2eb103bf0e6de"
+      },
+      "witness": {
+        "secret_code": [
+          "C",
+          "O",
+          "O",
+          "R",
+          "C",
+          "P"
+        ],
+        "tool_calls": [
+          {
+            "name": "guess",
+            "arguments": {
+              "code": [
+                "C",
+                "O",
+                "O",
+                "R",
+                "C",
+                "P"
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "4a40057d9b7b577498fe6ba286481808ef8f141ed475fd13a443676a2c2595b0"
+    },
+    {
+      "id": "guess-hard-04",
+      "game_id": "guess",
+      "tier": "hard",
+      "seed": 1359886392,
+      "difficulty_metrics": {
+        "primary": 3173,
+        "length": 6,
+        "num_colors": 8,
+        "allow_duplicates": true,
+        "max_guesses": 10,
+        "distinct_colors": 4,
+        "repeat_count": 2,
+        "max_multiplicity": 3
+      },
+      "payload": {
+        "length": 6,
+        "colors": [
+          "R",
+          "G",
+          "B",
+          "Y",
+          "O",
+          "P",
+          "C",
+          "W"
+        ],
+        "allow_duplicates": true,
+        "max_guesses": 10,
+        "code_fingerprint": "bd75b21fc9fceaccfe36283615352f1a76d9c4d91867c398fdc8b318b48a1667"
+      },
+      "witness": {
+        "secret_code": [
+          "B",
+          "W",
+          "O",
+          "B",
+          "P",
+          "B"
+        ],
+        "tool_calls": [
+          {
+            "name": "guess",
+            "arguments": {
+              "code": [
+                "B",
+                "W",
+                "O",
+                "B",
+                "P",
+                "B"
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "7e33a195f5bbf47c2b68997033eba44224755b656efe4cd9ae4d24609b52c01a"
+    },
+    {
+      "id": "guess-hard-01",
+      "game_id": "guess",
+      "tier": "hard",
+      "seed": 1504439199,
+      "difficulty_metrics": {
+        "primary": 3198,
+        "length": 6,
+        "num_colors": 8,
+        "allow_duplicates": true,
+        "max_guesses": 10,
+        "distinct_colors": 4,
+        "repeat_count": 2,
+        "max_multiplicity": 3
+      },
+      "payload": {
+        "length": 6,
+        "colors": [
+          "R",
+          "G",
+          "B",
+          "Y",
+          "O",
+          "P",
+          "C",
+          "W"
+        ],
+        "allow_duplicates": true,
+        "max_guesses": 10,
+        "code_fingerprint": "de281a395e6dbd8dcb6f57dcbc6d07f0e94d404c4e6f444383777ae714d9e543"
+      },
+      "witness": {
+        "secret_code": [
+          "W",
+          "O",
+          "O",
+          "B",
+          "O",
+          "C"
+        ],
+        "tool_calls": [
+          {
+            "name": "guess",
+            "arguments": {
+              "code": [
+                "W",
+                "O",
+                "O",
+                "B",
+                "O",
+                "C"
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "b36b3a20ad77cfea44dd2bf180db44225930a00d3884c5396c691521966a3ba3"
+    }
+  ]
+}

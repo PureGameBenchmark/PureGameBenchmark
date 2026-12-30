@@ -1,6 +1,6 @@
 # PureGameBenchmark Architecture & Developer Guide
 
-PureGameBenchmark (`pgb`) is a multi-turn LLM reasoning benchmark platform built entirely on pure Python game engines and a standardized Tool Use protocol. The backend requires no C/WASM extensions, while a lightweight Vite + Three.js static frontend provides local 3-way parallel 3D replay and leaderboard views.
+PureGameBenchmark is a dual-tree LLM reasoning benchmark built on pure Python game engines with zero C/WASM compilation overhead. Frozen classic Tool Use (`v1/`) and WitnessBench implicit-rule discovery (`v2/`) live in physically isolated directory trees sharing identical package names (`puregamebench` and `puregamebench_cli`), dispatched in isolated subprocesses from the repository root (see [ADR 0004](adr/0004-v1-v2-full-directory-and-data-isolation.md) and [GLOSSARY-MAP.md](../GLOSSARY-MAP.md)).
 
 ---
 
@@ -8,167 +8,174 @@ PureGameBenchmark (`pgb`) is a multi-turn LLM reasoning benchmark platform built
 
 ```mermaid
 flowchart TD
-    CLI["CLI Entry (pgb / run.py compat layer)"] --> Reg["GameRegistry (22 built-in plugins)"]
-    CLI --> SuiteMgr["Suites Module (official v1.3 / custom)"]
-    CLI --> Orch["Orchestrator (1..N concurrent models)"]
+    RootCLI["Root Dispatchers (run.py / run_cli.py, default v2, --ver 1)"] --> V1Proc["v1 Subprocess (v1/run.py or v1/cli/run_cli.py)"]
+    RootCLI --> V2Proc["v2 Subprocess (v2/run.py or v2/cli/run_cli.py)"]
 
-    Orch --> Runner["run_level Main Loop (Tool Use / budget & terminal adjudication)"]
-    Runner --> Ctx["ContextManager (512K turn-atomic truncation)"]
-    Runner --> Client["LLMClient (anthropic_message / openai_completion / openai_response)"]
-    Runner --> GameInst["GameInstance (pure Python engine + ASCII/Rich/Snapshot)"]
+    V1Proc --> V1DB["data/v1/benchmark_v1.db + logs/ + replays/"]
+    V2Proc --> V2DB["data/v2/benchmark_v2.db + logs/ + replays/"]
 
-    Runner --> Bus["EventBus (bounded queue + high-frequency coalescing)"]
-    Runner --> RawLog["RawTrajectoryWriter (data/logs/*.jsonl)"]
-    Runner --> Replay["write_replay_atomic (data/replays/*.json)"]
-    Orch --> DB["BenchmarkDB (SQLite WAL single-writer thread, schema v2)"]
+    V1DB --> V1Site["data/v1/site/ (v1 leaderboard build)"]
+    V2DB --> V2Site["data/v2/site/ (v2 leaderboard build)"]
 
-    Bus --> Display["Display (Headless / Rich TUI / WebLiveServer)"]
-    DB --> Exporter["export_static_site (sanitizes & strips logs/messages)"]
-    Replay --> Exporter
-    Exporter --> Site["Static Leaderboard Site (Three.js ScissorManager + Step/Time Sync)"]
+    V1Site --> Pages["scripts/build_pages.py (sanitize + atomic swap)"]
+    V2Site --> Pages
+    Pages --> Out["data/pages/ (index.html -> ./v1/, .nojekyll, v1/, v2/)"]
 ```
 
 ---
 
-## 2. Directory Structure & Dependency Boundaries
+## 2. Repository Topology & Isolation Boundaries
 
 ```text
-src/puregamebench/
-├── cli.py                  # Unified CLI entry point (list-games / run / generate / verify-suite / leaderboard / db)
-├── core/                   # Core protocol, LLM client, context manager, event bus, orchestrator, and level runner
-│   ├── protocol.py         # GamePlugin / GameInstance / PuzzleSpec / LevelLimits / TerminalReason
-│   ├── registry.py         # Auto-discovery of 22 built-in game plugins (12 core + 10 opt-in)
-│   ├── config.py           # config.yaml parsing and environment variable token loading
-│   ├── paths.py            # Dual-mode path resolution for source repo and wheel _bundled resources
-│   ├── llm_client.py       # Unified wrapper for three API protocols, streaming output, and thinking config
-│   ├── context.py          # ContextManager (512K limit, turn-atomic truncation)
-│   ├── events.py           # EventBus (backpressure isolation and token_delta/token_counts coalescing)
-│   ├── runner.py           # run_level single-level state machine, empty-response retries, and metrics
-│   └── orchestrator.py     # Multi-model concurrent worker threads, resume, and interrupted intersection ranking
-├── suites/                 # Suite generation, SHA-256 verification, and tier monotonicity checks
-│   ├── generator.py        # official freeze / custom atomic staging generation, multiprocess seed derivation
-│   └── loader.py           # load_suite / verify_suite / verify_witness_budget / check_monotonic_tiers
-├── storage/                # Persistence and static site export
-│   ├── db.py               # BenchmarkDB (SQLite WAL, schema_meta v2, import_legacy_dir)
-│   ├── trajectory.py       # RawTrajectoryWriter (raw full-message JSONL)
-│   ├── replay.py           # write_replay_atomic (compact 3D replay JSON, summary truncated to 2000 chars)
-│   └── exporter.py         # export_static_site / serve_static_site (strict sanitization)
-├── display/                # Headless / Rich TUI / WebLiveServer (HTTP + WebSocket)
-├── v2/                     # WitnessBench v2 implicit-rule adapters, stateless runner, OAE baselines
-└── games/                  # 22 pure Python game plugins + shared solvers
-    ├── _solvers/           # exact_cover.py (DLX), exact_sqrt2.py (Q(sqrt(2))), union_find.py
-    └── <game_id>/          # __init__.py / engine.py / generator.py / render.py / plugin.py
+.
+├── run.py                          # Root dispatcher -> v2/run.py (default) or v1/run.py (--ver 1)
+├── run_cli.py                      # Root dispatcher -> v2/cli/run_cli.py (default) or v1/cli/run_cli.py (--ver 1)
+├── _root_dispatch.py               # Stdlib-only --ver parser, legacy --module* detector, PYTHONPATH isolator
+├── pytest.ini                      # Root pytest scope (tests/, norecursedirs = v1 v2 data .*)
+├── GLOSSARY-MAP.md                 # Multi-context map linking v1/GLOSSARY.md and v2/GLOSSARY.md
+├── scripts/
+│   ├── prune_and_migrate_v1_data.py  # Read-only scanner + atomic migrator (data/benchmark.db -> data/v1/)
+│   └── build_pages.py              # Builds v1/web + v2/web, exports sites, gates leaks, swaps data/pages/
+├── tests/                          # Cross-tree tests (root dispatch, v1/v2 suite slice, migration, pages)
+├── docs/                           # Architecture, game specs, ADRs (0001-0004)
+├── v1/                             # Frozen classic multi-turn Tool Use benchmark (official v1.3, 330 puzzles)
+│   ├── GLOSSARY.md
+│   ├── run.py                      # Inner v1 entrypoint (no --ver flag; includes db subcommand)
+│   ├── pyproject.toml
+│   ├── src/puregamebench/          # cli.py, core/, suites/, storage/, display/, games/
+│   ├── cli/                        # PureGameBenchmarkCli (v1 stdio MCP evaluator + tests/)
+│   ├── suites/official/            # 22 games x 15 puzzles (easy/medium/hard: 5 each) + manifest.json
+│   ├── web/                        # Vite + Three.js v1 leaderboard & replay UI (topbar -> ../v2/#/)
+│   └── tests/
+└── v2/                             # WitnessBench implicit-rule benchmark (official v2.0, 66 levels)
+    ├── GLOSSARY.md
+    ├── run.py                      # Inner v2 entrypoint (no --ver flag; no db subcommand)
+    ├── pyproject.toml
+    ├── src/puregamebench/          # cli.py, core/, suites/, storage/, display/, v2/, games/
+    ├── cli/                        # PureGameBenchmarkCli (WitnessBench stdio MCP target + tests/)
+    ├── suites/official/            # 22 games x 3 hard levels (L1->L3) + manifest.json + v2_ref_steps.json
+    ├── web/                        # Vite + Three.js pure WitnessBench UI (topbar -> ../v1/#/)
+    └── tests/
 ```
 
-### 2.1 v2 WitnessBench Layer (`src/puregamebench/v2/`)
+### 2.1 Root Process-Isolated Dispatch (`_root_dispatch.py`)
 
-Added alongside v1 without modifying any of the 22 v1 game engines (`games/**`), `storage/replay.py`, `display/_state.py`, `suites/loader.py`, or `cli/`:
+- `run.py` and `run_cli.py` accept `--ver {1,2}` (no prefix abbreviation) and default to **`2`** (`v2`).
+- Legacy v1 flags (`--module`, `--module_mode`, `--module_help`) before `--` auto-route `run.py` to `v1` when `--ver` is omitted; combining them with `--ver 2` exits with status `2`.
+- `build_child_env()` prepends the target tree's `src/` (and `cli/` for `run_cli.py`) to `PYTHONPATH` while stripping any sibling tree entry.
+- Inner entrypoints (`v1/run.py`, `v2/run.py`) do **not** accept `--ver`:
+  - `v1`: `list-games`, `run`, `generate`, `verify-suite`, `leaderboard`, `db` (`import-legacy`).
+  - `v2`: `list-games`, `run`, `generate`, `verify-suite`, `leaderboard` (no `db` subcommand; rejects `--game-opt`; `--tier` allows only `hard`; no `--eco`).
+  - Both versions export static sites with **`leaderboard build`**.
+
+### 2.2 Frozen `v1/` Classic Runtime
+
+- **Suite & scoring**: `suites/official/` holds `official v1.3` (**22 games × 15 puzzles = 330 puzzles**, 5 per `easy/medium/hard` tier; 12 core = 180 puzzles, 10 opt-in = 150 puzzles). Default `rules_version = "2.0"` scores 80% accuracy + 20% stepped speed bonus within a unified 600s cap per level.
+- **Persistence & defaults**: `v1/src/puregamebench/core/paths.py` resolves default `data_dir` to `<repo_root>/data/v1` (unless `PGB_DATA_DIR` or `--data-dir` overrides it), writing `benchmark_v1.db`, `logs/`, `replays/`, and `site/`.
+- **Context & concurrency**: Multi-turn Tool Use retains full history up to `GLOBAL_MAX_CONTEXT_TOKENS = 512_000` with turn-atomic hysteresis truncation (to `75%` of threshold), bounded `EventBus` coalescing, `--resume <BATCH_ID>`, `--eco`, and `db import-legacy`.
+- **Static exporter (`v1/src/puregamebench/storage/exporter.py`)**: Deduplicates attempts to keep only the latest per `(run_id, level_id)`, strips forbidden keys (`messages`, `request`, `raw_assistant_message`, `raw_log_relpath`, `replay_relpath`, `cli_session_id`, `cli_error_message`, `episode_state_json`), path-suffix keys, and host absolute paths, and fails explicitly if `v1/web/dist` is missing.
+- **Frontend (`v1/web/`)**: Classic leaderboard & 3-way parallel 3D replay UI with zero WitnessBench/OAE branches; fixed topbar link points to `../v2/#/`.
+
+### 2.3 WitnessBench `v2/` Runtime
 
 ```text
-src/puregamebench/v2/
-├── protocol.py   # V2 constants (300/150/16/15/2/5, v2-oae-1.0), select_v2_levels, OAE math, V2EnvAdapter & V2PersistenceSink
-├── baselines.py  # suites/official/v2_ref_steps.json loader/verifier, deterministic guess/blackbox/minesweeper solvers
-├── adapters.py   # V2GameAdapter wrapping all 22 games (syntax-only schemas, neutral aliases, reset, anti-leakage sanitization)
-├── knowledge.py  # RuleStore (15 max, +2/call, verbatim cross-level carry-over [carried])
+v2/src/puregamebench/v2/
+├── protocol.py   # Constants (300/150/16/15/2/5, v2-oae-1.0), select_v2_levels, OAE math, seams
+├── baselines.py  # suites/official/v2_ref_steps.json loader/verifier & deterministic solvers
+├── adapters.py   # V2GameAdapter for all 22 games (syntax-only schemas, neutral feedback, reset)
+├── knowledge.py  # RuleStore (15 max, +2/call, verbatim cross-level carry-over)
 ├── parse.py      # Exception-free XML tag & last-closed <plan> JSON parser
-├── history.py    # ObservationWindow (20), ActionUsageSummary, TrialMemory (5)
+├── history.py    # ObservationWindow, ActionUsageSummary, TrialMemory
 ├── prompts.py    # Stateless 2-message reflection prompt builder (game_prompt_code)
-└── runner.py     # run_v2_episode (L1->L3 serial, checkpoint resume) & run_v2_batch (concurrent pool + locked sink)
+└── runner.py     # run_v2_episode (L1->L3 serial, checkpoint resume) & run_v2_batch
 ```
 
-- **Dual-version routing**: `RuntimePaths.benchmark_ver` defaults to `1` in Python (protecting unedited `cli/`), while `pgb` CLI defaults `--ver` to `2` (`data/benchmark_v2.db`, `data/site/v2/`, shared `data/logs/` and `data/replays/` using `v2_<uuid>` IDs). `run.py` forwards `--ver 1`; `--suite legacy` and `db import-legacy` always target `data/benchmark.db`.
-- **LLM text-only mode**: `LLMClient.chat(tools=None)` omits `tools` (and `tool_choice` for OpenAI Responses) across all 3 provider protocols while preserving `thinking`/`reasoning` and `stop_reason == "max_tokens"`.
-- **Web v2 view**: When `index.json` carries `benchmark_version: 2`, `web/src/` switches to OAE `0–100` standings (`±oae_std`, `opt_in_leaderboard`), sorts run detail levels by `level_index` (`1→2→3`), and renders the **Reflection & Rule Book** evolution panel synced 1:1 by per-level 1-based `call_idx === turn_idx`.
+- **Suite & scoring**: `v2/suites/official/` holds `official v2.0` (**22 games × 3 hardest `hard` levels = 66 levels**, ordered `L1 → L2 → L3`) plus `v2_ref_steps.json`. `OAE Score` (`0–100`, `v2-oae-1.0`) weights solved levels `L1=1, L2=2, L3=3` (`weight_sum=6`) with efficiency capped at `1.15`.
+- **Persistence & empty export**: `v2/src/puregamebench/core/paths.py` resolves default `data_dir` to `<repo_root>/data/v2`, writing `benchmark_v2.db`. When `benchmark_v2.db` does not exist or is empty, `leaderboard build` emits a valid `benchmark_version: 2` empty `index.json` containing all 22 games' metadata without creating `.db` or WAL files on disk.
+- **Privacy & frontend (`v2/web/`)**: Strips the same forbidden CLI/path fields, fails if `v2/web/dist` is missing, renders OAE `0–100` standings and Reflection/Rule Book panels synced by `call_idx === turn_idx`, and displays a fixed topbar link to `../v1/#/`.
+- **Note on legacy modules**: `v2/src/puregamebench/core/{context,orchestrator,runner}.py` and `storage/eco.py` are leftover pre-split files outside the active WitnessBench API runtime. `v2/cli/` is being migrated to a thin stdio MCP wrapper over `V2GameAdapter` (`plan_cap=None`, empty tool descriptions, stripped schemas, streaming violation termination, and direct `BenchmarkDB.as_v2_sink()` writes).
 
-### Mandatory Dependency Boundaries
+### 2.4 Mandatory Dependency Boundaries
 
-1. **Strict isolation of `games/<id>/engine.py`**: Depends only on the Python standard library and the pure-stdlib `games/_solvers/` (`bridge_lab` additionally uses `numpy` to accelerate finite-element matrix factorization with a pure-stdlib fallback). It must never reverse-import `core/`, `storage/`, `display/`, or third-party SDKs.
-2. **Shared pure Python algorithm library (`games/_solvers/`)**:
-   - `exact_cover.py`: Algorithm X / DLX exact cover solver (used by `sudoku`, `dominosa`).
-   - `exact_sqrt2.py`: Zero-floating-point-error `Q(sqrt(2))` rational field vectors, polygon rotation, point-in-polygon tests, and union-area verification (used by `tangram`).
-   - `union_find.py`: Disjoint-set union with path compression (used by `bridges`, `loopy`).
-3. **Cross-stack consistency guardrail**: `tests/games/test_all_games_registry.py` automatically verifies 1:1 alignment across Python `GameRegistry().discover_builtins()`, frontend `web/src/scenes/registry.ts`, and `suites/official/manifest.json`.
+1. **Strict isolation of `games/<id>/engine.py`**: Uses only the Python standard library and `games/_solvers/` (`bridge_lab` also uses `numpy` with a pure-stdlib fallback). Never imports `core/`, `storage/`, `display/`, or third-party SDKs.
+2. **Shared pure-Python solvers (`games/_solvers/`)**: `exact_cover.py` (DLX for `sudoku`, `dominosa`), `exact_sqrt2.py` (`Q(sqrt(2))` rational geometry for `tangram`), and `union_find.py` (disjoint sets for `bridges`, `loopy`).
+3. **Cross-stack & cross-tree guardrails**: Root `tests/test_cross_tree_suites.py` verifies `v1` (330 puzzles) and `v2` (66-level top-3 `hard` slice); each tree's `tests/games/test_all_games_registry.py` checks 1:1 alignment across Python plugins, `web/src/scenes/registry.ts`, and `suites/official/manifest.json`.
 
 ---
 
-## 3. Core Mechanism Design
+## 3. Data Migration, Static Sites & Pages Assembly
 
-### 3.1 Dual Suite Lifecycle (`official` vs `custom`)
+### 3.1 v1 Historical Data Migration (`scripts/prune_and_migrate_v1_data.py`)
 
-- **`official` public frozen suite**: Located at `suites/official/` (packaged into the wheel as `puregamebench/_bundled/official`). The current version is **`v1.3`**, containing **22 games × 15 puzzles = 330 puzzles** (5 per `easy/medium/hard` tier for each game; 12 core games = 180 puzzles + 10 `OPT_IN_ONLY_GAMES` = 150 puzzles). All 19 pre-existing `v1.2` JSON files remain byte-for-byte identical. `cli.py` continues to support historical `v1.0` / `v1.1` / `v1.2` leaderboard cohort semantics via `HISTORICAL_OFFICIAL_MANIFEST_GAMES`. `manifest.json` records the SHA-256 hash of each game's JSON; every puzzle carries a `puzzle_hash` (computed from canonical JSON of `game_id`, `payload`, and `rules_version`) and a `witness` reference solution. Overwriting the `official` suite is forbidden by default (only allowed when explicitly passing `--freeze-official --force` to re-freeze).
-- **`custom` on-demand random suite**: Generated via `pgb generate` into `suites/custom/` (or `<data_dir>/custom_suite/` outside the wheel). The generator uses a multiprocess worker pool to deterministically derive per-puzzle seeds (`_derive_task_seed`), writes to a temporary directory first, runs full validation via `verify_puzzle`, `verify_witness_budget`, and `check_monotonic_tiers`, and then atomically replaces the target directory.
-- **Leaderboard cohort isolation**: `BenchmarkDB.query_official_leaderboard()` only queries runs with `suite_type = 'official' AND is_complete = 1`, strictly isolating cohorts by `(rules_version, game_file_hash)` (and `suite_version` for `rules_version < 2.0` or explicit `--suite-version` filters); `v2.0+` opt-in-only suite bumps (such as `v1.2` → `v1.3`) that keep the 12 core game JSONs and hashes identical merge into a single unified core cohort (`suite_versions: ["v1.2", "v1.3"]`). Data from `custom`, `legacy`, conflicting puzzle hashes, or different rule versions is never mixed in rankings.
+- Defaults to **dry-run** read-only scanning (`file:...?mode=ro`, never instantiating `BenchmarkDB`). `--apply` is the only write switch.
+- Defaults: `--source-data-dir data` (reads `data/benchmark.db`) and `--target-data-dir data/v1` (writes `data/v1/benchmark_v1.db` plus referenced `logs/` and `replays/`).
+- Keeps only `status IN ('complete', 'eco_assumed') AND is_complete = 1 AND suite_type = 'official'`, deduplicated per `(model, thinking, agent_label_for_llm_type(llm_type), game_id)` by latest `(finished_at or started_at, run_id)`, refuses WitnessBench (`v2-oae-1.0` / `benchmark_version == 2`) rows, preserves retry `level_attempts` for exporter deduplication, rebuilds partial `batches` summaries, and refuses to overwrite an existing target DB.
 
-### 3.2 512K Turn-Atomic Context Management (`ContextManager`)
+### 3.2 Dual-Version Static Site (`scripts/build_pages.py`)
 
-- **Full multi-turn history first**: By default, the complete conversation history from the start of the level is preserved to leverage provider Prompt Caching and reduce long-horizon reasoning costs.
-- **Turn-atomic truncation**: `GLOBAL_MAX_CONTEXT_TOKENS = 512_000` (bounded by the model's own `model_max_context - output_reserve`), with a 5% safety margin (`SAFETY_MARGIN = 0.05`) on the trigger threshold. When estimated input tokens or upstream-reported actual input tokens exceed the threshold, entire `TurnRecord(assistant_msg, tool_result_msg)` pairs are dropped starting from the earliest complete turn, ensuring:
-  1. `tool_use` and `tool_result` are always kept in pairs, never breaking Anthropic / OpenAI protocol constraints;
-  2. Original `thinking` / `signature` / `reasoning` blocks are preserved verbatim;
-  3. Only after the fixed initial level instructions (`fixed_initial_context() == True`) is a single merged summary notice emitted: `[History Truncated: the earliest N turn(s) were omitted because total input exceeded the context token limit.]`.
-- **Truncation hysteresis**: Once triggered, the manager continues dropping the earliest complete turns until the estimated input falls below `TRUNCATE_TARGET_RATIO = 0.75` of the trigger threshold, leaving headroom for subsequent turns and avoiding per-turn re-truncation that would mutate the prompt prefix and invalidate ~480K-token Prompt Caches on every turn.
-- **Fallback retry**: If the upstream API still unexpectedly returns a context-overflow error, `force_shrink_on_api_error()` drops an additional `1/3` of the currently retained earliest turns and retries automatically (always keeping at least the most recent 1 complete turn).
+1. Verifies `v1/web/node_modules`, `v2/web/node_modules`, and `<v1_data_dir>/benchmark_v1.db` exist (missing `benchmark_v2.db` is valid and produces an empty 22-game site with zero `.db`/WAL creation).
+2. Builds `v1/web` and `v2/web` (`vite build` with `base: "./"`).
+3. Runs isolated `v1` and `v2` `leaderboard build` subprocesses with explicit `--data-dir` and `--out` (preventing external `PGB_DATA_DIR` pollution).
+4. Scans exported HTML/JSON to block `cli_session_id`, `cli_error_message`, and host absolute paths.
+5. Stages `index.html` (JS redirect to `./v1/` preserving `window.location.search + window.location.hash`, `<noscript>` meta refresh + fallback link), empty `.nojekyll`, `v1/`, and `v2/` in a sibling temp directory, then atomically swaps into `data/pages/` (preserving prior output on failure).
 
-### 3.3 Concurrent Scheduling, Bounded EventBus & SQLite WAL
+`scripts/build_pages.py` performs **zero** Git write operations or remote calls. Pass `--serve [--port <port>]` to preview locally on `127.0.0.1`. Manual publishing instructions use a temporary `git worktree` and ordinary fast-forward push (see `README.md` / `README.zh.md`).
 
-- **Concurrent runners & resume**: `Orchestrator` spawns an independent worker thread per model configuration (live `--display tui` / `web` modes cap concurrency at `<= 3`) and supports `--resume <BATCH_ID>` to automatically skip completed terminal levels (re-running only `api_error`, `interrupted`, or missing levels). If a run is interrupted mid-way by `SIGINT`, `compute_ranking()` automatically computes a fair ranking over the intersection of levels completed by all models (`common_level_keys`).
-- **Bounded backpressure-isolated `EventBus`**: Each display subscriber (TUI, WebLiveServer) receives an independent queue (default `maxsize=256`). High-frequency `token_delta` and `token_counts` events are coalesced and evicted by `(type, slot)` when the queue is full so slow frontend consumers never block LLM evaluation threads, while critical state events (`level_started`, `turn_completed`, `level_finished`, `batch_finished`) are delivered via a safe queue without loss.
-- **Single-writer SQLite WAL (`schema_meta` v2)**: `BenchmarkDB` enables `PRAGMA journal_mode=WAL` and foreign-key constraints. All writes are serialized through a queue to a single background writer thread `pgb-sqlite-writer`, while read queries call `flush()` first and execute over a read-only connection. `schema_meta` v2 adds `level_attempts.has_replay INTEGER NOT NULL DEFAULT 1`, automatically runs idempotent `ALTER TABLE` migration when opening legacy v1 databases, and supports `pgb db import-legacy` to idempotently import historical results without replays (marked `has_replay = 0`, `suite_type = 'legacy'`).
+### 3.3 Single-`WebGLRenderer` 3-Way Replay
 
-### 3.4 Static Site, 3-Way Parallel 3D Replay & Privacy Boundary
-
-- **Strict privacy boundary**: Raw full multi-turn conversation logs (containing `messages`, `request`, `raw_assistant_message`) are written only to `<data_dir>/logs/*.jsonl`. When exporting the static site, `export_static_site()` never copies the `logs/` directory and strips any field that could leak raw request context via `_FORBIDDEN_REPLAY_KEYS`. `data/site/` contains only the sanitized leaderboard index (`data/index.json`), thinking/text summaries truncated to 2000 characters, and frame-by-frame 3D state snapshots (`data/replays/<attempt_id>.json`).
-- **Single-`WebGLRenderer` 3-pane rendering (`ScissorManager`)**: The frontend creates only one Three.js `WebGLRenderer` instance, iterates over up to 3 side-by-side 3D viewports per frame using `setViewport` / `setScissor`, and binds a transparent DOM overlay with independent `OrbitControls` to each pane (supporting independent drag/orbit or synchronized cameras).
-- **Dual-mode timeline sync (`Step Sync` / `Time Sync`)**: `ParallelReplayPage` automatically matches multiple model attempts on the same puzzle via `puzzle_hash`. **Step Sync** aligns attempts step-by-step by tool turn; **Time Sync** scans time intervals across all compared models via `buildSharedCompressedTimeline()`, identifies common idle periods where every model is waiting on API responses, compresses them into a fixed short pause, and drives game-specific `anim_hint` easing animations along with 1st/2nd/3rd place medals.
+Both `v1/web` and `v2/web` create one Three.js `WebGLRenderer`, rendering up to 3 side-by-side viewports per frame via `ScissorManager` (`setViewport` / `setScissor`) with independent transparent DOM `OrbitControls`. `ParallelReplayPage` matches attempts by `puzzle_hash` and supports **Step Sync** and idle-compressed **Time Sync**. Raw conversation logs stay under `<data_dir>/logs/*.jsonl` and are never copied to static sites.
 
 ---
 
-## 4. Developer Guide: Adding a Pure Python Game Plugin
+## 4. Developer Guide: Adding a Game Plugin & Running Tests
 
-Adding a new game requires integrating the backend plugin protocol, contract tests, and a frontend Three.js 3D scene in 5 steps:
+Because `v1/` and `v2/` are physically split, add or fix shared game engines in both trees as needed:
 
-1. **Implement the pure Python game package** `src/puregamebench/games/<game_id>/`:
-   - `engine.py`: Implement the state machine, action validation, `snapshot()` export, and solver using only the standard library.
-   - `generator.py`: Implement `easy`/`medium`/`hard` tier generation, producing `PuzzleSpec` instances with a `witness` and strictly increasing `difficulty_metrics["primary"]`.
-   - `render.py`: Provide `render_ascii()` (for LLMs and plain-text replays) and `render_rich()` (for TUI panels).
-   - `plugin.py`: Implement the `GamePlugin` and `GameInstance` protocols, properly declare `GameMeta` (`rules_version = "1.0"`, `default_limits`, `has_hidden_state`), ensure `snapshot(reveal_secret=False)` never leaks hidden truth, and support toggling truth overlay during replay via `public_secret_truth()`.
-2. **Verify plugin auto-discovery**: `GameRegistry().discover_builtins()` scans `puregamebench.games.<pkg>.plugin` first (falling back to `puregamebench.games.<pkg>` if no `.plugin` module exists), and looks up `get_plugin()`, a `PLUGIN` instance, or a zero-arg `GamePlugin` subclass in order via `_extract_plugin_from_module()` (exposing both `PLUGIN` and `def get_plugin()` in `plugin.py` is recommended).
-3. **Write unit and contract tests**: Create `tests/games/test_<game_id>.py` and invoke the shared contract checks in `tests/games/contract.py` (including atomic rollback on invalid tool calls, strict JSON serializability, hidden-info leak prevention, witness budget replay, tier monotonicity, etc.).
-4. **Add the frontend 3D scene renderer**:
-   - Implement the `SceneRenderer` interface in `web/src/scenes/<game_id>.ts` and call `registerScene("<game_id>", ...)` via `registryBase.ts`; geometries/materials reused across levels must be marked `userData.shared = true` and cleaned up together in `dispose()`.
-   - Import the module in `web/src/scenes/registry.ts`.
-5. **Run full cross-stack verification**:
-   ```bash
-   .venv/bin/pytest tests/games/test_<game_id>.py tests/games/test_all_games_registry.py -v
-   cd web && npx tsc --noEmit && npm test && npm run build
-   ```
+1. Implement `src/puregamebench/games/<game_id>/` (`engine.py`, `generator.py`, `render.py`, `plugin.py`).
+2. Confirm discovery via `GameRegistry().discover_builtins()` (exposing `PLUGIN` and `get_plugin()`).
+3. Add `tests/games/test_<game_id>.py` reusing shared checks in `tests/games/contract.py`.
+4. Add `web/src/scenes/<game_id>.ts` calling `registerScene(...)` and import it in `web/src/scenes/registry.ts`.
+5. Run verification in isolated processes (Python packages share the same name and must not run inside one `pytest` session; frontend tests use Node's test runner via `node --import tsx --test`):
+
+```bash
+# Root cross-tree tests
+python -m pytest tests
+
+# v1 Python + CLI tests (isolated process)
+(cd v1 && python -m pytest tests cli/tests)
+
+# v2 Python + CLI tests (isolated process)
+(cd v2 && python -m pytest tests cli/tests)
+
+# Frontend checks & builds (run in both v1/web and v2/web)
+(cd v1/web && npx tsc --noEmit && npm test && npm run build)
+(cd v2/web && npx tsc --noEmit && npm test && npm run build)
+```
 
 ---
 
-## 5. Full Suite Generation Benchmark
+## 5. Historical Suite Generation Benchmarks (Pre-Split `official v1.3` / `v1.2`)
 
-### `official v1.3` Incremental Freeze (3 new Phase 6 games, total 22 games × 15 puzzles = 330 puzzles, `seed=20261225`)
+The measurements below were captured when generating and verifying the `official v1.3` and `v1.2` suites prior to the `v1/`/`v2/` directory split:
 
-- **Incremental generation** (`PYTHONPATH=src .venv/bin/python -m puregamebench generate --freeze-official --force --games atomix,rush_hour,baba_is_you --per-tier 5 --suite-version v1.3 --seed 20261225`): **`3.852s`** (3 games, 45 puzzles; 19 prior `v1.2` files unchanged)
-- **Full verification** (`PYTHONPATH=src .venv/bin/python -m puregamebench verify-suite --suite official`): **`12.321s`** (22 games, 330 puzzles; hashes, witnesses, budgets, and 3-tier difficulty monotonicity all passed)
-- **Total wall-clock time (generate + verify)**: **`16.173s`**
+### `official v1.3` Incremental Freeze (22 games × 15 puzzles = 330 puzzles, `seed=20261225`)
+
+- **Incremental generation** (3 Phase 6 games, 45 puzzles; 19 prior `v1.2` files unchanged): **`3.852s`**
+- **Full verification** (22 games, 330 puzzles): **`12.321s`**
+- **Total wall-clock time**: **`16.173s`**
 
 ### `official v1.2` (19 games × 15 puzzles = 285 puzzles, `seed=20261213`)
 
-- **Full generation** (`pgb generate --freeze-official --force --games all --per-tier 5 --suite-version v1.2 --seed 20261213`): **`9.026s`** (19 games, 285 puzzles)
-- **Full verification** (`pgb verify-suite --suite official`): **`10.893s`** (hashes, witnesses, budgets, and 3-tier difficulty monotonicity all passed)
-- **Total wall-clock time (generate + verify)**: **`19.919s`**
+- **Full generation**: **`9.026s`**
+- **Full verification**: **`10.893s`**
+- **Total wall-clock time**: **`19.919s`**
 
-### Historical Reference: Earlier 16 games × 27 puzzles (`seed=12345`) Per-Game Breakdown
+### Earlier 16 games × 27 puzzles (`seed=12345`) Per-Game Breakdown
 
-The following numbers are from an earlier per-game breakdown of full generation and verification for 16 games × 27 puzzles (432 puzzles total) under `seed=12345`:
+- **Environment**: `Linux lima-ai-vm 7.0.0-44-generic aarch64` (4 vCPU, ARMv8), Python `3.12.16`
+- **Full generation**: **`16.636s`** (432 puzzles); **Full verification**: **`21.465s`**; **Total**: **`38.102s`**
 
-- **Test environment**: `Linux lima-ai-vm 7.0.0-44-generic aarch64` (Lima VM 4 vCPU, CPU implementer `0x61`, ARMv8), Python `3.12.16`
-- **Full generation** (`pgb generate --games all --per-tier 9 --seed 12345`): **`16.636s`** (16 games, 432 puzzles)
-- **Full verification** (`pgb verify-suite --suite custom`): **`21.465s`** (hashes, witnesses, budgets, and 3-tier difficulty monotonicity all passed)
-- **Total wall-clock time (generate + verify)**: **`38.102s`**
-
-| Game ID | Phase | Generate 27 puzzles (`gen_27`) | Verify 27 puzzles (`verify_27`) |
+| Game ID | Phase | Generate 27 puzzles | Verify 27 puzzles |
 | :--- | :---: | :---: | :---: |
 | `bridge_lab` | 1 | `10.023s` | `17.486s` |
 | `cube` | 1 | `0.131s` | `0.107s` |
@@ -187,4 +194,4 @@ The following numbers are from an earlier per-game breakdown of full generation 
 | `pattern` | 4 | `0.221s` | `0.036s` |
 | `pegs` | 4 | `0.039s` | `0.039s` |
 
-> **Phase 5 3 new opt-in games single-machine benchmark (`seed=12345` derived, single-threaded 27 puzzles)**: `kakuro` generate `1.524s` / verify `0.012s`; `yinyang` generate `0.714s` / verify `0.009s`; `marble_run` generate `0.004s` / verify `0.009s`.
+> **Phase 5 opt-in games (`seed=12345` derived, single-threaded 27 puzzles)**: `kakuro` generate `1.524s` / verify `0.012s`; `yinyang` generate `0.714s` / verify `0.009s`; `marble_run` generate `0.004s` / verify `0.009s`.

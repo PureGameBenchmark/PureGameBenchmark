@@ -1,0 +1,685 @@
+"""End-to-end WitnessBench v2 CLI tests using fake Claude Code and Codex subprocesses."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+from typing import Any
+
+import pytest
+
+from puregamebench.core.paths import resolve_paths
+from puregamebench.core.protocol import TerminalReason
+from puregamebench.storage.db import (
+    LLM_TYPE_CLAUDE_CODE,
+    LLM_TYPE_CODEX,
+    BenchmarkDB,
+)
+from puregamebench.suites.loader import load_suite
+from puregamebench.v2.adapters import chunk_witness_action
+from puregamebench.v2.protocol import V2_RULES_VERSION, EpisodeResult
+
+from puregamebench_cli.cli import _format_resume_cmd, main as cli_main
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_V1_SIBLING = _REPO_ROOT.parent / "v1"
+
+
+def _witness_to_v2_calls(game_id: str, witness_calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for tc in witness_calls:
+        for action in chunk_witness_action(game_id, tc["name"], tc["arguments"]):
+            out.append({"name": action.action, "arguments": action.args})
+    return out
+
+
+def _write_fake_claude(
+    script_path: Path,
+    *,
+    claude_home: Path,
+    lock_file: Path,
+    audit_file: Path,
+    behavior_by_level: dict[str, str],
+    calls_by_level: dict[str, list[dict[str, Any]]],
+) -> Path:
+    code = f"""#!{sys.executable}
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+CLAUDE_HOME = {str(claude_home)!r}
+LOCK_FILE = {str(lock_file)!r}
+AUDIT_FILE = {str(audit_file)!r}
+BEHAVIOR = {json.dumps(behavior_by_level)!r}
+CALLS = {json.dumps(calls_by_level)!r}
+
+def _arg(args, flag):
+    for i, a in enumerate(args):
+        if a == flag and i + 1 < len(args):
+            return args[i + 1]
+    return None
+
+def main():
+    args = sys.argv[1:]
+    prompt = sys.stdin.read()
+    session_id = _arg(args, "--session-id") or "sess-cc"
+    mcp_cfg_path = _arg(args, "--mcp-config")
+    model = _arg(args, "--model") or "fake-claude"
+    mcp_cfg = json.loads(Path(mcp_cfg_path).read_text(encoding="utf-8"))
+    srv = mcp_cfg["mcpServers"]["game"]
+    puzzle_raw = json.loads(Path(srv["env"]["PGB_CLI_PUZZLE_FILE"]).read_text(encoding="utf-8"))
+    level_id = puzzle_raw["id"]
+    mode = json.loads(BEHAVIOR).get(level_id, "solve")
+    calls = json.loads(CALLS).get(level_id, [])
+
+    with open(LOCK_FILE, "a+") as lf:
+        fcntl.flock(lf.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            with open(AUDIT_FILE, "a", encoding="utf-8") as af:
+                af.write(json.dumps({{
+                    "backend": "claude",
+                    "level_id": level_id,
+                    "mode": mode,
+                    "mcp_pythonpath": srv["env"].get("PYTHONPATH", ""),
+                    "parent_pythonpath": os.environ.get("PYTHONPATH", ""),
+                    "prompt_has_code": "game3" in prompt or "game12" in prompt,
+                    "pid": os.getpid(),
+                }}) + "\\n")
+
+            if mode == "stream_violation_with_child":
+                child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+                with open(AUDIT_FILE, "a", encoding="utf-8") as af:
+                    af.write(json.dumps({{"child_pid": child.pid, "level_id": level_id}}) + "\\n")
+                print(json.dumps({{"type": "assistant", "sessionId": session_id, "message": {{"id": "m1", "content": [{{"type": "tool_use", "id": "b1", "name": "Bash", "input": {{"command": "ls"}}}}]}}}}), flush=True)
+                time.sleep(60)
+                return 0
+
+            if mode == "early_exit":
+                print(json.dumps({{"type": "result", "subtype": "success", "is_error": False, "session_id": session_id, "usage": {{"input_tokens": 10, "output_tokens": 5}}}}), flush=True)
+                return 0
+
+            if mode == "quota":
+                print(json.dumps({{"type": "result", "subtype": "error_during_execution", "is_error": True, "session_id": session_id, "result": "You've hit your 5-hour usage limit"}}), flush=True)
+                return 0
+
+            env = os.environ.copy()
+            env.update(srv["env"])
+            proc = subprocess.Popen(
+                [srv["command"], *srv["args"]],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                env=env,
+                text=True,
+            )
+            def rpc(msg):
+                proc.stdin.write(json.dumps(msg) + "\\n")
+                proc.stdin.flush()
+                if "id" not in msg:
+                    return None
+                return json.loads(proc.stdout.readline())
+
+            rpc({{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {{"protocolVersion": "2024-11-05"}}}})
+            rpc({{"jsonrpc": "2.0", "method": "notifications/initialized"}})
+            rpc({{"jsonrpc": "2.0", "id": 2, "method": "tools/list"}})
+
+            slug = str(Path.cwd().resolve()).replace("/", "-")
+            log_dir = Path(CLAUDE_HOME) / "projects" / slug
+            log_dir.mkdir(parents=True, exist_ok=True)
+            log_rows = []
+            used_calls = calls if mode == "solve" else calls[:1]
+            if mode == "fail_budget":
+                used_calls = [{{"name": "reset", "arguments": {{}}}}] * 300
+            for idx, c in enumerate(used_calls, start=1):
+                resp = rpc({{"jsonrpc": "2.0", "id": 10 + idx, "method": "tools/call", "params": {{"name": c["name"], "arguments": c["arguments"]}}}})
+                txt = resp["result"]["content"][0]["text"]
+                log_rows.append({{
+                    "type": "assistant",
+                    "sessionId": session_id,
+                    "message": {{
+                        "id": f"msg_{{idx}}",
+                        "role": "assistant",
+                        "model": model,
+                        "content": [{{"type": "tool_use", "id": f"tu_{{idx}}", "name": f"mcp__game__{{c['name']}}", "input": c["arguments"]}}],
+                        "usage": {{"input_tokens": 50, "output_tokens": 10}},
+                    }},
+                }})
+                log_rows.append({{"type": "user", "sessionId": session_id, "message": {{"role": "user", "content": [{{"type": "tool_result", "tool_use_id": f"tu_{{idx}}", "content": txt}}]}}}})
+            (log_dir / f"{{session_id}}.jsonl").write_text("".join(json.dumps(r) + "\\n" for r in log_rows), encoding="utf-8")
+            proc.stdin.close()
+            proc.wait(timeout=10)
+            print(json.dumps({{"type": "result", "subtype": "success", "is_error": False, "session_id": session_id, "usage": {{"input_tokens": 50, "output_tokens": 10}}}}), flush=True)
+            return 0
+        finally:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+"""
+    script_path.write_text(code, encoding="utf-8")
+    os.chmod(script_path, 0o755)
+    return script_path
+
+
+def _write_fake_codex(
+    script_path: Path,
+    *,
+    codex_home: Path,
+    lock_file: Path,
+    audit_file: Path,
+    calls_by_level: dict[str, list[dict[str, Any]]],
+    missing_script_no_rollout: bool = False,
+) -> Path:
+    code = f"""#!{sys.executable}
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+CODEX_HOME = {str(codex_home)!r}
+LOCK_FILE = {str(lock_file)!r}
+AUDIT_FILE = {str(audit_file)!r}
+CALLS = {json.dumps(calls_by_level)!r}
+MISSING_SCRIPT = {bool(missing_script_no_rollout)!r}
+
+def _collect_c_overrides(args):
+    out = {{}}
+    i = 0
+    while i < len(args):
+        if args[i] == "-c" and i + 1 < len(args):
+            kv = args[i + 1]
+            if "=" in kv:
+                k, v = kv.split("=", 1)
+                out[k] = v
+            i += 2
+        else:
+            i += 1
+    return out
+
+def main():
+    args = sys.argv[1:]
+    _ = sys.stdin.read()
+    ov = _collect_c_overrides(args)
+    cmd = json.loads(ov["mcp_servers.game.command"])
+    srv_args = json.loads(ov["mcp_servers.game.args"])
+    py_path = json.loads(ov["mcp_servers.game.env.PYTHONPATH"])
+    puzzle_file = json.loads(ov["mcp_servers.game.env.PGB_CLI_PUZZLE_FILE"])
+    sidecar_file = json.loads(ov["mcp_servers.game.env.PGB_CLI_SIDECAR_FILE"])
+    meta_json = json.loads(ov["mcp_servers.game.env.PGB_CLI_META_JSON"])
+    level_id = json.loads(Path(puzzle_file).read_text(encoding="utf-8"))["id"]
+    calls = json.loads(CALLS).get(level_id, [])
+
+    with open(LOCK_FILE, "a+") as lf:
+        fcntl.flock(lf.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            with open(AUDIT_FILE, "a", encoding="utf-8") as af:
+                af.write(json.dumps({{"backend": "codex", "level_id": level_id, "mcp_pythonpath": py_path}}) + "\\n")
+            env = os.environ.copy()
+            env.update({{"PYTHONPATH": py_path, "PGB_CLI_PUZZLE_FILE": puzzle_file, "PGB_CLI_SIDECAR_FILE": sidecar_file, "PGB_CLI_META_JSON": meta_json}})
+            proc = subprocess.Popen([cmd, *srv_args], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, text=True)
+            def rpc(msg):
+                proc.stdin.write(json.dumps(msg) + "\\n")
+                proc.stdin.flush()
+                if "id" not in msg:
+                    return None
+                return json.loads(proc.stdout.readline())
+
+            rpc({{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {{"protocolVersion": "2024-11-05"}}}})
+            rpc({{"jsonrpc": "2.0", "method": "notifications/initialized"}})
+            rpc({{"jsonrpc": "2.0", "id": 2, "method": "tools/list"}})
+            for idx, c in enumerate(calls, start=1):
+                rpc({{"jsonrpc": "2.0", "id": 10 + idx, "method": "tools/call", "params": {{"name": c["name"], "arguments": c["arguments"]}}}})
+            proc.stdin.close()
+            proc.wait(timeout=10)
+
+            tid = f"thr-{{level_id}}"
+            print(json.dumps({{"type": "thread.started", "thread_id": tid}}), flush=True)
+            if MISSING_SCRIPT:
+                print(json.dumps({{"type": "item.completed", "item": {{"id": "e1", "type": "tool_call", "tool": "exec"}}}}), flush=True)
+            else:
+                sess_dir = Path(CODEX_HOME) / "sessions"
+                sess_dir.mkdir(parents=True, exist_ok=True)
+                rollout = sess_dir / f"rollout-2026-{{tid}}.jsonl"
+                rows = [{{"timestamp": "2026-12-16T00:00:00.000Z", "type": "session_meta", "payload": {{"id": tid}}}}]
+                for idx, c in enumerate(calls, start=1):
+                    rows.append({{"timestamp": "2026-12-16T00:00:01.000Z", "type": "response_item", "payload": {{"type": "custom_tool_call", "name": "exec", "call_id": f"ex_{{idx}}", "input": f"await tools.mcp__game__{{c['name']}}({{{{}}}})"}}}})
+                    rows.append({{"timestamp": "2026-12-16T00:00:01.100Z", "type": "event_msg", "payload": {{"type": "item_completed", "item": {{"type": "McpToolCall", "id": f"m_{{idx}}", "server": "game", "tool": c["name"], "arguments": c["arguments"]}}}}}})
+                rollout.write_text("".join(json.dumps(r) + "\\n" for r in rows), encoding="utf-8")
+            print(json.dumps({{"type": "turn.completed", "usage": {{"input_tokens": 120, "cached_input_tokens": 40, "output_tokens": 30}}}}), flush=True)
+            return 0
+        finally:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+"""
+    script_path.write_text(code, encoding="utf-8")
+    os.chmod(script_path, 0o755)
+    return script_path
+
+
+def _is_pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def test_fake_claude_and_codex_e2e_episode_isolation_and_manifest_hash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths = resolve_paths()
+    suite = load_suite("official", paths, games=["sokoban"], verify_hash=True)
+    puzzles = suite.puzzles_by_game["sokoban"]
+    assert len(puzzles) == 3
+    calls_map = {p.id: _witness_to_v2_calls("sokoban", p.witness["tool_calls"]) for p in puzzles}
+
+    claude_home = tmp_path / "claude_home"
+    codex_home = tmp_path / "codex_home"
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(claude_home))
+    monkeypatch.setenv("CODEX_HOME", str(codex_home))
+    monkeypatch.setenv("PYTHONPATH", f"{_V1_SIBLING / 'src'}{os.pathsep}{_REPO_ROOT / 'src'}")
+
+    lock_file = tmp_path / "serial.lock"
+    audit_file = tmp_path / "audit.jsonl"
+    fake_claude = _write_fake_claude(
+        tmp_path / "fake_claude.py",
+        claude_home=claude_home,
+        lock_file=lock_file,
+        audit_file=audit_file,
+        behavior_by_level={},
+        calls_by_level=calls_map,
+    )
+    fake_codex = _write_fake_codex(
+        tmp_path / "fake_codex.py",
+        codex_home=codex_home,
+        lock_file=lock_file,
+        audit_file=audit_file,
+        calls_by_level=calls_map,
+    )
+
+    data_dir = tmp_path / "data"
+    rc = cli_main(
+        [
+            "run",
+            "--targets",
+            "claude:opus@high",
+            "codex:gpt@low",
+            "--games",
+            "sokoban",
+            "--display",
+            "none",
+            "--quiet",
+            "--data-dir",
+            str(data_dir),
+            "--claude-bin",
+            str(fake_claude),
+            "--codex-bin",
+            str(fake_codex),
+        ]
+    )
+    assert rc == 0
+
+    audit_rows = [json.loads(ln) for ln in audit_file.read_text(encoding="utf-8").splitlines()]
+    assert len(audit_rows) == 6
+    for row in audit_rows:
+        assert str(_REPO_ROOT / "cli") in row["mcp_pythonpath"]
+        assert str(_REPO_ROOT / "src") in row["mcp_pythonpath"]
+        assert str(_V1_SIBLING) not in row["mcp_pythonpath"]
+        if row["backend"] == "claude":
+            assert str(_V1_SIBLING) not in row["parent_pythonpath"]
+            assert row["prompt_has_code"] is True
+
+    with BenchmarkDB(data_dir / "benchmark_v2.db") as db:
+        runs = db.query_all_runs()
+        assert len(runs) == 2
+        for r in runs:
+            assert r["benchmark_version"] == 2
+            assert r["suite_manifest_hash"] == suite.manifest_hash
+            assert r["rules_version"] == V2_RULES_VERSION
+            assert r["is_complete"] == 1
+            assert r["status"] == "complete"
+            assert r["passed_count"] == 3
+            assert r["total_count"] == 3
+            assert r["reflection_calls"] == 0
+            assert r["llm_type"] in (LLM_TYPE_CLAUDE_CODE, LLM_TYPE_CODEX)
+            atts = db.query_attempts(run_id=r["run_id"])
+            assert len(atts) == 3
+            for att in atts:
+                assert att["reflection_calls"] == 0
+                assert att["tool_calls"] == len(calls_map[att["level_id"]])
+                replay = json.loads((data_dir / att["replay_relpath"]).read_text(encoding="utf-8"))
+                assert "reflections" not in replay
+                assert replay["benchmark_version"] == 2
+
+
+def test_streaming_violation_kills_process_group_and_complete_zero_score_no_resume(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths = resolve_paths()
+    suite = load_suite("official", paths, games=["sokoban"], verify_hash=True)
+    puzzles = suite.puzzles_by_game["sokoban"]
+    calls_map = {p.id: _witness_to_v2_calls("sokoban", p.witness["tool_calls"]) for p in puzzles}
+
+    claude_home = tmp_path / "claude_home"
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(claude_home))
+    lock_file = tmp_path / "viol.lock"
+    audit_file = tmp_path / "viol_audit.jsonl"
+    # L1 passes, L2 triggers streaming Bash violation with lingering child process
+    fake_claude = _write_fake_claude(
+        tmp_path / "fake_claude_viol.py",
+        claude_home=claude_home,
+        lock_file=lock_file,
+        audit_file=audit_file,
+        behavior_by_level={puzzles[1].id: "stream_violation_with_child"},
+        calls_by_level=calls_map,
+    )
+
+    data_dir = tmp_path / "data_viol"
+    t0 = time.monotonic()
+    rc = cli_main(
+        [
+            "run",
+            "--targets",
+            "claude:viol@high",
+            "--games",
+            "sokoban",
+            "--display",
+            "none",
+            "--quiet",
+            "--data-dir",
+            str(data_dir),
+            "--claude-bin",
+            str(fake_claude),
+        ]
+    )
+    elapsed = time.monotonic() - t0
+    assert rc == 0
+    assert elapsed < 10.0
+
+    audit_rows = [json.loads(ln) for ln in audit_file.read_text(encoding="utf-8").splitlines()]
+    # L3 must NOT have started!
+    assert {r["level_id"] for r in audit_rows} == {puzzles[0].id, puzzles[1].id}
+    child_pid = next(r["child_pid"] for r in audit_rows if "child_pid" in r)
+    time.sleep(0.2)
+    assert not _is_pid_alive(child_pid), f"Child PID {child_pid} survived violation kill!"
+
+    with BenchmarkDB(data_dir / "benchmark_v2.db") as db:
+        runs = db.query_all_runs()
+        assert len(runs) == 1
+        r = runs[0]
+        batch_id = r["batch_id"]
+        assert r["status"] == "complete"
+        assert r["is_complete"] == 1
+        assert r["total_count"] == 3
+        assert r["passed_count"] == 1
+        assert r["stop_reason"] == "policy_violation"
+        # L1 score preserved (>0), L2+L3 score 0 (<100)
+        assert 0.0 < r["oae_score"] < 100.0
+        atts = {a["level_id"]: a for a in db.query_attempts(run_id=r["run_id"])}
+        assert json.loads(atts[puzzles[1].id]["extra_metrics_json"])["policy_violation"] is True
+
+    # --resume MUST treat policy_violation as finished and NOT re-run it
+    audit_file.write_text("", encoding="utf-8")
+    rc2 = cli_main(
+        [
+            "run",
+            "--resume",
+            batch_id,
+            "--display",
+            "none",
+            "--quiet",
+            "--data-dir",
+            str(data_dir),
+            "--claude-bin",
+            str(fake_claude),
+        ]
+    )
+    assert rc2 == 0
+    assert audit_file.read_text(encoding="utf-8") == ""
+
+
+def test_cli_exited_early_unverifiable_codex_exec_seeds_resume_and_cross_harness_reject(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths = resolve_paths()
+    suite = load_suite("official", paths, games=["sokoban"], verify_hash=True)
+    puzzles = suite.puzzles_by_game["sokoban"]
+    calls_map = {p.id: _witness_to_v2_calls("sokoban", p.witness["tool_calls"]) for p in puzzles}
+
+    claude_home = tmp_path / "claude_home"
+    codex_home = tmp_path / "codex_home"
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(claude_home))
+    monkeypatch.setenv("CODEX_HOME", str(codex_home))
+
+    # 1. cli_exited_early on L1 -> complete, is_complete=1, total_count=3, score=0, no policy_violation, no L2
+    audit_early = tmp_path / "audit_early.jsonl"
+    fake_early = _write_fake_claude(
+        tmp_path / "fake_early.py",
+        claude_home=claude_home,
+        lock_file=tmp_path / "early.lock",
+        audit_file=audit_early,
+        behavior_by_level={puzzles[0].id: "early_exit"},
+        calls_by_level=calls_map,
+    )
+    data_early = tmp_path / "data_early"
+    assert cli_main(
+        [
+            "run",
+            "--targets",
+            "claude:early@high",
+            "--games",
+            "sokoban",
+            "--display",
+            "none",
+            "--quiet",
+            "--data-dir",
+            str(data_early),
+            "--claude-bin",
+            str(fake_early),
+        ]
+    ) == 0
+    with BenchmarkDB(data_early / "benchmark_v2.db") as db:
+        r = db.query_all_runs()[0]
+        bid_early = r["batch_id"]
+        assert r["status"] == "complete"
+        assert r["is_complete"] == 1
+        assert r["total_count"] == 3
+        assert r["oae_score"] == 0.0
+        assert r["stop_reason"] == "cli_exited_early"
+        att = db.query_attempts(run_id=r["run_id"])[0]
+        assert "policy_violation" not in json.loads(att["extra_metrics_json"])
+
+    audit_early.write_text("", encoding="utf-8")
+    assert cli_main(
+        ["run", "--resume", bid_early, "--display", "none", "--quiet", "--data-dir", str(data_early), "--claude-bin", str(fake_early)]
+    ) == 0
+    assert audit_early.read_text(encoding="utf-8") == ""
+
+    # 2. Unverifiable Codex exec (missing inline script + no rollout) MUST NOT be compliant pass
+    fake_cx_unver = _write_fake_codex(
+        tmp_path / "fake_cx_unver.py",
+        codex_home=codex_home,
+        lock_file=tmp_path / "cx.lock",
+        audit_file=tmp_path / "cx_audit.jsonl",
+        calls_by_level=calls_map,
+        missing_script_no_rollout=True,
+    )
+    data_cx = tmp_path / "data_cx"
+    assert cli_main(
+        [
+            "run",
+            "--targets",
+            "codex:unver@low",
+            "--games",
+            "sokoban",
+            "--display",
+            "none",
+            "--quiet",
+            "--data-dir",
+            str(data_cx),
+            "--codex-bin",
+            str(fake_cx_unver),
+        ]
+    ) == 0
+    with BenchmarkDB(data_cx / "benchmark_v2.db") as db:
+        r = db.query_all_runs()[0]
+        assert r["stop_reason"] == "policy_violation"
+        assert r["passed_count"] == 0
+        assert r["oae_score"] == 0.0
+        assert r["is_complete"] == 1
+
+    # 3. --seeds 2 and --resume distinguishes seed 0 (complete) vs seed 1 (interrupted)
+    audit_seeds = tmp_path / "audit_seeds.jsonl"
+    fake_solve = _write_fake_claude(
+        tmp_path / "fake_solve.py",
+        claude_home=claude_home,
+        lock_file=tmp_path / "seeds.lock",
+        audit_file=audit_seeds,
+        behavior_by_level={},
+        calls_by_level=calls_map,
+    )
+    data_seeds = tmp_path / "data_seeds"
+    with BenchmarkDB(data_seeds / "benchmark_v2.db") as db:
+        sink = db.as_v2_sink(
+            suite_type="official",
+            suite_id=suite.suite_id,
+            suite_version=suite.suite_version,
+            game_file_hashes=suite.game_file_hashes,
+        )
+        db.upsert_batch(
+            "b_seeds",
+            suite_type="official",
+            suite_id=suite.suite_id,
+            games=["sokoban"],
+            models=[{"model": "seed-m", "thinking": "high", "llm_type": LLM_TYPE_CLAUDE_CODE, "backend": "claude"}],
+            status="interrupted",
+            cli_args={"targets": ["claude:seed-m@high"], "seeds": 2},
+        )
+        ep0 = EpisodeResult(
+            run_id="r_seed0",
+            batch_id="b_seeds",
+            game_id="sokoban",
+            seed=0,
+            model="seed-m",
+            thinking="high",
+            llm_type=LLM_TYPE_CLAUDE_CODE,
+            suite_manifest_hash=suite.manifest_hash,
+            stop_reason="game_won",
+            is_complete=True,
+            oae_score=85.0,
+            passed_count=3,
+            total_count=3,
+        )
+        sink.on_episode_start(ep0)
+        sink.on_episode_finished(ep0)
+        ep1 = EpisodeResult(
+            run_id="r_seed1",
+            batch_id="b_seeds",
+            game_id="sokoban",
+            seed=1,
+            model="seed-m",
+            thinking="high",
+            llm_type=LLM_TYPE_CLAUDE_CODE,
+            suite_manifest_hash=suite.manifest_hash,
+            stop_reason="interrupted",
+            is_complete=False,
+            oae_score=0.0,
+            passed_count=0,
+            total_count=3,
+        )
+        sink.on_episode_start(ep1)
+        sink.on_episode_finished(ep1)
+
+    assert cli_main(
+        [
+            "run",
+            "--resume",
+            "b_seeds",
+            "--display",
+            "none",
+            "--quiet",
+            "--data-dir",
+            str(data_seeds),
+            "--claude-bin",
+            str(fake_solve),
+        ]
+    ) == 0
+    # Only seed 1 (3 levels) should have run!
+    ran_rows = [json.loads(ln) for ln in audit_seeds.read_text(encoding="utf-8").splitlines()]
+    assert len(ran_rows) == 3
+
+    # 4. Cross-harness resume: API batch rejected by run_cli.py --resume
+    data_api = tmp_path / "data_api"
+    with BenchmarkDB(data_api / "benchmark_v2.db") as db:
+        db.upsert_batch(
+            "b_api",
+            suite_type="official",
+            suite_id=suite.suite_id,
+            games=["sokoban"],
+            models=[{"model": "api-m", "thinking": "high", "llm_type": "openai_completion"}],
+            status="interrupted",
+        )
+    assert cli_main(["run", "--resume", "b_api", "--display", "none", "--data-dir", str(data_api)]) == 1
+
+
+def test_cli_flags_resume_hint_help_and_doctor(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _format_resume_cmd("abc123", None) == "python run_cli.py run --resume abc123"
+
+    # Rejects removed --eco and --concurrency flags
+    for bad_args in (
+        ["run", "--targets", "claude:m", "--eco"],
+        ["run", "--targets", "claude:m", "--concurrency", "2"],
+    ):
+        with pytest.raises(SystemExit) as exc_info:
+            cli_main(bad_args)
+        assert exc_info.value.code == 2
+
+    # run_cli.py --help exits 0
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join([str(_REPO_ROOT / "cli"), str(_REPO_ROOT / "src")])
+    help_res = subprocess.run(
+        [sys.executable, str(_REPO_ROOT / "cli" / "run_cli.py"), "--help"],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=10,
+    )
+    assert help_res.returncode == 0
+
+    # doctor reports 22 games / 66 puzzles
+    fake_bin = tmp_path / "fake_claude_doc.py"
+    fake_bin.write_text(
+        f"#!{sys.executable}\nimport sys\nif '--version' in sys.argv: print('2.1.0')\nelif '--help' in sys.argv:\n"
+        " print('--print --system-prompt --system-prompt-file --strict-mcp-config --mcp-config --tools --disable-slash-commands --setting-sources --allowedTools --permission-prompts --no-chrome --output-format --verbose --session-id --model --effort')\n",
+        encoding="utf-8",
+    )
+    os.chmod(fake_bin, 0o755)
+    fake_cx_doc = tmp_path / "fake_codex_doc.py"
+    fake_cx_doc.write_text(
+        f"#!{sys.executable}\nimport sys\n"
+        "if '--version' in sys.argv: print('0.178.0')\n"
+        "elif '--help' in sys.argv:\n"
+        " print('--config --ignore-user-config --ignore-rules --skip-git-repo-check --cd --sandbox --disable --json --model')\n"
+        "elif 'features' in sys.argv:\n"
+        " from puregamebench_cli.backends.codex import CODEX_DISABLED_FEATURES\n"
+        " for f in CODEX_DISABLED_FEATURES: print(f'{f} true')\n",
+        encoding="utf-8",
+    )
+    os.chmod(fake_cx_doc, 0o755)
+    assert cli_main(["doctor", "--claude-bin", str(fake_bin), "--codex-bin", str(fake_cx_doc), "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["official_suite"]["games_count"] == 22
+    assert report["official_suite"]["puzzles_count"] == 66

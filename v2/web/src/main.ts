@@ -1,0 +1,70 @@
+import "./styles.css";
+import "./scenes/registry.ts";
+import { fetchStaticIndex } from "./api/staticClient.ts";
+import { buildAppShellHtml, resolveInitialHash } from "./appShell.ts";
+import { mountLeaderboardPage, type PageHandle } from "./pages/LeaderboardPage.ts";
+import { mountLiveArenaPage } from "./pages/LiveArenaPage.ts";
+import { mountParallelReplayPage } from "./pages/ParallelReplayPage.ts";
+import { mountRunDetailPage } from "./pages/RunDetailPage.ts";
+
+const appRoot = document.querySelector<HTMLElement>("#app");
+if (!appRoot) {
+  throw new Error("Root #app element not found");
+}
+
+appRoot.innerHTML = buildAppShellHtml();
+
+const routeHost = appRoot.querySelector<HTMLElement>("#route-host")!;
+const navLinks = Array.from(appRoot.querySelectorAll<HTMLAnchorElement>(".nav-link"));
+
+let activePage: PageHandle | null = null;
+
+function setActiveNav(routeName: string): void {
+  for (const link of navLinks) {
+    link.classList.toggle("active", link.dataset.route === routeName);
+  }
+}
+
+function navigate(): void {
+  activePage?.dispose();
+  activePage = null;
+
+  const rawHash = window.location.hash || "#/";
+  const pathOnly = rawHash.slice(1).split("?")[0] || "/";
+
+  if (pathOnly === "/live") {
+    setActiveNav("live");
+    activePage = mountLiveArenaPage(routeHost);
+    return;
+  }
+
+  if (pathOnly === "/replay") {
+    setActiveNav("replay");
+    activePage = mountParallelReplayPage(routeHost);
+    return;
+  }
+
+  if (pathOnly.startsWith("/runs/")) {
+    const runId = decodeURIComponent(pathOnly.slice("/runs/".length));
+    setActiveNav("leaderboard");
+    activePage = mountRunDetailPage(routeHost, runId);
+    return;
+  }
+
+  setActiveNav("leaderboard");
+  activePage = mountLeaderboardPage(routeHost);
+}
+
+async function bootstrap(): Promise<void> {
+  // Dual-mode auto-detect on initial bare visit without hash:
+  // If data/index.json is missing (e.g. WebLiveServer during `pgb run --display web`),
+  // route directly to #/live; otherwise render the static Leaderboard.
+  const nextHash = await resolveInitialHash(window.location.hash, fetchStaticIndex);
+  if (nextHash && nextHash !== window.location.hash) {
+    window.location.hash = nextHash;
+  }
+  window.addEventListener("hashchange", navigate);
+  navigate();
+}
+
+void bootstrap();

@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "suite_type": "official",
+  "suite_id": "v2.0",
+  "suite_version": "v2.0",
+  "generated_at": "2026-12-25T15:33:35Z",
+  "games": {
+    "atomix": {
+      "file": "atomix.json",
+      "file_hash": "c873387b13c361e95b0cae983538de3eb84421372d477a9d592ddea07fadb6d0",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "baba_is_you": {
+      "file": "baba_is_you.json",
+      "file_hash": "65ab2934998d790dd6b5fa73e20b3f2364573eb80fb5fbdea39970977c583e11",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "blackbox": {
+      "file": "blackbox.json",
+      "file_hash": "b4c8572701f3f62d4ebf392dba5d8b11a2b7ecb83ee733b0c8793d1b31db6764",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "bridge_lab": {
+      "file": "bridge_lab.json",
+      "file_hash": "ab11118b369601cb3f88c381e083ff95001fc1304fe473529dae4394d5d67eaa",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "bridges": {
+      "file": "bridges.json",
+      "file_hash": "374062226c5d0892681f1fdbd6a4e3cdba6ae7300b2db735e5ab81f41475fde4",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "cube": {
+      "file": "cube.json",
+      "file_hash": "0c12e19ddbe6f00c3f1d102a70b331200aa6fed33b827eed40161836ff549e7c",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "dominosa": {
+      "file": "dominosa.json",
+      "file_hash": "aeaa193f10d6f606ab5ac1c9b77648434bce2547d79283626ccc03d6ae2f7d56",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "flip": {
+      "file": "flip.json",
+      "file_hash": "806ac1299669ba1f29acac943df7431dfda9c300dd3b5a0e148b94b7f418b21c",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "freecell": {
+      "file": "freecell.json",
+      "file_hash": "ed41fa2cd1b82bd43ca2e4730482390a51d2cfed1dd3fac6b11e74c749bca377",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "guess": {
+      "file": "guess.json",
+      "file_hash": "8c3e5449d5179fd695dfb3e784720825e617ccad30ebc9cfdaf5aa9b2b36bb1a",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "kakuro": {
+      "file": "kakuro.json",
+      "file_hash": "e4611bc0ec6e9623948e2f2f186176e2c3bfdefd3510a12cf8d3b18745871722",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "klotski": {
+      "file": "klotski.json",
+      "file_hash": "afa3b4ceb7574e0d4d9969e4c88753cf2c0d1f7310a8c4fe4dd19df085ddb19e",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "loopy": {
+      "file": "loopy.json",
+      "file_hash": "373ec1d50b9f5e4ce937a713813995dac8e218137088ca373acfbc02f6d87727",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "marble_run": {
+      "file": "marble_run.json",
+      "file_hash": "afe5ba0b25a5466044f15212dec32a9fa3b465a9294a4ae1e501953640c4497b",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "minesweeper": {
+      "file": "minesweeper.json",
+      "file_hash": "c7b2780807fa0d8f35ff1915f5a6b0ee6ae570be00162273e4e2dbebaeddfc19",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "pattern": {
+      "file": "pattern.json",
+      "file_hash": "556ce4154e65b46d810f6e311cae653206e759fc93512846d4b05b72c6df1e34",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "pegs": {
+      "file": "pegs.json",
+      "file_hash": "a845d287d0cdffd8d1c5a33bf6b8df14886b259169419eed3f5c1b6817fa64bc",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "rush_hour": {
+      "file": "rush_hour.json",
+      "file_hash": "5b5ce484b8e7691fc4c59d7e7c9bd8c4c3327f314dc00855d314efe2e6a18adf",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "sokoban": {
+      "file": "sokoban.json",
+      "file_hash": "6971eeff0b71cd1bd92b87b11e0c74073770e1d241e8be94445443524a89567c",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "sudoku": {
+      "file": "sudoku.json",
+      "file_hash": "7280c1dce90ff110b08063f86b4cdd0e9e7666716ca852bc06fecdcd105598a4",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "tangram": {
+      "file": "tangram.json",
+      "file_hash": "2be9acfda98d1704c16f0ce4d2aa495ec04cc9c66efde24d781db3433090b364",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    },
+    "yinyang": {
+      "file": "yinyang.json",
+      "file_hash": "95f12343a87784d1a73ecc7b63b16bf09086a80cc59e33736408d594a9aa7c59",
+      "rules_version": "1.0",
+      "puzzle_count": 3,
+      "counts_by_tier": {
+        "hard": 3
+      }
+    }
+  }
+}

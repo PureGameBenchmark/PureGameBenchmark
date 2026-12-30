@@ -1,0 +1,228 @@
+{
+  "version": "bridge-lab",
+  "title": "Height-Restricted Pierless Long Span",
+  "span_m": 18,
+  "grid_m": 0.5,
+  "depth_m": 4,
+  "maxMemberLength_m": 5,
+  "maxNodes": 30,
+  "maxMembers": 90,
+  "budget": 2000,
+  "gravity_m_s2": 9.81,
+  "maxDeflection_m": 0.025,
+  "sampleStep_m": 0.1,
+  "deckNodes": [
+    {
+      "id": "D0",
+      "x_m": 0,
+      "y_m": 0
+    },
+    {
+      "id": "D1",
+      "x_m": 2,
+      "y_m": 0
+    },
+    {
+      "id": "D2",
+      "x_m": 4,
+      "y_m": 0
+    },
+    {
+      "id": "D3",
+      "x_m": 6,
+      "y_m": 0
+    },
+    {
+      "id": "D4",
+      "x_m": 8,
+      "y_m": 0
+    },
+    {
+      "id": "D5",
+      "x_m": 10,
+      "y_m": 0
+    },
+    {
+      "id": "D6",
+      "x_m": 12,
+      "y_m": 0
+    },
+    {
+      "id": "D7",
+      "x_m": 14,
+      "y_m": 0
+    },
+    {
+      "id": "D8",
+      "x_m": 16,
+      "y_m": 0
+    },
+    {
+      "id": "D9",
+      "x_m": 18,
+      "y_m": 0
+    }
+  ],
+  "fixedMembers": [
+    {
+      "id": "c0",
+      "a": "D0",
+      "b": "D1",
+      "profile": "C"
+    },
+    {
+      "id": "c1",
+      "a": "D1",
+      "b": "D2",
+      "profile": "C"
+    },
+    {
+      "id": "c2",
+      "a": "D2",
+      "b": "D3",
+      "profile": "C"
+    },
+    {
+      "id": "c3",
+      "a": "D3",
+      "b": "D4",
+      "profile": "C"
+    },
+    {
+      "id": "c4",
+      "a": "D4",
+      "b": "D5",
+      "profile": "C"
+    },
+    {
+      "id": "c5",
+      "a": "D5",
+      "b": "D6",
+      "profile": "C"
+    },
+    {
+      "id": "c6",
+      "a": "D6",
+      "b": "D7",
+      "profile": "C"
+    },
+    {
+      "id": "c7",
+      "a": "D7",
+      "b": "D8",
+      "profile": "C"
+    },
+    {
+      "id": "c8",
+      "a": "D8",
+      "b": "D9",
+      "profile": "C"
+    }
+  ],
+  "supports": [
+    {
+      "node": "D0",
+      "x": true,
+      "y": true
+    },
+    {
+      "node": "D9",
+      "x": false,
+      "y": true
+    }
+  ],
+  "profiles": {
+    "L": {
+      "E_Pa": 200000000000,
+      "tension_Pa": 150000000,
+      "compression_Pa": 150000000,
+      "density_kg_m3": 7850,
+      "A_m2": 0.0004,
+      "I_m4": 1.3e-07,
+      "price_per_m": 14
+    },
+    "H": {
+      "E_Pa": 200000000000,
+      "tension_Pa": 150000000,
+      "compression_Pa": 150000000,
+      "density_kg_m3": 7850,
+      "A_m2": 0.001,
+      "I_m4": 1.1e-06,
+      "price_per_m": 26
+    },
+    "C": {
+      "E_Pa": 200000000000,
+      "tension_Pa": 150000000,
+      "compression_Pa": 150000000,
+      "density_kg_m3": 7850,
+      "A_m2": 0.0016,
+      "I_m4": 2e-05,
+      "price_per_m": 18
+    }
+  },
+  "buildProfiles": [
+    "L",
+    "H"
+  ],
+  "deck": {
+    "E_Pa": 200000000000,
+    "I_m4": 8e-06,
+    "deadLoad_N_m": 500,
+    "price_per_m": 28,
+    "momentCapacity_Nm": 12000,
+    "shearCapacity_N": 18000
+  },
+  "axles": [
+    {
+      "offset_m": 0,
+      "load_N": 10000
+    },
+    {
+      "offset_m": 2.5,
+      "load_N": 10000
+    },
+    {
+      "offset_m": 5,
+      "load_N": 10000
+    }
+  ],
+  "rules": [
+    "SI units: m, N, Pa, kg. +x right, +y up. Full axle loads act on this equivalent 2D plane. This is a deterministic small-displacement linear elastic, quasi-static game, without inertia or wheel dynamics.",
+    "The frozen supports, deckNodes, fixedMembers, buildBounds, noBuildZones and material quotas are authoritative. Submit only added nodes and members. Nodes use IDs N1..N999 and the stated grid; members use unique IDs. All joints are pinned.",
+    "Members connect by matching node IDs. Crossings without a shared endpoint, overlaps, duplicate bars, and passing through a third node are illegal. Every added node initially needs at least three incident, non-collinear members and connection to the structure.",
+    "Euler capacity uses the ENTIRE connected collinear chain and its minimum E*I, regardless of bracing: pi^2*min(E*I)/length^2. Compression capacity=min(Euler,A*compression_Pa); tension=A*tension_Pa. Adding intermediate nodes does not shorten that chain.",
+    "All member self-weight and panel dead load are included. Panels are independent simply supported beams; vehicle forces go to their end joints. Displacement includes joint movement and local panel bending. All member, beam and displacement limits must pass at every sampled position, including axle-on-node events.",
+    "Total price includes deck panels and fixed chords as well as added members, without rounding. Exactly two submit calls: a complete first design and at most one complete revision. Illegal designs spend an attempt. No external tools, hidden geometry or reference solutions are available."
+  ],
+  "buildBounds": {
+    "minX_m": 0,
+    "maxX_m": 18,
+    "minY_m": -4,
+    "maxY_m": 4
+  },
+  "nodeSideOffset_m": 1e-05,
+  "advanced": {
+    "kind": "static"
+  },
+  "noBuildZones": [
+    {
+      "id": "ceiling",
+      "label": "low overhead ceiling",
+      "minX_m": 0,
+      "maxX_m": 18,
+      "minY_m": 0.5,
+      "maxY_m": 5
+    },
+    {
+      "id": "left-window",
+      "label": "left navigation window",
+      "minX_m": 3,
+      "maxX_m": 4,
+      "minY_m": -5,
+      "maxY_m": -1.5
+    }
+  ],
+  "profileLimits_m": {
+    "H": 26
+  }
+}

@@ -1,0 +1,1582 @@
+{
+  "schema_version": 1,
+  "game_id": "klotski",
+  "rules_version": "1.0",
+  "suite_type": "official",
+  "suite_id": "v2.0",
+  "generated_at": "2026-12-13T16:05:55Z",
+  "puzzles": [
+    {
+      "id": "klotski-hard-02",
+      "game_id": "klotski",
+      "tier": "hard",
+      "seed": 3464920956039816723,
+      "difficulty_metrics": {
+        "primary": 97,
+        "optimal_steps": 97,
+        "num_vertical": 3,
+        "num_horizontal": 1,
+        "num_soldiers": 6,
+        "num_pieces": 11
+      },
+      "payload": {
+        "rows": 5,
+        "cols": 4,
+        "exit": [
+          3,
+          1
+        ],
+        "pieces": [
+          {
+            "id": "C",
+            "r": 0,
+            "c": 0,
+            "h": 2,
+            "w": 2,
+            "kind": "caocao"
+          },
+          {
+            "id": "A",
+            "r": 0,
+            "c": 2,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          },
+          {
+            "id": "B",
+            "r": 0,
+            "c": 3,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          },
+          {
+            "id": "D",
+            "r": 1,
+            "c": 2,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          },
+          {
+            "id": "E",
+            "r": 1,
+            "c": 3,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          },
+          {
+            "id": "F",
+            "r": 2,
+            "c": 0,
+            "h": 1,
+            "w": 2,
+            "kind": "horizontal"
+          },
+          {
+            "id": "G",
+            "r": 2,
+            "c": 2,
+            "h": 2,
+            "w": 1,
+            "kind": "vertical"
+          },
+          {
+            "id": "H",
+            "r": 2,
+            "c": 3,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          },
+          {
+            "id": "I",
+            "r": 3,
+            "c": 1,
+            "h": 2,
+            "w": 1,
+            "kind": "vertical"
+          },
+          {
+            "id": "J",
+            "r": 3,
+            "c": 3,
+            "h": 2,
+            "w": 1,
+            "kind": "vertical"
+          },
+          {
+            "id": "K",
+            "r": 4,
+            "c": 2,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "I",
+                  "dir": "L"
+                },
+                {
+                  "piece": "K",
+                  "dir": "L"
+                },
+                {
+                  "piece": "G",
+                  "dir": "D"
+                },
+                {
+                  "piece": "F",
+                  "dir": "R"
+                },
+                {
+                  "piece": "I",
+                  "dir": "U"
+                },
+                {
+                  "piece": "K",
+                  "dir": "L"
+                },
+                {
+                  "piece": "G",
+                  "dir": "L"
+                },
+                {
+                  "piece": "J",
+                  "dir": "L"
+                },
+                {
+                  "piece": "H",
+                  "dir": "D"
+                },
+                {
+                  "piece": "E",
+                  "dir": "D"
+                },
+                {
+                  "piece": "B",
+                  "dir": "D"
+                },
+                {
+                  "piece": "A",
+                  "dir": "R"
+                },
+                {
+                  "piece": "H",
+                  "dir": "D"
+                },
+                {
+                  "piece": "E",
+                  "dir": "D"
+                },
+                {
+                  "piece": "B",
+                  "dir": "D"
+                },
+                {
+                  "piece": "D",
+                  "dir": "R"
+                },
+                {
+                  "piece": "C",
+                  "dir": "R"
+                },
+                {
+                  "piece": "I",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "K",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "G",
+                  "dir": "L"
+                }
+              ]
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "J",
+                  "dir": "L"
+                },
+                {
+                  "piece": "E",
+                  "dir": "L"
+                },
+                {
+                  "piece": "B",
+                  "dir": "D"
+                },
+                {
+                  "piece": "D",
+                  "dir": "D"
+                },
+                {
+                  "piece": "A",
+                  "dir": "D"
+                },
+                {
+                  "piece": "E",
+                  "dir": "D"
+                },
+                {
+                  "piece": "B",
+                  "dir": "L"
+                },
+                {
+                  "piece": "D",
+                  "dir": "D"
+                },
+                {
+                  "piece": "A",
+                  "dir": "D"
+                },
+                {
+                  "piece": "C",
+                  "dir": "R"
+                },
+                {
+                  "piece": "I",
+                  "dir": "R"
+                },
+                {
+                  "piece": "K",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "G",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "J",
+                  "dir": "L"
+                },
+                {
+                  "piece": "B",
+                  "dir": "L"
+                },
+                {
+                  "piece": "B",
+                  "dir": "D"
+                },
+                {
+                  "piece": "F",
+                  "dir": "D"
+                },
+                {
+                  "piece": "I",
+                  "dir": "D"
+                },
+                {
+                  "piece": "K",
+                  "dir": "R"
+                },
+                {
+                  "piece": "G",
+                  "dir": "U"
+                }
+              ]
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "A",
+                  "dir": "L"
+                },
+                {
+                  "piece": "J",
+                  "dir": "U"
+                },
+                {
+                  "piece": "D",
+                  "dir": "U"
+                },
+                {
+                  "piece": "B",
+                  "dir": "L"
+                },
+                {
+                  "piece": "H",
+                  "dir": "U"
+                },
+                {
+                  "piece": "E",
+                  "dir": "R"
+                },
+                {
+                  "piece": "F",
+                  "dir": "D"
+                },
+                {
+                  "piece": "I",
+                  "dir": "D"
+                },
+                {
+                  "piece": "H",
+                  "dir": "L"
+                },
+                {
+                  "piece": "E",
+                  "dir": "U"
+                },
+                {
+                  "piece": "F",
+                  "dir": "R"
+                },
+                {
+                  "piece": "I",
+                  "dir": "D"
+                },
+                {
+                  "piece": "A",
+                  "dir": "L"
+                },
+                {
+                  "piece": "A",
+                  "dir": "U"
+                },
+                {
+                  "piece": "D",
+                  "dir": "L",
+                  "steps": 2
+                },
+                {
+                  "piece": "C",
+                  "dir": "D"
+                },
+                {
+                  "piece": "K",
+                  "dir": "R",
+                  "steps": 2
+                },
+                {
+                  "piece": "A",
+                  "dir": "U"
+                },
+                {
+                  "piece": "A",
+                  "dir": "R"
+                },
+                {
+                  "piece": "G",
+                  "dir": "R"
+                }
+              ]
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "J",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "D",
+                  "dir": "L"
+                },
+                {
+                  "piece": "I",
+                  "dir": "U"
+                },
+                {
+                  "piece": "B",
+                  "dir": "U"
+                },
+                {
+                  "piece": "F",
+                  "dir": "L"
+                },
+                {
+                  "piece": "E",
+                  "dir": "D"
+                },
+                {
+                  "piece": "F",
+                  "dir": "L"
+                },
+                {
+                  "piece": "H",
+                  "dir": "D"
+                },
+                {
+                  "piece": "C",
+                  "dir": "D"
+                },
+                {
+                  "piece": "A",
+                  "dir": "D"
+                },
+                {
+                  "piece": "A",
+                  "dir": "R"
+                },
+                {
+                  "piece": "G",
+                  "dir": "R"
+                },
+                {
+                  "piece": "I",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "D",
+                  "dir": "R"
+                },
+                {
+                  "piece": "B",
+                  "dir": "U"
+                },
+                {
+                  "piece": "F",
+                  "dir": "U"
+                },
+                {
+                  "piece": "H",
+                  "dir": "L",
+                  "steps": 2
+                },
+                {
+                  "piece": "E",
+                  "dir": "L",
+                  "steps": 2
+                },
+                {
+                  "piece": "C",
+                  "dir": "D"
+                },
+                {
+                  "piece": "D",
+                  "dir": "R"
+                }
+              ]
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "B",
+                  "dir": "R"
+                },
+                {
+                  "piece": "D",
+                  "dir": "R"
+                },
+                {
+                  "piece": "B",
+                  "dir": "R"
+                },
+                {
+                  "piece": "F",
+                  "dir": "U"
+                },
+                {
+                  "piece": "H",
+                  "dir": "U"
+                },
+                {
+                  "piece": "E",
+                  "dir": "L"
+                },
+                {
+                  "piece": "C",
+                  "dir": "L"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "bdb0c1c7aff5d6c8dbd85da0ec5b5aa5ae29f45e22f5975fcf0d10858bd127db"
+    },
+    {
+      "id": "klotski-hard-01",
+      "game_id": "klotski",
+      "tier": "hard",
+      "seed": 1907689587025335185,
+      "difficulty_metrics": {
+        "primary": 100,
+        "optimal_steps": 100,
+        "num_vertical": 3,
+        "num_horizontal": 1,
+        "num_soldiers": 6,
+        "num_pieces": 11
+      },
+      "payload": {
+        "rows": 5,
+        "cols": 4,
+        "exit": [
+          3,
+          1
+        ],
+        "pieces": [
+          {
+            "id": "C",
+            "r": 0,
+            "c": 1,
+            "h": 2,
+            "w": 2,
+            "kind": "caocao"
+          },
+          {
+            "id": "A",
+            "r": 0,
+            "c": 3,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          },
+          {
+            "id": "B",
+            "r": 1,
+            "c": 0,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          },
+          {
+            "id": "D",
+            "r": 2,
+            "c": 0,
+            "h": 2,
+            "w": 1,
+            "kind": "vertical"
+          },
+          {
+            "id": "E",
+            "r": 2,
+            "c": 1,
+            "h": 2,
+            "w": 1,
+            "kind": "vertical"
+          },
+          {
+            "id": "F",
+            "r": 2,
+            "c": 2,
+            "h": 1,
+            "w": 2,
+            "kind": "horizontal"
+          },
+          {
+            "id": "G",
+            "r": 3,
+            "c": 2,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          },
+          {
+            "id": "H",
+            "r": 3,
+            "c": 3,
+            "h": 2,
+            "w": 1,
+            "kind": "vertical"
+          },
+          {
+            "id": "I",
+            "r": 4,
+            "c": 0,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          },
+          {
+            "id": "J",
+            "r": 4,
+            "c": 1,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          },
+          {
+            "id": "K",
+            "r": 4,
+            "c": 2,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "A",
+                  "dir": "D"
+                },
+                {
+                  "piece": "B",
+                  "dir": "U"
+                },
+                {
+                  "piece": "D",
+                  "dir": "U"
+                },
+                {
+                  "piece": "I",
+                  "dir": "U"
+                },
+                {
+                  "piece": "J",
+                  "dir": "L"
+                },
+                {
+                  "piece": "E",
+                  "dir": "D"
+                },
+                {
+                  "piece": "F",
+                  "dir": "L"
+                },
+                {
+                  "piece": "A",
+                  "dir": "D"
+                },
+                {
+                  "piece": "C",
+                  "dir": "R"
+                },
+                {
+                  "piece": "B",
+                  "dir": "R"
+                },
+                {
+                  "piece": "D",
+                  "dir": "U"
+                },
+                {
+                  "piece": "F",
+                  "dir": "L"
+                },
+                {
+                  "piece": "A",
+                  "dir": "L"
+                },
+                {
+                  "piece": "H",
+                  "dir": "U"
+                },
+                {
+                  "piece": "K",
+                  "dir": "R"
+                },
+                {
+                  "piece": "G",
+                  "dir": "D"
+                },
+                {
+                  "piece": "A",
+                  "dir": "D"
+                },
+                {
+                  "piece": "F",
+                  "dir": "R"
+                },
+                {
+                  "piece": "D",
+                  "dir": "D"
+                },
+                {
+                  "piece": "B",
+                  "dir": "L"
+                }
+              ]
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "C",
+                  "dir": "L"
+                },
+                {
+                  "piece": "H",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "A",
+                  "dir": "R"
+                },
+                {
+                  "piece": "A",
+                  "dir": "U"
+                },
+                {
+                  "piece": "G",
+                  "dir": "U"
+                },
+                {
+                  "piece": "G",
+                  "dir": "R"
+                },
+                {
+                  "piece": "E",
+                  "dir": "R"
+                },
+                {
+                  "piece": "I",
+                  "dir": "R"
+                },
+                {
+                  "piece": "D",
+                  "dir": "D"
+                },
+                {
+                  "piece": "B",
+                  "dir": "D"
+                },
+                {
+                  "piece": "J",
+                  "dir": "R"
+                },
+                {
+                  "piece": "D",
+                  "dir": "D"
+                },
+                {
+                  "piece": "B",
+                  "dir": "D"
+                },
+                {
+                  "piece": "C",
+                  "dir": "L"
+                },
+                {
+                  "piece": "H",
+                  "dir": "L"
+                },
+                {
+                  "piece": "A",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "G",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "K",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "E",
+                  "dir": "R"
+                },
+                {
+                  "piece": "I",
+                  "dir": "R"
+                }
+              ]
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "I",
+                  "dir": "D"
+                },
+                {
+                  "piece": "F",
+                  "dir": "D"
+                },
+                {
+                  "piece": "K",
+                  "dir": "L",
+                  "steps": 2
+                },
+                {
+                  "piece": "H",
+                  "dir": "D"
+                },
+                {
+                  "piece": "A",
+                  "dir": "L"
+                },
+                {
+                  "piece": "G",
+                  "dir": "U"
+                },
+                {
+                  "piece": "H",
+                  "dir": "R"
+                },
+                {
+                  "piece": "A",
+                  "dir": "D",
+                  "steps": 2
+                },
+                {
+                  "piece": "C",
+                  "dir": "R"
+                },
+                {
+                  "piece": "B",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "D",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "F",
+                  "dir": "L"
+                },
+                {
+                  "piece": "I",
+                  "dir": "U"
+                },
+                {
+                  "piece": "J",
+                  "dir": "R"
+                },
+                {
+                  "piece": "F",
+                  "dir": "D"
+                },
+                {
+                  "piece": "K",
+                  "dir": "D"
+                },
+                {
+                  "piece": "A",
+                  "dir": "L"
+                },
+                {
+                  "piece": "K",
+                  "dir": "L"
+                },
+                {
+                  "piece": "A",
+                  "dir": "D"
+                },
+                {
+                  "piece": "C",
+                  "dir": "D"
+                }
+              ]
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "B",
+                  "dir": "R"
+                },
+                {
+                  "piece": "G",
+                  "dir": "L"
+                },
+                {
+                  "piece": "D",
+                  "dir": "U"
+                },
+                {
+                  "piece": "H",
+                  "dir": "U"
+                },
+                {
+                  "piece": "K",
+                  "dir": "U"
+                },
+                {
+                  "piece": "A",
+                  "dir": "L"
+                },
+                {
+                  "piece": "E",
+                  "dir": "U"
+                },
+                {
+                  "piece": "J",
+                  "dir": "R"
+                },
+                {
+                  "piece": "I",
+                  "dir": "D"
+                },
+                {
+                  "piece": "C",
+                  "dir": "D"
+                },
+                {
+                  "piece": "B",
+                  "dir": "D"
+                },
+                {
+                  "piece": "G",
+                  "dir": "L"
+                },
+                {
+                  "piece": "H",
+                  "dir": "L"
+                },
+                {
+                  "piece": "E",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "C",
+                  "dir": "R"
+                },
+                {
+                  "piece": "K",
+                  "dir": "R"
+                },
+                {
+                  "piece": "A",
+                  "dir": "U"
+                },
+                {
+                  "piece": "F",
+                  "dir": "U"
+                },
+                {
+                  "piece": "I",
+                  "dir": "L",
+                  "steps": 2
+                },
+                {
+                  "piece": "J",
+                  "dir": "L",
+                  "steps": 2
+                }
+              ]
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "C",
+                  "dir": "D"
+                },
+                {
+                  "piece": "K",
+                  "dir": "R"
+                },
+                {
+                  "piece": "A",
+                  "dir": "R"
+                },
+                {
+                  "piece": "K",
+                  "dir": "R"
+                },
+                {
+                  "piece": "A",
+                  "dir": "R"
+                },
+                {
+                  "piece": "F",
+                  "dir": "U"
+                },
+                {
+                  "piece": "I",
+                  "dir": "U"
+                },
+                {
+                  "piece": "J",
+                  "dir": "L"
+                },
+                {
+                  "piece": "C",
+                  "dir": "L"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "67423f57ae3784c6ba5cc12cecd1538f5782593efebed3bc2b51d183e9830b97"
+    },
+    {
+      "id": "klotski-hard-05",
+      "game_id": "klotski",
+      "tier": "hard",
+      "seed": 2934652827506989286,
+      "difficulty_metrics": {
+        "primary": 114,
+        "optimal_steps": 114,
+        "num_vertical": 4,
+        "num_horizontal": 1,
+        "num_soldiers": 4,
+        "num_pieces": 10
+      },
+      "payload": {
+        "rows": 5,
+        "cols": 4,
+        "exit": [
+          3,
+          1
+        ],
+        "pieces": [
+          {
+            "id": "C",
+            "r": 0,
+            "c": 1,
+            "h": 2,
+            "w": 2,
+            "kind": "caocao"
+          },
+          {
+            "id": "A",
+            "r": 0,
+            "c": 3,
+            "h": 2,
+            "w": 1,
+            "kind": "vertical"
+          },
+          {
+            "id": "B",
+            "r": 1,
+            "c": 0,
+            "h": 2,
+            "w": 1,
+            "kind": "vertical"
+          },
+          {
+            "id": "D",
+            "r": 2,
+            "c": 2,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          },
+          {
+            "id": "E",
+            "r": 2,
+            "c": 3,
+            "h": 2,
+            "w": 1,
+            "kind": "vertical"
+          },
+          {
+            "id": "F",
+            "r": 3,
+            "c": 0,
+            "h": 1,
+            "w": 2,
+            "kind": "horizontal"
+          },
+          {
+            "id": "G",
+            "r": 3,
+            "c": 2,
+            "h": 2,
+            "w": 1,
+            "kind": "vertical"
+          },
+          {
+            "id": "H",
+            "r": 4,
+            "c": 0,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          },
+          {
+            "id": "I",
+            "r": 4,
+            "c": 1,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          },
+          {
+            "id": "J",
+            "r": 4,
+            "c": 3,
+            "h": 1,
+            "w": 1,
+            "kind": "soldier"
+          }
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "B",
+                  "dir": "U"
+                },
+                {
+                  "piece": "F",
+                  "dir": "U"
+                },
+                {
+                  "piece": "H",
+                  "dir": "U"
+                },
+                {
+                  "piece": "I",
+                  "dir": "L"
+                },
+                {
+                  "piece": "G",
+                  "dir": "L"
+                },
+                {
+                  "piece": "J",
+                  "dir": "L"
+                },
+                {
+                  "piece": "E",
+                  "dir": "D"
+                },
+                {
+                  "piece": "D",
+                  "dir": "R"
+                },
+                {
+                  "piece": "J",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "G",
+                  "dir": "R"
+                },
+                {
+                  "piece": "H",
+                  "dir": "R"
+                },
+                {
+                  "piece": "H",
+                  "dir": "D"
+                },
+                {
+                  "piece": "F",
+                  "dir": "D"
+                },
+                {
+                  "piece": "J",
+                  "dir": "L",
+                  "steps": 2
+                },
+                {
+                  "piece": "D",
+                  "dir": "L",
+                  "steps": 2
+                },
+                {
+                  "piece": "G",
+                  "dir": "U"
+                },
+                {
+                  "piece": "E",
+                  "dir": "U"
+                },
+                {
+                  "piece": "H",
+                  "dir": "R"
+                },
+                {
+                  "piece": "I",
+                  "dir": "R"
+                },
+                {
+                  "piece": "H",
+                  "dir": "R"
+                }
+              ]
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "I",
+                  "dir": "R"
+                },
+                {
+                  "piece": "F",
+                  "dir": "D"
+                },
+                {
+                  "piece": "J",
+                  "dir": "D"
+                },
+                {
+                  "piece": "D",
+                  "dir": "L"
+                },
+                {
+                  "piece": "G",
+                  "dir": "L"
+                },
+                {
+                  "piece": "E",
+                  "dir": "L"
+                },
+                {
+                  "piece": "A",
+                  "dir": "D",
+                  "steps": 2
+                },
+                {
+                  "piece": "C",
+                  "dir": "R"
+                },
+                {
+                  "piece": "B",
+                  "dir": "R"
+                },
+                {
+                  "piece": "D",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "J",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "G",
+                  "dir": "L"
+                },
+                {
+                  "piece": "B",
+                  "dir": "D",
+                  "steps": 2
+                },
+                {
+                  "piece": "C",
+                  "dir": "L"
+                },
+                {
+                  "piece": "A",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "E",
+                  "dir": "R"
+                },
+                {
+                  "piece": "I",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "H",
+                  "dir": "L"
+                },
+                {
+                  "piece": "H",
+                  "dir": "U"
+                },
+                {
+                  "piece": "F",
+                  "dir": "R"
+                }
+              ]
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "G",
+                  "dir": "D"
+                },
+                {
+                  "piece": "F",
+                  "dir": "R"
+                },
+                {
+                  "piece": "B",
+                  "dir": "D"
+                },
+                {
+                  "piece": "I",
+                  "dir": "L",
+                  "steps": 2
+                },
+                {
+                  "piece": "C",
+                  "dir": "D"
+                },
+                {
+                  "piece": "D",
+                  "dir": "R",
+                  "steps": 2
+                },
+                {
+                  "piece": "J",
+                  "dir": "U"
+                },
+                {
+                  "piece": "J",
+                  "dir": "R"
+                },
+                {
+                  "piece": "I",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "G",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "B",
+                  "dir": "L"
+                },
+                {
+                  "piece": "H",
+                  "dir": "L"
+                },
+                {
+                  "piece": "H",
+                  "dir": "D"
+                },
+                {
+                  "piece": "C",
+                  "dir": "D"
+                },
+                {
+                  "piece": "J",
+                  "dir": "D"
+                },
+                {
+                  "piece": "D",
+                  "dir": "L"
+                },
+                {
+                  "piece": "A",
+                  "dir": "L"
+                },
+                {
+                  "piece": "E",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "C",
+                  "dir": "R"
+                },
+                {
+                  "piece": "J",
+                  "dir": "D"
+                }
+              ]
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "D",
+                  "dir": "D"
+                },
+                {
+                  "piece": "I",
+                  "dir": "R"
+                },
+                {
+                  "piece": "G",
+                  "dir": "U"
+                },
+                {
+                  "piece": "J",
+                  "dir": "D"
+                },
+                {
+                  "piece": "B",
+                  "dir": "U"
+                },
+                {
+                  "piece": "H",
+                  "dir": "L"
+                },
+                {
+                  "piece": "J",
+                  "dir": "D"
+                },
+                {
+                  "piece": "C",
+                  "dir": "L"
+                },
+                {
+                  "piece": "E",
+                  "dir": "D",
+                  "steps": 2
+                },
+                {
+                  "piece": "A",
+                  "dir": "R"
+                },
+                {
+                  "piece": "I",
+                  "dir": "R"
+                },
+                {
+                  "piece": "D",
+                  "dir": "R"
+                },
+                {
+                  "piece": "G",
+                  "dir": "R"
+                },
+                {
+                  "piece": "B",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "C",
+                  "dir": "L"
+                },
+                {
+                  "piece": "D",
+                  "dir": "D"
+                },
+                {
+                  "piece": "I",
+                  "dir": "D"
+                },
+                {
+                  "piece": "D",
+                  "dir": "D"
+                },
+                {
+                  "piece": "I",
+                  "dir": "D"
+                },
+                {
+                  "piece": "A",
+                  "dir": "L"
+                }
+              ]
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "piece": "E",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "I",
+                  "dir": "R"
+                },
+                {
+                  "piece": "D",
+                  "dir": "U"
+                },
+                {
+                  "piece": "F",
+                  "dir": "U"
+                },
+                {
+                  "piece": "J",
+                  "dir": "R"
+                },
+                {
+                  "piece": "H",
+                  "dir": "R"
+                },
+                {
+                  "piece": "J",
+                  "dir": "R"
+                },
+                {
+                  "piece": "H",
+                  "dir": "R"
+                },
+                {
+                  "piece": "C",
+                  "dir": "D"
+                },
+                {
+                  "piece": "D",
+                  "dir": "L",
+                  "steps": 2
+                },
+                {
+                  "piece": "I",
+                  "dir": "L",
+                  "steps": 2
+                },
+                {
+                  "piece": "F",
+                  "dir": "U"
+                },
+                {
+                  "piece": "H",
+                  "dir": "U"
+                },
+                {
+                  "piece": "H",
+                  "dir": "R"
+                },
+                {
+                  "piece": "C",
+                  "dir": "R"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "df37903a936f1a3cc87bb7006046d2fc15f7614763f2efddb80a9fb41c810668"
+    }
+  ]
+}

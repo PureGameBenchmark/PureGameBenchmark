@@ -1,0 +1,1183 @@
+{
+  "schema_version": 1,
+  "game_id": "yinyang",
+  "rules_version": "1.0",
+  "suite_type": "official",
+  "suite_id": "v2.0",
+  "generated_at": "2026-12-13T16:05:55Z",
+  "puzzles": [
+    {
+      "id": "yinyang-hard-01",
+      "game_id": "yinyang",
+      "tier": "hard",
+      "seed": 115115570,
+      "difficulty_metrics": {
+        "primary": 3442,
+        "rows": 10,
+        "cols": 10,
+        "given_count": 33,
+        "empty_count": 67,
+        "clue_ratio": 0.33,
+        "prop_waves": 5,
+        "branches": 0
+      },
+      "payload": {
+        "rows": 10,
+        "cols": 10,
+        "givens": [
+          "...W....W.",
+          "..B...BB..",
+          "W.......BW",
+          "..W.W.B...",
+          "...W.W.B..",
+          ".W.B..WB.B",
+          "..BB..B...",
+          ".BW.B.WB..",
+          "..B...B.BB",
+          "W........W"
+        ]
+      },
+      "witness": {
+        "solution": [
+          "WWWWWWWWWW",
+          "WBBBBBBBBW",
+          "WBWBWWWWBW",
+          "WBWBWBBBBW",
+          "WBWWWWWBWW",
+          "WWWBWBWBWB",
+          "WBBBBBBBWB",
+          "WBWWBWWBWB",
+          "WBBWBWBBBB",
+          "WWWWWWWWWW"
+        ],
+        "tool_calls": [
+          {
+            "name": "set_cells",
+            "arguments": {
+              "edits": [
+                {
+                  "r": 0,
+                  "c": 0,
+                  "color": "W"
+                },
+                {
+                  "r": 0,
+                  "c": 1,
+                  "color": "W"
+                },
+                {
+                  "r": 0,
+                  "c": 2,
+                  "color": "W"
+                },
+                {
+                  "r": 0,
+                  "c": 4,
+                  "color": "W"
+                },
+                {
+                  "r": 0,
+                  "c": 5,
+                  "color": "W"
+                },
+                {
+                  "r": 0,
+                  "c": 6,
+                  "color": "W"
+                },
+                {
+                  "r": 0,
+                  "c": 7,
+                  "color": "W"
+                },
+                {
+                  "r": 0,
+                  "c": 9,
+                  "color": "W"
+                },
+                {
+                  "r": 1,
+                  "c": 0,
+                  "color": "W"
+                },
+                {
+                  "r": 1,
+                  "c": 1,
+                  "color": "B"
+                },
+                {
+                  "r": 1,
+                  "c": 3,
+                  "color": "B"
+                },
+                {
+                  "r": 1,
+                  "c": 4,
+                  "color": "B"
+                },
+                {
+                  "r": 1,
+                  "c": 5,
+                  "color": "B"
+                },
+                {
+                  "r": 1,
+                  "c": 8,
+                  "color": "B"
+                },
+                {
+                  "r": 1,
+                  "c": 9,
+                  "color": "W"
+                },
+                {
+                  "r": 2,
+                  "c": 1,
+                  "color": "B"
+                },
+                {
+                  "r": 2,
+                  "c": 2,
+                  "color": "W"
+                },
+                {
+                  "r": 2,
+                  "c": 3,
+                  "color": "B"
+                },
+                {
+                  "r": 2,
+                  "c": 4,
+                  "color": "W"
+                },
+                {
+                  "r": 2,
+                  "c": 5,
+                  "color": "W"
+                },
+                {
+                  "r": 2,
+                  "c": 6,
+                  "color": "W"
+                },
+                {
+                  "r": 2,
+                  "c": 7,
+                  "color": "W"
+                },
+                {
+                  "r": 3,
+                  "c": 0,
+                  "color": "W"
+                },
+                {
+                  "r": 3,
+                  "c": 1,
+                  "color": "B"
+                },
+                {
+                  "r": 3,
+                  "c": 3,
+                  "color": "B"
+                },
+                {
+                  "r": 3,
+                  "c": 5,
+                  "color": "B"
+                },
+                {
+                  "r": 3,
+                  "c": 7,
+                  "color": "B"
+                },
+                {
+                  "r": 3,
+                  "c": 8,
+                  "color": "B"
+                },
+                {
+                  "r": 3,
+                  "c": 9,
+                  "color": "W"
+                },
+                {
+                  "r": 4,
+                  "c": 0,
+                  "color": "W"
+                },
+                {
+                  "r": 4,
+                  "c": 1,
+                  "color": "B"
+                },
+                {
+                  "r": 4,
+                  "c": 2,
+                  "color": "W"
+                },
+                {
+                  "r": 4,
+                  "c": 4,
+                  "color": "W"
+                },
+                {
+                  "r": 4,
+                  "c": 6,
+                  "color": "W"
+                },
+                {
+                  "r": 4,
+                  "c": 8,
+                  "color": "W"
+                },
+                {
+                  "r": 4,
+                  "c": 9,
+                  "color": "W"
+                },
+                {
+                  "r": 5,
+                  "c": 0,
+                  "color": "W"
+                },
+                {
+                  "r": 5,
+                  "c": 2,
+                  "color": "W"
+                },
+                {
+                  "r": 5,
+                  "c": 4,
+                  "color": "W"
+                },
+                {
+                  "r": 5,
+                  "c": 5,
+                  "color": "B"
+                },
+                {
+                  "r": 5,
+                  "c": 8,
+                  "color": "W"
+                },
+                {
+                  "r": 6,
+                  "c": 0,
+                  "color": "W"
+                },
+                {
+                  "r": 6,
+                  "c": 1,
+                  "color": "B"
+                },
+                {
+                  "r": 6,
+                  "c": 4,
+                  "color": "B"
+                },
+                {
+                  "r": 6,
+                  "c": 5,
+                  "color": "B"
+                },
+                {
+                  "r": 6,
+                  "c": 7,
+                  "color": "B"
+                },
+                {
+                  "r": 6,
+                  "c": 8,
+                  "color": "W"
+                },
+                {
+                  "r": 6,
+                  "c": 9,
+                  "color": "B"
+                },
+                {
+                  "r": 7,
+                  "c": 0,
+                  "color": "W"
+                },
+                {
+                  "r": 7,
+                  "c": 3,
+                  "color": "W"
+                },
+                {
+                  "r": 7,
+                  "c": 5,
+                  "color": "W"
+                },
+                {
+                  "r": 7,
+                  "c": 8,
+                  "color": "W"
+                },
+                {
+                  "r": 7,
+                  "c": 9,
+                  "color": "B"
+                },
+                {
+                  "r": 8,
+                  "c": 0,
+                  "color": "W"
+                },
+                {
+                  "r": 8,
+                  "c": 1,
+                  "color": "B"
+                },
+                {
+                  "r": 8,
+                  "c": 3,
+                  "color": "W"
+                },
+                {
+                  "r": 8,
+                  "c": 4,
+                  "color": "B"
+                },
+                {
+                  "r": 8,
+                  "c": 5,
+                  "color": "W"
+                },
+                {
+                  "r": 8,
+                  "c": 7,
+                  "color": "B"
+                },
+                {
+                  "r": 9,
+                  "c": 1,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 2,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 3,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 4,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 5,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 6,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 7,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 8,
+                  "color": "W"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "14a6ac58c020fa4281722d56109bdc87a0112b5a8f6e50873896011932e96559"
+    },
+    {
+      "id": "yinyang-hard-02",
+      "game_id": "yinyang",
+      "tier": "hard",
+      "seed": 469104381,
+      "difficulty_metrics": {
+        "primary": 3444,
+        "rows": 10,
+        "cols": 10,
+        "given_count": 34,
+        "empty_count": 66,
+        "clue_ratio": 0.34,
+        "prop_waves": 6,
+        "branches": 0
+      },
+      "payload": {
+        "rows": 10,
+        "cols": 10,
+        "givens": [
+          "..B..W....",
+          ".W.B.....W",
+          "...WWB..W.",
+          ".....W.B..",
+          ".W.W..B.BW",
+          "W...WWB...",
+          "WB....BB..",
+          ".B..BBWWWW",
+          "..B.....B.",
+          "W........."
+        ]
+      },
+      "witness": {
+        "solution": [
+          "BBBBBWWWWW",
+          "BWWBWWBBBW",
+          "BBWWWBBWWW",
+          "WBBBWWBBBW",
+          "WWBWWBBWBW",
+          "WBBBWWBWWW",
+          "WBWWWBBBBW",
+          "WBWBBBWWWW",
+          "WBBBWBBBBW",
+          "WWWWWWWWWW"
+        ],
+        "tool_calls": [
+          {
+            "name": "set_cells",
+            "arguments": {
+              "edits": [
+                {
+                  "r": 0,
+                  "c": 0,
+                  "color": "B"
+                },
+                {
+                  "r": 0,
+                  "c": 1,
+                  "color": "B"
+                },
+                {
+                  "r": 0,
+                  "c": 3,
+                  "color": "B"
+                },
+                {
+                  "r": 0,
+                  "c": 4,
+                  "color": "B"
+                },
+                {
+                  "r": 0,
+                  "c": 6,
+                  "color": "W"
+                },
+                {
+                  "r": 0,
+                  "c": 7,
+                  "color": "W"
+                },
+                {
+                  "r": 0,
+                  "c": 8,
+                  "color": "W"
+                },
+                {
+                  "r": 0,
+                  "c": 9,
+                  "color": "W"
+                },
+                {
+                  "r": 1,
+                  "c": 0,
+                  "color": "B"
+                },
+                {
+                  "r": 1,
+                  "c": 2,
+                  "color": "W"
+                },
+                {
+                  "r": 1,
+                  "c": 4,
+                  "color": "W"
+                },
+                {
+                  "r": 1,
+                  "c": 5,
+                  "color": "W"
+                },
+                {
+                  "r": 1,
+                  "c": 6,
+                  "color": "B"
+                },
+                {
+                  "r": 1,
+                  "c": 7,
+                  "color": "B"
+                },
+                {
+                  "r": 1,
+                  "c": 8,
+                  "color": "B"
+                },
+                {
+                  "r": 2,
+                  "c": 0,
+                  "color": "B"
+                },
+                {
+                  "r": 2,
+                  "c": 1,
+                  "color": "B"
+                },
+                {
+                  "r": 2,
+                  "c": 2,
+                  "color": "W"
+                },
+                {
+                  "r": 2,
+                  "c": 6,
+                  "color": "B"
+                },
+                {
+                  "r": 2,
+                  "c": 7,
+                  "color": "W"
+                },
+                {
+                  "r": 2,
+                  "c": 9,
+                  "color": "W"
+                },
+                {
+                  "r": 3,
+                  "c": 0,
+                  "color": "W"
+                },
+                {
+                  "r": 3,
+                  "c": 1,
+                  "color": "B"
+                },
+                {
+                  "r": 3,
+                  "c": 2,
+                  "color": "B"
+                },
+                {
+                  "r": 3,
+                  "c": 3,
+                  "color": "B"
+                },
+                {
+                  "r": 3,
+                  "c": 4,
+                  "color": "W"
+                },
+                {
+                  "r": 3,
+                  "c": 6,
+                  "color": "B"
+                },
+                {
+                  "r": 3,
+                  "c": 8,
+                  "color": "B"
+                },
+                {
+                  "r": 3,
+                  "c": 9,
+                  "color": "W"
+                },
+                {
+                  "r": 4,
+                  "c": 0,
+                  "color": "W"
+                },
+                {
+                  "r": 4,
+                  "c": 2,
+                  "color": "B"
+                },
+                {
+                  "r": 4,
+                  "c": 4,
+                  "color": "W"
+                },
+                {
+                  "r": 4,
+                  "c": 5,
+                  "color": "B"
+                },
+                {
+                  "r": 4,
+                  "c": 7,
+                  "color": "W"
+                },
+                {
+                  "r": 5,
+                  "c": 1,
+                  "color": "B"
+                },
+                {
+                  "r": 5,
+                  "c": 2,
+                  "color": "B"
+                },
+                {
+                  "r": 5,
+                  "c": 3,
+                  "color": "B"
+                },
+                {
+                  "r": 5,
+                  "c": 7,
+                  "color": "W"
+                },
+                {
+                  "r": 5,
+                  "c": 8,
+                  "color": "W"
+                },
+                {
+                  "r": 5,
+                  "c": 9,
+                  "color": "W"
+                },
+                {
+                  "r": 6,
+                  "c": 2,
+                  "color": "W"
+                },
+                {
+                  "r": 6,
+                  "c": 3,
+                  "color": "W"
+                },
+                {
+                  "r": 6,
+                  "c": 4,
+                  "color": "W"
+                },
+                {
+                  "r": 6,
+                  "c": 5,
+                  "color": "B"
+                },
+                {
+                  "r": 6,
+                  "c": 8,
+                  "color": "B"
+                },
+                {
+                  "r": 6,
+                  "c": 9,
+                  "color": "W"
+                },
+                {
+                  "r": 7,
+                  "c": 0,
+                  "color": "W"
+                },
+                {
+                  "r": 7,
+                  "c": 2,
+                  "color": "W"
+                },
+                {
+                  "r": 7,
+                  "c": 3,
+                  "color": "B"
+                },
+                {
+                  "r": 8,
+                  "c": 0,
+                  "color": "W"
+                },
+                {
+                  "r": 8,
+                  "c": 1,
+                  "color": "B"
+                },
+                {
+                  "r": 8,
+                  "c": 3,
+                  "color": "B"
+                },
+                {
+                  "r": 8,
+                  "c": 4,
+                  "color": "W"
+                },
+                {
+                  "r": 8,
+                  "c": 5,
+                  "color": "B"
+                },
+                {
+                  "r": 8,
+                  "c": 6,
+                  "color": "B"
+                },
+                {
+                  "r": 8,
+                  "c": 7,
+                  "color": "B"
+                },
+                {
+                  "r": 8,
+                  "c": 9,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 1,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 2,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 3,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 4,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 5,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 6,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 7,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 8,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 9,
+                  "color": "W"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "f0bc7602161c2f0a7667a738b6d0cb2d2014ee05247250802e8cb115f2f2b678"
+    },
+    {
+      "id": "yinyang-hard-04",
+      "game_id": "yinyang",
+      "tier": "hard",
+      "seed": 36290166,
+      "difficulty_metrics": {
+        "primary": 3519,
+        "rows": 10,
+        "cols": 10,
+        "given_count": 32,
+        "empty_count": 68,
+        "clue_ratio": 0.32,
+        "prop_waves": 13,
+        "branches": 7
+      },
+      "payload": {
+        "rows": 10,
+        "cols": 10,
+        "givens": [
+          ".B...B...W",
+          ".......WW.",
+          "..W.B.W...",
+          ".W.WBWW..W",
+          ".BW..B....",
+          "BW..B...BB",
+          ".B..B..B..",
+          "......W.W.",
+          "..W....BWB",
+          "....B....."
+        ]
+      },
+      "witness": {
+        "solution": [
+          "BBBBBBBBBW",
+          "BWWWWWWWWW",
+          "BBWBBBWBBW",
+          "BWWWBWWWBW",
+          "BBWBBBBWBW",
+          "BWWWBWBBBB",
+          "BBBWBWWBWB",
+          "BWBWBBWWWB",
+          "BWWWWWWBWB",
+          "BBBBBBBBBB"
+        ],
+        "tool_calls": [
+          {
+            "name": "set_cells",
+            "arguments": {
+              "edits": [
+                {
+                  "r": 0,
+                  "c": 0,
+                  "color": "B"
+                },
+                {
+                  "r": 0,
+                  "c": 2,
+                  "color": "B"
+                },
+                {
+                  "r": 0,
+                  "c": 3,
+                  "color": "B"
+                },
+                {
+                  "r": 0,
+                  "c": 4,
+                  "color": "B"
+                },
+                {
+                  "r": 0,
+                  "c": 6,
+                  "color": "B"
+                },
+                {
+                  "r": 0,
+                  "c": 7,
+                  "color": "B"
+                },
+                {
+                  "r": 0,
+                  "c": 8,
+                  "color": "B"
+                },
+                {
+                  "r": 1,
+                  "c": 0,
+                  "color": "B"
+                },
+                {
+                  "r": 1,
+                  "c": 1,
+                  "color": "W"
+                },
+                {
+                  "r": 1,
+                  "c": 2,
+                  "color": "W"
+                },
+                {
+                  "r": 1,
+                  "c": 3,
+                  "color": "W"
+                },
+                {
+                  "r": 1,
+                  "c": 4,
+                  "color": "W"
+                },
+                {
+                  "r": 1,
+                  "c": 5,
+                  "color": "W"
+                },
+                {
+                  "r": 1,
+                  "c": 6,
+                  "color": "W"
+                },
+                {
+                  "r": 1,
+                  "c": 9,
+                  "color": "W"
+                },
+                {
+                  "r": 2,
+                  "c": 0,
+                  "color": "B"
+                },
+                {
+                  "r": 2,
+                  "c": 1,
+                  "color": "B"
+                },
+                {
+                  "r": 2,
+                  "c": 3,
+                  "color": "B"
+                },
+                {
+                  "r": 2,
+                  "c": 5,
+                  "color": "B"
+                },
+                {
+                  "r": 2,
+                  "c": 7,
+                  "color": "B"
+                },
+                {
+                  "r": 2,
+                  "c": 8,
+                  "color": "B"
+                },
+                {
+                  "r": 2,
+                  "c": 9,
+                  "color": "W"
+                },
+                {
+                  "r": 3,
+                  "c": 0,
+                  "color": "B"
+                },
+                {
+                  "r": 3,
+                  "c": 2,
+                  "color": "W"
+                },
+                {
+                  "r": 3,
+                  "c": 7,
+                  "color": "W"
+                },
+                {
+                  "r": 3,
+                  "c": 8,
+                  "color": "B"
+                },
+                {
+                  "r": 4,
+                  "c": 0,
+                  "color": "B"
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "color": "B"
+                },
+                {
+                  "r": 4,
+                  "c": 4,
+                  "color": "B"
+                },
+                {
+                  "r": 4,
+                  "c": 6,
+                  "color": "B"
+                },
+                {
+                  "r": 4,
+                  "c": 7,
+                  "color": "W"
+                },
+                {
+                  "r": 4,
+                  "c": 8,
+                  "color": "B"
+                },
+                {
+                  "r": 4,
+                  "c": 9,
+                  "color": "W"
+                },
+                {
+                  "r": 5,
+                  "c": 2,
+                  "color": "W"
+                },
+                {
+                  "r": 5,
+                  "c": 3,
+                  "color": "W"
+                },
+                {
+                  "r": 5,
+                  "c": 5,
+                  "color": "W"
+                },
+                {
+                  "r": 5,
+                  "c": 6,
+                  "color": "B"
+                },
+                {
+                  "r": 5,
+                  "c": 7,
+                  "color": "B"
+                },
+                {
+                  "r": 6,
+                  "c": 0,
+                  "color": "B"
+                },
+                {
+                  "r": 6,
+                  "c": 2,
+                  "color": "B"
+                },
+                {
+                  "r": 6,
+                  "c": 3,
+                  "color": "W"
+                },
+                {
+                  "r": 6,
+                  "c": 5,
+                  "color": "W"
+                },
+                {
+                  "r": 6,
+                  "c": 6,
+                  "color": "W"
+                },
+                {
+                  "r": 6,
+                  "c": 8,
+                  "color": "W"
+                },
+                {
+                  "r": 6,
+                  "c": 9,
+                  "color": "B"
+                },
+                {
+                  "r": 7,
+                  "c": 0,
+                  "color": "B"
+                },
+                {
+                  "r": 7,
+                  "c": 1,
+                  "color": "W"
+                },
+                {
+                  "r": 7,
+                  "c": 2,
+                  "color": "B"
+                },
+                {
+                  "r": 7,
+                  "c": 3,
+                  "color": "W"
+                },
+                {
+                  "r": 7,
+                  "c": 4,
+                  "color": "B"
+                },
+                {
+                  "r": 7,
+                  "c": 5,
+                  "color": "B"
+                },
+                {
+                  "r": 7,
+                  "c": 7,
+                  "color": "W"
+                },
+                {
+                  "r": 7,
+                  "c": 9,
+                  "color": "B"
+                },
+                {
+                  "r": 8,
+                  "c": 0,
+                  "color": "B"
+                },
+                {
+                  "r": 8,
+                  "c": 1,
+                  "color": "W"
+                },
+                {
+                  "r": 8,
+                  "c": 3,
+                  "color": "W"
+                },
+                {
+                  "r": 8,
+                  "c": 4,
+                  "color": "W"
+                },
+                {
+                  "r": 8,
+                  "c": 5,
+                  "color": "W"
+                },
+                {
+                  "r": 8,
+                  "c": 6,
+                  "color": "W"
+                },
+                {
+                  "r": 9,
+                  "c": 0,
+                  "color": "B"
+                },
+                {
+                  "r": 9,
+                  "c": 1,
+                  "color": "B"
+                },
+                {
+                  "r": 9,
+                  "c": 2,
+                  "color": "B"
+                },
+                {
+                  "r": 9,
+                  "c": 3,
+                  "color": "B"
+                },
+                {
+                  "r": 9,
+                  "c": 5,
+                  "color": "B"
+                },
+                {
+                  "r": 9,
+                  "c": 6,
+                  "color": "B"
+                },
+                {
+                  "r": 9,
+                  "c": 7,
+                  "color": "B"
+                },
+                {
+                  "r": 9,
+                  "c": 8,
+                  "color": "B"
+                },
+                {
+                  "r": 9,
+                  "c": 9,
+                  "color": "B"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "puzzle_hash": "ebf7f67e06e4b6d5df543cf5898566a1f04bcc0b7b716ce47e6541dfc90faf14"
+    }
+  ]
+}

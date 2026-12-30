@@ -1,0 +1,611 @@
+{
+  "version": "bridge-lab",
+  "title": "Asymmetric Twin-Leaf Bascule",
+  "span_m": 18,
+  "grid_m": 0.5,
+  "depth_m": 4,
+  "maxMemberLength_m": 5,
+  "maxNodes": 30,
+  "maxMembers": 90,
+  "budget": 2840,
+  "gravity_m_s2": 9.81,
+  "maxDeflection_m": 0.04,
+  "sampleStep_m": 0.1,
+  "deckNodes": [
+    {
+      "id": "D0",
+      "x_m": 0,
+      "y_m": 0
+    },
+    {
+      "id": "D1",
+      "x_m": 2,
+      "y_m": 0
+    },
+    {
+      "id": "D2",
+      "x_m": 4,
+      "y_m": 0
+    },
+    {
+      "id": "D3",
+      "x_m": 6,
+      "y_m": 0
+    },
+    {
+      "id": "D4",
+      "x_m": 8,
+      "y_m": 0
+    },
+    {
+      "id": "D5",
+      "x_m": 10,
+      "y_m": 0
+    },
+    {
+      "id": "D6",
+      "x_m": 12,
+      "y_m": 0
+    },
+    {
+      "id": "D7",
+      "x_m": 14,
+      "y_m": 0
+    },
+    {
+      "id": "D8",
+      "x_m": 16,
+      "y_m": 0
+    },
+    {
+      "id": "D9",
+      "x_m": 18,
+      "y_m": 0
+    }
+  ],
+  "fixedMembers": [
+    {
+      "id": "c0",
+      "a": "D0",
+      "b": "D1",
+      "profile": "C"
+    },
+    {
+      "id": "c1",
+      "a": "D1",
+      "b": "D2",
+      "profile": "C"
+    },
+    {
+      "id": "c2",
+      "a": "D2",
+      "b": "D3",
+      "profile": "C"
+    },
+    {
+      "id": "c3",
+      "a": "D3",
+      "b": "D4",
+      "profile": "C"
+    },
+    {
+      "id": "c4",
+      "a": "D4",
+      "b": "D5",
+      "profile": "C"
+    },
+    {
+      "id": "c5",
+      "a": "D5",
+      "b": "D6",
+      "profile": "C"
+    },
+    {
+      "id": "c6",
+      "a": "D6",
+      "b": "D7",
+      "profile": "C"
+    },
+    {
+      "id": "c7",
+      "a": "D7",
+      "b": "D8",
+      "profile": "C"
+    },
+    {
+      "id": "c8",
+      "a": "D8",
+      "b": "D9",
+      "profile": "C"
+    }
+  ],
+  "supports": [
+    {
+      "node": "D0",
+      "x": true,
+      "y": true
+    },
+    {
+      "node": "D9",
+      "x": false,
+      "y": true
+    }
+  ],
+  "profiles": {
+    "L": {
+      "E_Pa": 200000000000,
+      "tension_Pa": 150000000,
+      "compression_Pa": 150000000,
+      "density_kg_m3": 7850,
+      "A_m2": 0.0004,
+      "I_m4": 1.3e-07,
+      "price_per_m": 14
+    },
+    "H": {
+      "E_Pa": 200000000000,
+      "tension_Pa": 150000000,
+      "compression_Pa": 150000000,
+      "density_kg_m3": 7850,
+      "A_m2": 0.001,
+      "I_m4": 1.1e-06,
+      "price_per_m": 26
+    },
+    "C": {
+      "E_Pa": 200000000000,
+      "tension_Pa": 150000000,
+      "compression_Pa": 150000000,
+      "density_kg_m3": 7850,
+      "A_m2": 0.0016,
+      "I_m4": 1e-05,
+      "price_per_m": 18
+    }
+  },
+  "buildProfiles": [
+    "L",
+    "H"
+  ],
+  "deck": {
+    "E_Pa": 200000000000,
+    "I_m4": 8e-06,
+    "deadLoad_N_m": 500,
+    "price_per_m": 28,
+    "momentCapacity_Nm": 12000,
+    "shearCapacity_N": 18000
+  },
+  "axles": [
+    {
+      "offset_m": 0,
+      "load_N": 15000
+    },
+    {
+      "offset_m": 2.5,
+      "load_N": 15000
+    }
+  ],
+  "rules": [
+    "SI units: m, N, Pa, kg. +x right, +y up. Full axle loads act on this equivalent 2D plane. This is a deterministic small-displacement linear elastic, quasi-static game, without inertia or wheel dynamics.",
+    "The frozen supports, deckNodes, fixedMembers, buildBounds, noBuildZones and material quotas are authoritative. Submit only added nodes and members. Nodes use IDs N1..N999 and the stated grid; members use unique IDs. All joints are pinned.",
+    "Members connect by matching node IDs. Crossings without a shared endpoint, overlaps, duplicate bars, and passing through a third node are illegal. Every added node initially needs at least three incident, non-collinear members and connection to the structure.",
+    "Euler capacity uses the ENTIRE connected collinear chain and its minimum E*I, regardless of bracing: pi^2*min(E*I)/length^2. Compression capacity=min(Euler,A*compression_Pa); tension=A*tension_Pa. Adding intermediate nodes does not shorten that chain.",
+    "All member self-weight and panel dead load are included. Panels are independent simply supported beams; vehicle forces go to their end joints. Displacement includes joint movement and local panel bending. All member, beam and displacement limits must pass at every sampled position, including axle-on-node events.",
+    "Total price includes deck panels and fixed chords as well as added members, without rounding. Exactly two submit calls: a complete first design and at most one complete revision. Illegal designs spend an attempt. No external tools, hidden geometry or reference solutions are available.",
+    "This assembly uses two independently supported leaves. Each leaf is designed in LOCAL coordinates (x towards its tip, y upwards at angle 0). World point: (originX + direction*(x*cos(a)-y*sin(a)), x*sin(a)+y*cos(a)). No ordinary member may join the leaves or their ground anchors. Root nodes and members must be empty; put each complete nodes/members/mechanism design in assembly.left and assembly.right.",
+    "Each mechanism.open_deg specifies its installed operating envelope: every stage angle must lie in [0,open_deg], up to 80 degrees. Each cylinder is charged and weighed at the maximum length within that envelope. At each stage move the two leaves sequentially in order, then execute action. All intermediate poses must be collision-free and within strength, stroke and displacement limits. The initial pose is also tested. Each leaf is held by its own cylinder; tip docking enables road transfer but transfers NO structural force between leaves. No artificial tip support is added.",
+    "Closed/joined tips must be within alignmentTolerance_m. Road-to-road and exit-dock alignment also include the elastic tip displacement under each axle position. Contact of the two road tips is allowed; crossing or overlapping members/decks elsewhere is illegal. Vehicle axles are advanced continuously along the connected deck path during a crossing/transfer; during motion the parked vehicle stays attached to its current leaf. After a transfer the truck reverses to drive out through the right tip; axle order is preserved. No vehicle coordinates may be submitted.",
+    "The complete sequence is an initial closed-deck crossing, then action ship at an opened pose, then action cross at [0,0]. Submit exactly these two stages. Ship clearance applies to every member, cylinder and panel of both leaves; the return vehicle follows the same complete connected road. Cylinders hold each leaf both when closed and when open."
+  ],
+  "buildBounds": {
+    "minX_m": 0,
+    "maxX_m": 18,
+    "minY_m": -4,
+    "maxY_m": 4
+  },
+  "nodeSideOffset_m": 1e-05,
+  "advanced": {
+    "kind": "assembly",
+    "task": "drawbridge",
+    "leaves": [
+      {
+        "id": "left",
+        "originX_m": 0,
+        "direction": 1,
+        "problem": {
+          "version": "bridge-lab",
+          "title": "Valley Crossing · 12 m Span",
+          "span_m": 8,
+          "grid_m": 0.5,
+          "depth_m": 4,
+          "maxMemberLength_m": 5,
+          "maxNodes": 30,
+          "maxMembers": 90,
+          "budget": 10000,
+          "gravity_m_s2": 9.81,
+          "maxDeflection_m": 0.04,
+          "sampleStep_m": 0.1,
+          "deckNodes": [
+            {
+              "id": "D0",
+              "x_m": 0,
+              "y_m": 0
+            },
+            {
+              "id": "D1",
+              "x_m": 2,
+              "y_m": 0
+            },
+            {
+              "id": "D2",
+              "x_m": 4,
+              "y_m": 0
+            },
+            {
+              "id": "D3",
+              "x_m": 6,
+              "y_m": 0
+            },
+            {
+              "id": "D4",
+              "x_m": 8,
+              "y_m": 0
+            }
+          ],
+          "fixedMembers": [
+            {
+              "id": "c0",
+              "a": "D0",
+              "b": "D1",
+              "profile": "C"
+            },
+            {
+              "id": "c1",
+              "a": "D1",
+              "b": "D2",
+              "profile": "C"
+            },
+            {
+              "id": "c2",
+              "a": "D2",
+              "b": "D3",
+              "profile": "C"
+            },
+            {
+              "id": "c3",
+              "a": "D3",
+              "b": "D4",
+              "profile": "C"
+            }
+          ],
+          "supports": [
+            {
+              "node": "D0",
+              "x": true,
+              "y": true
+            },
+            {
+              "node": "A0",
+              "x": true,
+              "y": true
+            }
+          ],
+          "profiles": {
+            "L": {
+              "E_Pa": 200000000000,
+              "tension_Pa": 150000000,
+              "compression_Pa": 150000000,
+              "density_kg_m3": 7850,
+              "A_m2": 0.0004,
+              "I_m4": 1.3e-07,
+              "price_per_m": 14
+            },
+            "H": {
+              "E_Pa": 200000000000,
+              "tension_Pa": 150000000,
+              "compression_Pa": 150000000,
+              "density_kg_m3": 7850,
+              "A_m2": 0.001,
+              "I_m4": 1.1e-06,
+              "price_per_m": 26
+            },
+            "C": {
+              "E_Pa": 200000000000,
+              "tension_Pa": 150000000,
+              "compression_Pa": 150000000,
+              "density_kg_m3": 7850,
+              "A_m2": 0.0016,
+              "I_m4": 1e-05,
+              "price_per_m": 18
+            },
+            "P": {
+              "E_Pa": 200000000000,
+              "A_m2": 0.002,
+              "I_m4": 1e-05,
+              "tension_Pa": 65000000,
+              "compression_Pa": 65000000,
+              "density_kg_m3": 7850,
+              "price_per_m": 60
+            }
+          },
+          "buildProfiles": [
+            "L",
+            "H"
+          ],
+          "deck": {
+            "E_Pa": 200000000000,
+            "I_m4": 8e-06,
+            "deadLoad_N_m": 500,
+            "price_per_m": 28,
+            "momentCapacity_Nm": 12000,
+            "shearCapacity_N": 18000
+          },
+          "axles": [
+            {
+              "offset_m": 0,
+              "load_N": 15000
+            },
+            {
+              "offset_m": 2.5,
+              "load_N": 15000
+            }
+          ],
+          "rules": [
+            "SI units: m, N, Pa, kg. +x right, +y up. Full axle loads act on this equivalent 2D plane. This is a deterministic small-displacement linear elastic, quasi-static game, without inertia or wheel dynamics.",
+            "The frozen supports, deckNodes, fixedMembers, buildBounds, noBuildZones and material quotas are authoritative. Submit only added nodes and members. Nodes use IDs N1..N999 and the stated grid; members use unique IDs. All joints are pinned.",
+            "Members connect by matching node IDs. Crossings without a shared endpoint, overlaps, duplicate bars, and passing through a third node are illegal. Every added node initially needs at least three incident, non-collinear members and connection to the structure.",
+            "Euler capacity uses the ENTIRE connected collinear chain and its minimum E*I, regardless of bracing: pi^2*min(E*I)/length^2. Compression capacity=min(Euler,A*compression_Pa); tension=A*tension_Pa. Adding intermediate nodes does not shorten that chain.",
+            "All member self-weight and panel dead load are included. Panels are independent simply supported beams; vehicle forces go to their end joints. Displacement includes joint movement and local panel bending. All member, beam and displacement limits must pass at every sampled position, including axle-on-node events.",
+            "Total price includes deck panels and fixed chords as well as added members, without rounding. Exactly two submit calls: a complete first design and at most one complete revision. Illegal designs spend an attempt. No external tools, hidden geometry or reference solutions are available."
+          ],
+          "buildBounds": {
+            "minX_m": 0,
+            "maxX_m": 8,
+            "minY_m": -3,
+            "maxY_m": -0.5
+          },
+          "nodeSideOffset_m": 1e-05,
+          "anchorNodes": [
+            {
+              "id": "A0",
+              "x_m": 0,
+              "y_m": -4
+            }
+          ],
+          "mechanism": {
+            "kind": "drawbridge",
+            "pivot": "D0",
+            "actuatorAnchor": "A0",
+            "actuatorProfile": "P",
+            "minAngle_deg": 0,
+            "maxAngle_deg": 80,
+            "angleStep_deg": 1,
+            "minLength_m": 2,
+            "maxLength_m": 7.5,
+            "maxStroke_m": 4.5,
+            "actuatorBaseCost": 120,
+            "viewBounds": {
+              "minX_m": -5,
+              "maxX_m": 10,
+              "minY_m": -5,
+              "maxY_m": 10
+            }
+          },
+          "profileLimits_m": {
+            "H": 4
+          }
+        }
+      },
+      {
+        "id": "right",
+        "originX_m": 18,
+        "direction": -1,
+        "problem": {
+          "version": "bridge-lab",
+          "title": "Valley Crossing · 12 m Span",
+          "span_m": 10,
+          "grid_m": 0.5,
+          "depth_m": 4,
+          "maxMemberLength_m": 5,
+          "maxNodes": 30,
+          "maxMembers": 90,
+          "budget": 10000,
+          "gravity_m_s2": 9.81,
+          "maxDeflection_m": 0.04,
+          "sampleStep_m": 0.1,
+          "deckNodes": [
+            {
+              "id": "D0",
+              "x_m": 0,
+              "y_m": 0
+            },
+            {
+              "id": "D1",
+              "x_m": 2,
+              "y_m": 0
+            },
+            {
+              "id": "D2",
+              "x_m": 4,
+              "y_m": 0
+            },
+            {
+              "id": "D3",
+              "x_m": 6,
+              "y_m": 0
+            },
+            {
+              "id": "D4",
+              "x_m": 8,
+              "y_m": 0
+            },
+            {
+              "id": "D5",
+              "x_m": 10,
+              "y_m": 0
+            }
+          ],
+          "fixedMembers": [
+            {
+              "id": "c0",
+              "a": "D0",
+              "b": "D1",
+              "profile": "C"
+            },
+            {
+              "id": "c1",
+              "a": "D1",
+              "b": "D2",
+              "profile": "C"
+            },
+            {
+              "id": "c2",
+              "a": "D2",
+              "b": "D3",
+              "profile": "C"
+            },
+            {
+              "id": "c3",
+              "a": "D3",
+              "b": "D4",
+              "profile": "C"
+            },
+            {
+              "id": "c4",
+              "a": "D4",
+              "b": "D5",
+              "profile": "C"
+            }
+          ],
+          "supports": [
+            {
+              "node": "D0",
+              "x": true,
+              "y": true
+            },
+            {
+              "node": "A0",
+              "x": true,
+              "y": true
+            }
+          ],
+          "profiles": {
+            "L": {
+              "E_Pa": 200000000000,
+              "tension_Pa": 150000000,
+              "compression_Pa": 150000000,
+              "density_kg_m3": 7850,
+              "A_m2": 0.0004,
+              "I_m4": 1.3e-07,
+              "price_per_m": 14
+            },
+            "H": {
+              "E_Pa": 200000000000,
+              "tension_Pa": 150000000,
+              "compression_Pa": 150000000,
+              "density_kg_m3": 7850,
+              "A_m2": 0.001,
+              "I_m4": 1.1e-06,
+              "price_per_m": 26
+            },
+            "C": {
+              "E_Pa": 200000000000,
+              "tension_Pa": 150000000,
+              "compression_Pa": 150000000,
+              "density_kg_m3": 7850,
+              "A_m2": 0.0016,
+              "I_m4": 1e-05,
+              "price_per_m": 18
+            },
+            "P": {
+              "E_Pa": 200000000000,
+              "A_m2": 0.002,
+              "I_m4": 1e-05,
+              "tension_Pa": 65000000,
+              "compression_Pa": 65000000,
+              "density_kg_m3": 7850,
+              "price_per_m": 60
+            }
+          },
+          "buildProfiles": [
+            "L",
+            "H"
+          ],
+          "deck": {
+            "E_Pa": 200000000000,
+            "I_m4": 8e-06,
+            "deadLoad_N_m": 500,
+            "price_per_m": 28,
+            "momentCapacity_Nm": 12000,
+            "shearCapacity_N": 18000
+          },
+          "axles": [
+            {
+              "offset_m": 0,
+              "load_N": 15000
+            },
+            {
+              "offset_m": 2.5,
+              "load_N": 15000
+            }
+          ],
+          "rules": [
+            "SI units: m, N, Pa, kg. +x right, +y up. Full axle loads act on this equivalent 2D plane. This is a deterministic small-displacement linear elastic, quasi-static game, without inertia or wheel dynamics.",
+            "The frozen supports, deckNodes, fixedMembers, buildBounds, noBuildZones and material quotas are authoritative. Submit only added nodes and members. Nodes use IDs N1..N999 and the stated grid; members use unique IDs. All joints are pinned.",
+            "Members connect by matching node IDs. Crossings without a shared endpoint, overlaps, duplicate bars, and passing through a third node are illegal. Every added node initially needs at least three incident, non-collinear members and connection to the structure.",
+            "Euler capacity uses the ENTIRE connected collinear chain and its minimum E*I, regardless of bracing: pi^2*min(E*I)/length^2. Compression capacity=min(Euler,A*compression_Pa); tension=A*tension_Pa. Adding intermediate nodes does not shorten that chain.",
+            "All member self-weight and panel dead load are included. Panels are independent simply supported beams; vehicle forces go to their end joints. Displacement includes joint movement and local panel bending. All member, beam and displacement limits must pass at every sampled position, including axle-on-node events.",
+            "Total price includes deck panels and fixed chords as well as added members, without rounding. Exactly two submit calls: a complete first design and at most one complete revision. Illegal designs spend an attempt. No external tools, hidden geometry or reference solutions are available."
+          ],
+          "buildBounds": {
+            "minX_m": 0,
+            "maxX_m": 10,
+            "minY_m": -3,
+            "maxY_m": -0.5
+          },
+          "nodeSideOffset_m": 1e-05,
+          "anchorNodes": [
+            {
+              "id": "A0",
+              "x_m": 0,
+              "y_m": -4
+            }
+          ],
+          "mechanism": {
+            "kind": "drawbridge",
+            "pivot": "D0",
+            "actuatorAnchor": "A0",
+            "actuatorProfile": "P",
+            "minAngle_deg": 0,
+            "maxAngle_deg": 80,
+            "angleStep_deg": 1,
+            "minLength_m": 2,
+            "maxLength_m": 8,
+            "maxStroke_m": 4.5,
+            "actuatorBaseCost": 120,
+            "viewBounds": {
+              "minX_m": -5,
+              "maxX_m": 12,
+              "minY_m": -5,
+              "maxY_m": 12
+            }
+          },
+          "profileLimits_m": {
+            "H": 7
+          }
+        }
+      }
+    ],
+    "initialAngles_deg": [
+      0,
+      0
+    ],
+    "maxStages": 4,
+    "alignmentTolerance_m": 0.04,
+    "angleStep_deg": 1,
+    "parkingFront_m": 6,
+    "boat": {
+      "minX_m": 6,
+      "maxX_m": 12,
+      "minY_m": -5,
+      "maxY_m": 6
+    }
+  }
+}

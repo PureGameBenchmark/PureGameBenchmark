@@ -1,0 +1,1270 @@
+{
+  "schema_version": 1,
+  "game_id": "freecell",
+  "rules_version": "1.0",
+  "suite_type": "official",
+  "suite_id": "v2.0",
+  "generated_at": "2026-12-13T16:05:55Z",
+  "puzzles": [
+    {
+      "id": "freecell-hard-02",
+      "game_id": "freecell",
+      "tier": "hard",
+      "seed": 1774238124,
+      "difficulty_metrics": {
+        "primary": 3091,
+        "max_rank": 13,
+        "total_cards": 52,
+        "witness_steps": 91,
+        "witness_tool_calls": 21,
+        "solver_expanded_nodes": 110
+      },
+      "payload": {
+        "max_rank": 13,
+        "columns": [
+          [
+            "4D",
+            "3S",
+            "2C",
+            "5S",
+            "7S",
+            "5C",
+            "QC"
+          ],
+          [
+            "9S",
+            "2D",
+            "5H",
+            "6H",
+            "9C",
+            "AH",
+            "5D"
+          ],
+          [
+            "KD",
+            "3H",
+            "8D",
+            "4C",
+            "3D",
+            "AD",
+            "7H"
+          ],
+          [
+            "8H",
+            "2S",
+            "10S",
+            "4H",
+            "JD",
+            "QH",
+            "AS"
+          ],
+          [
+            "6C",
+            "2H",
+            "10H",
+            "AC",
+            "3C",
+            "JH"
+          ],
+          [
+            "JC",
+            "8S",
+            "6D",
+            "QD",
+            "KS",
+            "10C"
+          ],
+          [
+            "7C",
+            "KC",
+            "QS",
+            "4S",
+            "7D",
+            "JS"
+          ],
+          [
+            "8C",
+            "6S",
+            "9H",
+            "9D",
+            "10D",
+            "KH"
+          ]
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C2",
+                  "dst": "F0"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C1",
+                  "dst": "F1"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C0",
+                  "dst": "C7"
+                },
+                {
+                  "src": "C4",
+                  "dst": "C7"
+                },
+                {
+                  "src": "C5",
+                  "dst": "C7"
+                },
+                {
+                  "src": "C3",
+                  "dst": "C5"
+                },
+                {
+                  "src": "C6",
+                  "dst": "C5"
+                },
+                {
+                  "src": "C0",
+                  "dst": "F2"
+                },
+                {
+                  "src": "C1",
+                  "dst": "F3"
+                },
+                {
+                  "src": "C1",
+                  "dst": "C0"
+                },
+                {
+                  "src": "F2",
+                  "dst": "C0"
+                },
+                {
+                  "src": "C3",
+                  "dst": "F2"
+                },
+                {
+                  "src": "C4",
+                  "dst": "C3"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C4",
+                  "dst": "C5"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C1",
+                  "dst": "C4"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C2",
+                  "dst": "H1"
+                },
+                {
+                  "src": "C2",
+                  "dst": "C4"
+                },
+                {
+                  "src": "C2",
+                  "dst": "C1"
+                },
+                {
+                  "src": "C2",
+                  "dst": "H2"
+                },
+                {
+                  "src": "F3",
+                  "dst": "C5"
+                },
+                {
+                  "src": "C2",
+                  "dst": "F3"
+                },
+                {
+                  "src": "F1",
+                  "dst": "C2"
+                },
+                {
+                  "src": "C6",
+                  "dst": "F1"
+                },
+                {
+                  "src": "C6",
+                  "dst": "C2"
+                },
+                {
+                  "src": "F2",
+                  "dst": "C6"
+                },
+                {
+                  "src": "C3",
+                  "dst": "F2"
+                },
+                {
+                  "src": "C3",
+                  "dst": "H2"
+                },
+                {
+                  "src": "C3",
+                  "dst": "C6"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C3",
+                  "dst": "C5"
+                },
+                {
+                  "src": "F0",
+                  "dst": "C3"
+                },
+                {
+                  "src": "C4",
+                  "dst": "F0"
+                },
+                {
+                  "src": "C4",
+                  "dst": "H2"
+                },
+                {
+                  "src": "C4",
+                  "dst": "C3"
+                },
+                {
+                  "src": "C2",
+                  "dst": "C3",
+                  "count": 2
+                },
+                {
+                  "src": "C0",
+                  "dst": "C1",
+                  "count": 3
+                },
+                {
+                  "src": "C0",
+                  "dst": "C2"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C5",
+                  "dst": "C0",
+                  "count": 6
+                },
+                {
+                  "src": "C5",
+                  "dst": "F0"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C3",
+                  "dst": "H2"
+                },
+                {
+                  "src": "F1",
+                  "dst": "H1"
+                },
+                {
+                  "src": "C7",
+                  "dst": "C2",
+                  "count": 4
+                },
+                {
+                  "src": "C0",
+                  "dst": "H2"
+                },
+                {
+                  "src": "C6",
+                  "dst": "C3",
+                  "count": 3
+                },
+                {
+                  "src": "C6",
+                  "dst": "F1"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C7",
+                  "dst": "F2"
+                },
+                {
+                  "src": "C7",
+                  "dst": "C2"
+                },
+                {
+                  "src": "C7",
+                  "dst": "H2"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          }
+        ]
+      },
+      "puzzle_hash": "2a4deaf734591e0934a0ef2ed5249e0dea8097eb424727373c4db38ade50d421"
+    },
+    {
+      "id": "freecell-hard-01",
+      "game_id": "freecell",
+      "tier": "hard",
+      "seed": 25054145,
+      "difficulty_metrics": {
+        "primary": 3101,
+        "max_rank": 13,
+        "total_cards": 52,
+        "witness_steps": 101,
+        "witness_tool_calls": 20,
+        "solver_expanded_nodes": 117
+      },
+      "payload": {
+        "max_rank": 13,
+        "columns": [
+          [
+            "7C",
+            "AC",
+            "9H",
+            "AS",
+            "10C",
+            "5C",
+            "4D"
+          ],
+          [
+            "QD",
+            "6C",
+            "8D",
+            "5H",
+            "AH",
+            "5D",
+            "KD"
+          ],
+          [
+            "7S",
+            "6D",
+            "4H",
+            "2S",
+            "JD",
+            "JH",
+            "7H"
+          ],
+          [
+            "2D",
+            "QC",
+            "10D",
+            "6H",
+            "8H",
+            "7D",
+            "3S"
+          ],
+          [
+            "8C",
+            "3C",
+            "QH",
+            "3D",
+            "2C",
+            "10S"
+          ],
+          [
+            "9D",
+            "AD",
+            "KS",
+            "JC",
+            "5S",
+            "4S"
+          ],
+          [
+            "KH",
+            "2H",
+            "9S",
+            "QS",
+            "4C",
+            "9C"
+          ],
+          [
+            "KC",
+            "10H",
+            "3H",
+            "JS",
+            "6S",
+            "8S"
+          ]
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C2",
+                  "dst": "C7"
+                },
+                {
+                  "src": "C4",
+                  "dst": "C2"
+                },
+                {
+                  "src": "C1",
+                  "dst": "F0"
+                },
+                {
+                  "src": "C1",
+                  "dst": "F1"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C5",
+                  "dst": "C1"
+                },
+                {
+                  "src": "C4",
+                  "dst": "C1",
+                  "count": 2
+                },
+                {
+                  "src": "C5",
+                  "dst": "F2"
+                },
+                {
+                  "src": "C5",
+                  "dst": "C4"
+                },
+                {
+                  "src": "C5",
+                  "dst": "F3"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C5",
+                  "dst": "C2"
+                },
+                {
+                  "src": "C7",
+                  "dst": "C2",
+                  "count": 2
+                },
+                {
+                  "src": "C7",
+                  "dst": "C2"
+                },
+                {
+                  "src": "C3",
+                  "dst": "C5"
+                },
+                {
+                  "src": "F1",
+                  "dst": "C2"
+                },
+                {
+                  "src": "C3",
+                  "dst": "F1"
+                },
+                {
+                  "src": "C3",
+                  "dst": "C6"
+                },
+                {
+                  "src": "F2",
+                  "dst": "C3"
+                },
+                {
+                  "src": "C0",
+                  "dst": "C3"
+                },
+                {
+                  "src": "C0",
+                  "dst": "F2"
+                },
+                {
+                  "src": "C5",
+                  "dst": "C3"
+                },
+                {
+                  "src": "C0",
+                  "dst": "C5"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C0",
+                  "dst": "C5"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C0",
+                  "dst": "C6"
+                },
+                {
+                  "src": "F1",
+                  "dst": "C0"
+                },
+                {
+                  "src": "C2",
+                  "dst": "C0",
+                  "count": 2
+                },
+                {
+                  "src": "C2",
+                  "dst": "C5",
+                  "count": 2
+                },
+                {
+                  "src": "C0",
+                  "dst": "C5",
+                  "count": 2
+                },
+                {
+                  "src": "C0",
+                  "dst": "F1"
+                },
+                {
+                  "src": "F2",
+                  "dst": "C0"
+                },
+                {
+                  "src": "C3",
+                  "dst": "C0",
+                  "count": 2
+                },
+                {
+                  "src": "C3",
+                  "dst": "C6",
+                  "count": 2
+                },
+                {
+                  "src": "C3",
+                  "dst": "C4"
+                },
+                {
+                  "src": "C3",
+                  "dst": "F2"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C1",
+                  "dst": "H1"
+                },
+                {
+                  "src": "F0",
+                  "dst": "C3"
+                },
+                {
+                  "src": "F2",
+                  "dst": "C3"
+                },
+                {
+                  "src": "C2",
+                  "dst": "C3",
+                  "count": 3
+                },
+                {
+                  "src": "C2",
+                  "dst": "F0"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C0",
+                  "dst": "H2"
+                },
+                {
+                  "src": "C0",
+                  "dst": "H1"
+                },
+                {
+                  "src": "C1",
+                  "dst": "H2"
+                },
+                {
+                  "src": "C6",
+                  "dst": "H2"
+                },
+                {
+                  "src": "C5",
+                  "dst": "H1"
+                },
+                {
+                  "src": "C5",
+                  "dst": "H2"
+                },
+                {
+                  "src": "C2",
+                  "dst": "C0"
+                },
+                {
+                  "src": "C2",
+                  "dst": "H1"
+                },
+                {
+                  "src": "C2",
+                  "dst": "H2"
+                },
+                {
+                  "src": "F1",
+                  "dst": "H1"
+                },
+                {
+                  "src": "C6",
+                  "dst": "C4",
+                  "count": 4
+                },
+                {
+                  "src": "C6",
+                  "dst": "C1"
+                },
+                {
+                  "src": "C6",
+                  "dst": "F1"
+                },
+                {
+                  "src": "C6",
+                  "dst": "F2"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C7",
+                  "dst": "C2"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C0",
+                  "dst": "H0"
+                },
+                {
+                  "src": "C7",
+                  "dst": "C2"
+                },
+                {
+                  "src": "F1",
+                  "dst": "C6"
+                },
+                {
+                  "src": "F0",
+                  "dst": "C6"
+                },
+                {
+                  "src": "F2",
+                  "dst": "C2"
+                },
+                {
+                  "src": "C4",
+                  "dst": "C2",
+                  "count": 3
+                },
+                {
+                  "src": "C4",
+                  "dst": "C7",
+                  "count": 4
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C1",
+                  "dst": "H1"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          }
+        ]
+      },
+      "puzzle_hash": "d3bbeef07cf2618ad0bb6bb5c81a30c07d67b881c3a4604815da0b9f3a50fee6"
+    },
+    {
+      "id": "freecell-hard-04",
+      "game_id": "freecell",
+      "tier": "hard",
+      "seed": 1668891410,
+      "difficulty_metrics": {
+        "primary": 3103,
+        "max_rank": 13,
+        "total_cards": 52,
+        "witness_steps": 103,
+        "witness_tool_calls": 14,
+        "solver_expanded_nodes": 219
+      },
+      "payload": {
+        "max_rank": 13,
+        "columns": [
+          [
+            "8H",
+            "10H",
+            "8C",
+            "JD",
+            "6H",
+            "6D",
+            "10S"
+          ],
+          [
+            "7H",
+            "4S",
+            "10D",
+            "KC",
+            "7D",
+            "6C",
+            "3H"
+          ],
+          [
+            "2C",
+            "9S",
+            "7C",
+            "5S",
+            "4C",
+            "3S",
+            "JS"
+          ],
+          [
+            "4H",
+            "AH",
+            "JH",
+            "10C",
+            "3C",
+            "KH",
+            "8S"
+          ],
+          [
+            "KD",
+            "QD",
+            "8D",
+            "7S",
+            "3D",
+            "AC"
+          ],
+          [
+            "KS",
+            "2S",
+            "4D",
+            "5H",
+            "2H",
+            "JC"
+          ],
+          [
+            "9D",
+            "5C",
+            "AD",
+            "QS",
+            "AS",
+            "QH"
+          ],
+          [
+            "QC",
+            "9H",
+            "9C",
+            "5D",
+            "6S",
+            "2D"
+          ]
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C6",
+                  "dst": "F0"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C6",
+                  "dst": "F1"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C4",
+                  "dst": "H2"
+                },
+                {
+                  "src": "C3",
+                  "dst": "F2"
+                },
+                {
+                  "src": "C5",
+                  "dst": "F3"
+                },
+                {
+                  "src": "F1",
+                  "dst": "C3"
+                },
+                {
+                  "src": "C2",
+                  "dst": "F1"
+                },
+                {
+                  "src": "C5",
+                  "dst": "C2"
+                },
+                {
+                  "src": "C5",
+                  "dst": "C7"
+                },
+                {
+                  "src": "C5",
+                  "dst": "H2"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "F0",
+                  "dst": "C5"
+                },
+                {
+                  "src": "F1",
+                  "dst": "C5"
+                },
+                {
+                  "src": "C1",
+                  "dst": "F0"
+                },
+                {
+                  "src": "C0",
+                  "dst": "F1"
+                },
+                {
+                  "src": "C0",
+                  "dst": "C4"
+                },
+                {
+                  "src": "C6",
+                  "dst": "C0"
+                },
+                {
+                  "src": "F2",
+                  "dst": "C6"
+                },
+                {
+                  "src": "C1",
+                  "dst": "C6",
+                  "count": 2
+                },
+                {
+                  "src": "C1",
+                  "dst": "F2"
+                },
+                {
+                  "src": "C1",
+                  "dst": "C5"
+                },
+                {
+                  "src": "C1",
+                  "dst": "C7"
+                },
+                {
+                  "src": "F0",
+                  "dst": "C7"
+                },
+                {
+                  "src": "C0",
+                  "dst": "C4"
+                },
+                {
+                  "src": "C0",
+                  "dst": "F0"
+                },
+                {
+                  "src": "C0",
+                  "dst": "C3"
+                },
+                {
+                  "src": "C1",
+                  "dst": "C0"
+                },
+                {
+                  "src": "F1",
+                  "dst": "C3"
+                },
+                {
+                  "src": "C7",
+                  "dst": "C0",
+                  "count": 4
+                },
+                {
+                  "src": "C7",
+                  "dst": "H2"
+                },
+                {
+                  "src": "C4",
+                  "dst": "C7",
+                  "count": 4
+                }
+              ]
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C2",
+                  "dst": "C1",
+                  "count": 2
+                },
+                {
+                  "src": "F3",
+                  "dst": "C4"
+                },
+                {
+                  "src": "C2",
+                  "dst": "F1"
+                },
+                {
+                  "src": "C2",
+                  "dst": "F3"
+                },
+                {
+                  "src": "F0",
+                  "dst": "C2"
+                },
+                {
+                  "src": "F3",
+                  "dst": "C2"
+                },
+                {
+                  "src": "C1",
+                  "dst": "F0"
+                },
+                {
+                  "src": "C1",
+                  "dst": "H1"
+                },
+                {
+                  "src": "C2",
+                  "dst": "C1",
+                  "count": 2
+                },
+                {
+                  "src": "C2",
+                  "dst": "F3"
+                },
+                {
+                  "src": "C2",
+                  "dst": "C5"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "F2",
+                  "dst": "C2"
+                },
+                {
+                  "src": "C4",
+                  "dst": "C2",
+                  "count": 2
+                },
+                {
+                  "src": "C4",
+                  "dst": "F2"
+                },
+                {
+                  "src": "F3",
+                  "dst": "C4"
+                },
+                {
+                  "src": "C1",
+                  "dst": "C4",
+                  "count": 2
+                },
+                {
+                  "src": "C7",
+                  "dst": "C5",
+                  "count": 4
+                },
+                {
+                  "src": "C7",
+                  "dst": "F3"
+                },
+                {
+                  "src": "C7",
+                  "dst": "C3"
+                },
+                {
+                  "src": "F2",
+                  "dst": "C1"
+                },
+                {
+                  "src": "C7",
+                  "dst": "C1"
+                },
+                {
+                  "src": "C3",
+                  "dst": "C1",
+                  "count": 3
+                },
+                {
+                  "src": "C3",
+                  "dst": "C7",
+                  "count": 2
+                },
+                {
+                  "src": "C3",
+                  "dst": "H0"
+                },
+                {
+                  "src": "C3",
+                  "dst": "C7",
+                  "count": 2
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C0",
+                  "dst": "C2"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          }
+        ]
+      },
+      "puzzle_hash": "7f43ca09c913fc43f6c0aa2f786ab47be64f8459b818a5ebaac8fc446a2c689f"
+    }
+  ]
+}
