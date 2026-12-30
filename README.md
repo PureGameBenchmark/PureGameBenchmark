@@ -14,7 +14,7 @@ Dual-version storage isolation:
 | SQLite DB | `data/v1/benchmark_v1.db` | `data/v2/benchmark_v2.db` |
 | Raw audit logs & 3D replays | `data/v1/logs/`, `data/v1/replays/` | `data/v2/logs/`, `data/v2/replays/` |
 | Static site | `data/v1/site/` | `data/v2/site/` |
-| Combined GitHub Pages | `data/pages/` (`index.html` → `./v1/`, `.nojekyll`, `v1/`, `v2/`) | Same combined bundle |
+| Combined GitHub Pages | `data/pages/` (lightweight root `index.html` hosting `v1/` in-place at `/`, `.nojekyll`, `v1/`, `v2/`) | Same combined bundle |
 
 > Legacy flags (`--module`, `--module_mode`, `--module_help`) before `--` auto-route `run.py` to `v1` when `--ver` is omitted, and fail with exit code `2` when combined with `--ver 2`. Inner entrypoints (`v1/run.py`, `v2/run.py`) do not accept `--ver`.
 
@@ -193,7 +193,7 @@ Optional flags: `--source-data-dir` (default `data`), `--target-data-dir` (defau
 
 ## Dual-Version Static Site & Manual `gh-pages` Publishing
 
-`scripts/build_pages.py` checks `v1/web/node_modules`, `v2/web/node_modules`, and `benchmark_v1.db` (missing `benchmark_v2.db` is valid and exports an empty 22-game site with zero `.db`/WAL creation), builds both frontends, exports `data/v1/site/` and `data/v2/site/` in isolated subprocesses with explicit `--data-dir`, rejects forbidden CLI fields or host paths, and atomically swaps `data/pages/` (`index.html` redirecting to `./v1/` while preserving `search + hash`, empty `.nojekyll`, `v1/`, `v2/`).
+`scripts/build_pages.py` checks `v1/web/node_modules`, `v2/web/node_modules`, and `benchmark_v1.db` (missing `benchmark_v2.db` is valid and exports an empty 22-game site with zero `.db`/WAL creation), builds both frontends, exports `data/v1/site/` and `data/v2/site/` in isolated subprocesses with explicit `--data-dir`, rejects forbidden CLI fields or host paths, and atomically swaps `data/pages/` (lightweight root `index.html` loading `./v1/assets/` and `./v1/data/` in-place at `/`, empty `.nojekyll`, `v1/`, `v2/`).
 
 ```bash
 # Build, validate, and assemble data/pages/ (optional: --v1-data-dir, --v2-data-dir, --out-dir)

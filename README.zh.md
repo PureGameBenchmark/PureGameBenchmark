@@ -14,7 +14,7 @@
 | SQLite 数据库 | `data/v1/benchmark_v1.db` | `data/v2/benchmark_v2.db` |
 | 原始审计日志与 3D 回放 | `data/v1/logs/`、`data/v1/replays/` | `data/v2/logs/`、`data/v2/replays/` |
 | 单版静态站点 | `data/v1/site/` | `data/v2/site/` |
-| 合并 GitHub Pages 产物 | `data/pages/`（`index.html` → `./v1/`、`.nojekyll`、`v1/`、`v2/`） | 同一合并目录 |
+| 合并 GitHub Pages 产物 | `data/pages/`（根目录轻量 `index.html` 原位托管 `v1/`、`.nojekyll`、`v1/`、`v2/`） | 同一合并目录 |
 
 > `--` 之前的遗留参数（`--module`、`--module_mode`、`--module_help`）在未传 `--ver` 时自动将 `run.py` 路由至 `v1`，与 `--ver 2` 同传会以退出码 `2` 报错。内层入口（`v1/run.py`、`v2/run.py`）不接受 `--ver`。
 
@@ -193,7 +193,7 @@ python scripts/prune_and_migrate_v1_data.py --apply
 
 ## 双版本静态站点与手动 `gh-pages` 发布
 
-`scripts/build_pages.py` 校验 `v1/web/node_modules`、`v2/web/node_modules` 与 `benchmark_v1.db`（`benchmark_v2.db` 缺失属正常状态，会导出合法空 22 游戏索引且零 `.db`/WAL 落盘），构建两侧前端，以独立子进程和显式 `--data-dir` 导出 `data/v1/site/` 与 `data/v2/site/`，拦截敏感 CLI 字段与宿主机路径，并通过同级临时目录原子交换更新 `data/pages/`（含保留 `search + hash` 跳转 `./v1/` 的 `index.html`、空 `.nojekyll`、`v1/` 与 `v2/`）。
+`scripts/build_pages.py` 校验 `v1/web/node_modules`、`v2/web/node_modules` 与 `benchmark_v1.db`（`benchmark_v2.db` 缺失属正常状态，会导出合法空 22 游戏索引且零 `.db`/WAL 落盘），构建两侧前端，以独立子进程和显式 `--data-dir` 导出 `data/v1/site/` 与 `data/v2/site/`，拦截敏感 CLI 字段与宿主机路径，并通过同级临时目录原子交换更新 `data/pages/`（根目录轻量 `index.html` 在 `/` 原位加载 `./v1/assets/` 与 `./v1/data/`，保持 `v1/` 与 `v2/` 目录不变）。
 
 ```bash
 # 构建、校验并组装 data/pages/（可选参数：--v1-data-dir、--v2-data-dir、--out-dir）

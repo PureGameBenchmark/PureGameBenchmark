@@ -11,6 +11,15 @@ export class StaticDataMissingError extends Error {
   }
 }
 
+function getDataBase(): string {
+  const raw =
+    typeof window !== "undefined"
+      ? (window as { __PGB_DATA_BASE__?: string }).__PGB_DATA_BASE__
+      : undefined;
+  const base = (raw ?? ".").replace(/\/+$/, "");
+  return base || ".";
+}
+
 export async function fetchStaticIndex(force = false): Promise<StaticIndexData> {
   if (cachedIndex && !force) {
     return cachedIndex;
@@ -20,7 +29,7 @@ export async function fetchStaticIndex(force = false): Promise<StaticIndexData> 
   }
 
   inflightIndex = (async () => {
-    const resp = await fetch("./data/index.json", { cache: "no-cache" });
+    const resp = await fetch(`${getDataBase()}/data/index.json`, { cache: "no-cache" });
     if (resp.status === 404) {
       throw new StaticDataMissingError();
     }
@@ -49,7 +58,10 @@ export async function fetchAttemptReplay(
   if (existing) {
     return existing;
   }
-  const url = replayUrl ? `./${replayUrl.replace(/^\.?\//, "")}` : `./data/replays/${encodeURIComponent(attemptId)}.json`;
+  const base = getDataBase();
+  const url = replayUrl
+    ? `${base}/${replayUrl.replace(/^\.?\//, "")}`
+    : `${base}/data/replays/${encodeURIComponent(attemptId)}.json`;
   const resp = await fetch(url, { cache: "force-cache" });
   if (!resp.ok) {
     throw new Error(`Failed to load replay for ${attemptId} (${resp.status})`);

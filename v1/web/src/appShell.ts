@@ -1,12 +1,26 @@
 /** Toggle to show or hide the V2 version switcher on the V1 site. */
 export const SHOW_V2_SWITCH = false;
 
-export function buildAppShellHtml(showV2Switch = SHOW_V2_SWITCH): string {
+export function resolveV2Href(dataBase?: string): string {
+  const raw =
+    dataBase ??
+    (typeof window !== "undefined"
+      ? (window as { __PGB_DATA_BASE__?: string }).__PGB_DATA_BASE__
+      : undefined);
+  const base = (raw ?? ".").replace(/\/+$/, "");
+  return base === "./v1" ? "./v2/#/" : "../v2/#/";
+}
+
+export function buildAppShellHtml(
+  showV2Switch = SHOW_V2_SWITCH,
+  dataBase?: string,
+): string {
+  const v2Href = resolveV2Href(dataBase);
   const versionSwitchHtml = showV2Switch
     ? `
         <div class="version-switch" role="group" aria-label="Benchmark Version">
           <a class="version-pill version-pill-v1 active" href="#/" aria-current="page">V1</a>
-          <a class="version-pill version-pill-v2" href="../v2/#/">V2</a>
+          <a class="version-pill version-pill-v2" href="${v2Href}">V2</a>
         </div>`
     : "";
 

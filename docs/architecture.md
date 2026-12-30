@@ -19,7 +19,7 @@ flowchart TD
 
     V1Site --> Pages["scripts/build_pages.py (sanitize + atomic swap)"]
     V2Site --> Pages
-    Pages --> Out["data/pages/ (index.html -> ./v1/, .nojekyll, v1/, v2/)"]
+    Pages --> Out["data/pages/ (lightweight root index.html -> v1/, .nojekyll, v1/, v2/)"]
 ```
 
 ---
@@ -45,7 +45,7 @@ flowchart TD
 │   ├── src/puregamebench/          # cli.py, core/, suites/, storage/, display/, games/
 │   ├── cli/                        # PureGameBenchmarkCli (v1 stdio MCP evaluator + tests/)
 │   ├── suites/official/            # 22 games x 15 puzzles (easy/medium/hard: 5 each) + manifest.json
-│   ├── web/                        # Vite + Three.js v1 leaderboard & replay UI (topbar -> ../v2/#/)
+│   ├── web/                        # Vite + Three.js v1 leaderboard & replay UI (topbar -> ./v2/#/ or ../v2/#/)
 │   └── tests/
 └── v2/                             # WitnessBench implicit-rule benchmark (official v2.0, 66 levels)
     ├── GLOSSARY.md
@@ -54,7 +54,7 @@ flowchart TD
     ├── src/puregamebench/          # cli.py, core/, suites/, storage/, display/, v2/, games/
     ├── cli/                        # PureGameBenchmarkCli (WitnessBench stdio MCP target + tests/)
     ├── suites/official/            # 22 games x 3 hard levels (L1->L3) + manifest.json + v2_ref_steps.json
-    ├── web/                        # Vite + Three.js pure WitnessBench UI (topbar -> ../v1/#/)
+    ├── web/                        # Vite + Three.js pure WitnessBench UI (topbar -> ../#/)
     └── tests/
 ```
 
@@ -74,7 +74,7 @@ flowchart TD
 - **Persistence & defaults**: `v1/src/puregamebench/core/paths.py` resolves default `data_dir` to `<repo_root>/data/v1` (unless `PGB_DATA_DIR` or `--data-dir` overrides it), writing `benchmark_v1.db`, `logs/`, `replays/`, and `site/`.
 - **Context & concurrency**: Multi-turn Tool Use retains full history up to `GLOBAL_MAX_CONTEXT_TOKENS = 512_000` with turn-atomic hysteresis truncation (to `75%` of threshold), bounded `EventBus` coalescing, `--resume <BATCH_ID>`, `--eco`, and `db import-legacy`.
 - **Static exporter (`v1/src/puregamebench/storage/exporter.py`)**: Deduplicates attempts to keep only the latest per `(run_id, level_id)`, strips forbidden keys (`messages`, `request`, `raw_assistant_message`, `raw_log_relpath`, `replay_relpath`, `cli_session_id`, `cli_error_message`, `episode_state_json`), path-suffix keys, and host absolute paths, and fails explicitly if `v1/web/dist` is missing.
-- **Frontend (`v1/web/`)**: Classic leaderboard & 3-way parallel 3D replay UI with zero WitnessBench/OAE branches; fixed topbar link points to `../v2/#/`.
+- **Frontend (`v1/web/`)**: Classic leaderboard & 3-way parallel 3D replay UI with zero WitnessBench/OAE branches; supports `window.__PGB_DATA_BASE__` for lightweight root hosting and gates the V2 switch via `SHOW_V2_SWITCH`.
 
 ### 2.3 WitnessBench `v2/` Runtime
 
@@ -92,7 +92,7 @@ v2/src/puregamebench/v2/
 
 - **Suite & scoring**: `v2/suites/official/` holds `official v2.0` (**22 games × 3 hardest `hard` levels = 66 levels**, ordered `L1 → L2 → L3`) plus `v2_ref_steps.json`. `OAE Score` (`0–100`, `v2-oae-1.0`) weights solved levels `L1=1, L2=2, L3=3` (`weight_sum=6`) with efficiency capped at `1.15`.
 - **Persistence & empty export**: `v2/src/puregamebench/core/paths.py` resolves default `data_dir` to `<repo_root>/data/v2`, writing `benchmark_v2.db`. When `benchmark_v2.db` does not exist or is empty, `leaderboard build` emits a valid `benchmark_version: 2` empty `index.json` containing all 22 games' metadata without creating `.db` or WAL files on disk.
-- **Privacy & frontend (`v2/web/`)**: Strips the same forbidden CLI/path fields, fails if `v2/web/dist` is missing, renders OAE `0–100` standings and Reflection/Rule Book panels synced by `call_idx === turn_idx`, and displays a fixed topbar link to `../v1/#/`.
+- **Privacy & frontend (`v2/web/`)**: Strips the same forbidden CLI/path fields, fails if `v2/web/dist` is missing, renders OAE `0–100` standings and Reflection/Rule Book panels synced by `call_idx === turn_idx`, and displays a fixed topbar link to `../#/`.
 - **Legacy modules & CLI migration**: The 4 pre-split legacy modules (`v2/src/puregamebench/core/{context,orchestrator,runner}.py` and `storage/eco.py`) have been physically removed. `v2/cli/` is now migrated to a thin stdio MCP wrapper over `V2GameAdapter` (`plan_cap=None`, empty tool descriptions, stripped schemas, streaming violation termination, and direct `BenchmarkDB.as_v2_sink()` writes).
 
 ### 2.4 Mandatory Dependency Boundaries

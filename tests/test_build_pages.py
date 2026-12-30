@@ -163,26 +163,23 @@ def test_assembles_root_landing_nojekyll_and_replaces_non_empty_out_dir(tmp_path
     assert nojekyll.is_file()
     assert nojekyll.read_bytes() == b""
 
-    index_html = (out_dir / "index.html").read_text(encoding="utf-8")
-    assert "window.location.search" in index_html
-    assert "window.location.hash" in index_html
-    assert "./v1/" in index_html
-    assert "<noscript>" in index_html
-    assert 'http-equiv="refresh"' in index_html
-    assert 'content="0; url=./v1/"' in index_html
-    # meta refresh must be inside <noscript> so it does not race with JS redirect
-    ns_start = index_html.index("<noscript>")
-    ns_end = index_html.index("</noscript>")
-    assert index_html.index('http-equiv="refresh"') > ns_start
-    assert index_html.index('http-equiv="refresh"') < ns_end
-    assert 'href="./v1/"' in index_html
-    assert 'href="./v1/#/"' in index_html
-    assert 'href="./v2/#/"' in index_html
+    root_html = (out_dir / "index.html").read_text(encoding="utf-8")
+    assert "PureGameBenchmark V1" in root_html
+    assert 'window.__PGB_DATA_BASE__ = "./v1"' in root_html
+    assert "./v1/assets/" in root_html
+    assert "window.location.replace" not in root_html
+    assert not (out_dir / "data").exists()
+    assert not (out_dir / "assets").exists()
+
+    v1_html = (out_dir / "v1" / "index.html").read_text(encoding="utf-8")
+    assert "PureGameBenchmark V1" in v1_html
+    assert "./assets/" in v1_html
 
     v1_js = "".join(p.read_text(encoding="utf-8") for p in (out_dir / "v1" / "assets").glob("*.js"))
     v2_js = "".join(p.read_text(encoding="utf-8") for p in (out_dir / "v2" / "assets").glob("*.js"))
+    assert "./v2/#/" in v1_js
     assert "../v2/#/" in v1_js
-    assert "../v1/#/" in v2_js
+    assert "../#/" in v2_js
 
 
 @pytest.mark.parametrize(
@@ -323,6 +320,9 @@ def test_cli_builds_prints_worktree_guide_and_serves_routes(tmp_path: Path) -> N
                 assert resp.status == 200, f"{route} returned {resp.status}"
                 body = resp.read()
                 assert len(body) > 0
+                if route == "/v1/data/index.json":
+                    data = json.loads(body.decode("utf-8"))
+                    assert data["benchmark_version"] == 1
                 if route == "/v2/data/index.json":
                     data = json.loads(body.decode("utf-8"))
                     assert data["benchmark_version"] == 2

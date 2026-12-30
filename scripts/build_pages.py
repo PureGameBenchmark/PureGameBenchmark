@@ -26,29 +26,19 @@ _HOST_PATH_RE = re.compile(
 )
 _FORBIDDEN_DB_SUFFIXES = (".db", ".db-wal", ".db-shm", ".sqlite", ".sqlite3")
 
-_ROOT_INDEX_HTML = """<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PureGameBenchmark</title>
-  <script>
-    window.location.replace("./v1/" + window.location.search + window.location.hash);
-  </script>
-  <noscript>
-    <meta http-equiv="refresh" content="0; url=./v1/" />
-  </noscript>
-</head>
-<body>
-  <p>Redirecting to PureGameBenchmark v1...</p>
-  <p>
-    <a href="./v1/">PureGameBenchmark v1</a> ·
-    <a href="./v1/#/">v1 Leaderboard</a> ·
-    <a href="./v2/#/">v2 WitnessBench</a>
-  </p>
-</body>
-</html>
-"""
+def _build_root_index_html(v1_index_html: str) -> str:
+    """Build a lightweight root index.html hosting v1/ assets and data without URL redirect."""
+    rewritten = re.sub(
+        r"""(src|href)=(["'])\./assets/""",
+        r"\1=\2./v1/assets/",
+        v1_index_html,
+    )
+    boot_script = '<script>window.__PGB_DATA_BASE__ = "./v1";</script>'
+    if "<head>" in rewritten:
+        return rewritten.replace("<head>", f"<head>\n  {boot_script}", 1)
+    if "<html>" in rewritten:
+        return rewritten.replace("<html>", f"<html><head>{boot_script}</head>", 1)
+    return f"{boot_script}\n{rewritten}"
 
 
 def _require_v1_db(v1_data_dir: Path) -> Path:
@@ -275,10 +265,13 @@ def build_and_assemble_pages(
         tempfile.mkdtemp(prefix=f".{resolved_out.name}.staging.", dir=resolved_out.parent)
     )
     try:
-        (staging_dir / "index.html").write_text(_ROOT_INDEX_HTML, encoding="utf-8")
-        (staging_dir / ".nojekyll").write_bytes(b"")
         shutil.copytree(v1_site_dir, staging_dir / "v1")
         shutil.copytree(v2_site_dir, staging_dir / "v2")
+        v1_index_html = (staging_dir / "v1" / "index.html").read_text(encoding="utf-8")
+        (staging_dir / "index.html").write_text(
+            _build_root_index_html(v1_index_html), encoding="utf-8"
+        )
+        (staging_dir / ".nojekyll").write_bytes(b"")
         _scan_site_dir(staging_dir / "v1", "v1")
         _scan_site_dir(staging_dir / "v2", "v2")
         _swap_directory(staging_dir, resolved_out)

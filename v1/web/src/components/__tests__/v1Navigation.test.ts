@@ -14,13 +14,16 @@ describe("v1 web navigation and WitnessBench stripping", () => {
     const html = buildAppShellHtml();
     assert.match(html, /<header class="topbar">[\s\S]*<span>PureGameBenchmark<\/span>[\s\S]*<span class="brand-version brand-version-v1">V1<\/span>/);
     assert.doesNotMatch(html, /version-switch/);
-    assert.doesNotMatch(html, /\.\.\/v2\/#\//);
+    assert.doesNotMatch(html, /\.\/v2\/#\//);
   });
 
-  it("shows prominent V1/V2 switch linking directly to ../v2/#/ when switch is enabled", () => {
-    const html = buildAppShellHtml(true);
-    assert.match(html, /<div class="version-switch"[\s\S]*version-pill-v1 active[\s\S]*>V1<\/a>[\s\S]*href="\.\.\/v2\/#\/">V2<\/a>[\s\S]*<\/div>/);
-    assert.doesNotMatch(html, /href="\.\.\/v2\/#\/runs\//);
+  it("shows prominent V1/V2 switch linking directly to ../v2/#/ under /v1/ and ./v2/#/ at root /", () => {
+    const htmlInV1 = buildAppShellHtml(true);
+    assert.match(htmlInV1, /<div class="version-switch"[\s\S]*version-pill-v1 active[\s\S]*>V1<\/a>[\s\S]*href="\.\.\/v2\/#\/">V2<\/a>[\s\S]*<\/div>/);
+    assert.doesNotMatch(htmlInV1, /href="\.\.\/v2\/#\/runs\//);
+
+    const htmlAtRoot = buildAppShellHtml(true, "./v1");
+    assert.match(htmlAtRoot, /<div class="version-switch"[\s\S]*version-pill-v1 active[\s\S]*>V1<\/a>[\s\S]*href="\.\/v2\/#\/">V2<\/a>[\s\S]*<\/div>/);
   });
 
   it("removes WitnessBench OAE, Reflection, and benchmarkVersion branches from v1 web", () => {
