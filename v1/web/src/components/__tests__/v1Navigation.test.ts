@@ -3,16 +3,24 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildAppShellHtml, SHOW_V2_SWITCH } from "../../appShell.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const webSrcDir = path.resolve(__dirname, "../..");
 
 describe("v1 web navigation and WitnessBench stripping", () => {
-  it("topbar shows PureGameBenchmark V1 brand and prominent V1/V2 switch linking directly to ../v2/#/", () => {
-    const mainTs = fs.readFileSync(path.join(webSrcDir, "main.ts"), "utf-8");
-    assert.match(mainTs, /<header class="topbar">[\s\S]*<span>PureGameBenchmark<\/span>[\s\S]*<span class="brand-version brand-version-v1">V1<\/span>/);
-    assert.match(mainTs, /<div class="version-switch"[\s\S]*version-pill-v1 active[\s\S]*>V1<\/a>[\s\S]*href="\.\.\/v2\/#\/">V2<\/a>[\s\S]*<\/div>/);
-    assert.doesNotMatch(mainTs, /href="\.\.\/v2\/#\/runs\//);
+  it("hides V2 switcher by default when SHOW_V2_SWITCH is false", () => {
+    assert.equal(SHOW_V2_SWITCH, false);
+    const html = buildAppShellHtml();
+    assert.match(html, /<header class="topbar">[\s\S]*<span>PureGameBenchmark<\/span>[\s\S]*<span class="brand-version brand-version-v1">V1<\/span>/);
+    assert.doesNotMatch(html, /version-switch/);
+    assert.doesNotMatch(html, /\.\.\/v2\/#\//);
+  });
+
+  it("shows prominent V1/V2 switch linking directly to ../v2/#/ when switch is enabled", () => {
+    const html = buildAppShellHtml(true);
+    assert.match(html, /<div class="version-switch"[\s\S]*version-pill-v1 active[\s\S]*>V1<\/a>[\s\S]*href="\.\.\/v2\/#\/">V2<\/a>[\s\S]*<\/div>/);
+    assert.doesNotMatch(html, /href="\.\.\/v2\/#\/runs\//);
   });
 
   it("removes WitnessBench OAE, Reflection, and benchmarkVersion branches from v1 web", () => {

@@ -1,6 +1,7 @@
 import "./styles.css";
 import "./scenes/registry.ts";
 import { fetchStaticIndex, StaticDataMissingError } from "./api/staticClient.ts";
+import { buildAppShellHtml } from "./appShell.ts";
 import { mountLeaderboardPage, type PageHandle } from "./pages/LeaderboardPage.ts";
 import { mountLiveArenaPage } from "./pages/LiveArenaPage.ts";
 import { mountParallelReplayPage } from "./pages/ParallelReplayPage.ts";
@@ -11,31 +12,7 @@ if (!appRoot) {
   throw new Error("Root #app element not found");
 }
 
-appRoot.innerHTML = `
-  <div class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="#/">
-        <span class="brand-mark">PG</span>
-        <span>PureGameBenchmark</span>
-        <span class="brand-version brand-version-v1">V1</span>
-      </a>
-      <nav class="nav-links" aria-label="Primary Navigation">
-        <div class="version-switch" role="group" aria-label="Benchmark Version">
-          <a class="version-pill version-pill-v1 active" href="#/" aria-current="page">V1</a>
-          <a class="version-pill version-pill-v2" href="../v2/#/">V2</a>
-        </div>
-        <a class="nav-link" data-route="leaderboard" href="#/">Leaderboard</a>
-        <a class="nav-link" data-route="replay" href="#/replay">3-Way Replay</a>
-        <a class="nav-link" href="https://github.com/PureGameBenchmark/PureGameBenchmark" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-      </nav>
-    </header>
-    <main class="main-content" id="route-host"></main>
-    <footer class="site-footer">
-      <span>PureGameBenchmark V1 · Pure Reasoning &amp; Efficiency Evaluation</span>
-      <a href="https://github.com/PureGameBenchmark/PureGameBenchmark" target="_blank" rel="noopener noreferrer">github.com/PureGameBenchmark/PureGameBenchmark</a>
-    </footer>
-  </div>
-`;
+appRoot.innerHTML = buildAppShellHtml();
 
 const routeHost = appRoot.querySelector<HTMLElement>("#route-host")!;
 const navLinks = Array.from(appRoot.querySelectorAll<HTMLAnchorElement>(".nav-link"));
