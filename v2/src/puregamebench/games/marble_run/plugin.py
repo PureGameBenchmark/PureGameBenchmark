@@ -313,8 +313,7 @@ class MarbleRunInstance:
         )
 
     def _effective_max_batch(self, budget: StepBudget) -> int:
-        raw_b = int(budget.max_batch_size)
-        return min(self._limits.max_batch_size, max(0, raw_b))
+        return max(0, int(budget.max_batch_size))
 
     def _handle_place_blocks(
         self, arguments: dict[str, Any], budget: StepBudget

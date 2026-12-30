@@ -16,6 +16,7 @@ from puregamebench_cli.backends.base import (
     ParsedToolCall,
     SandboxConfig,
     append_unique,
+    build_mcp_pythonpath,
     classify_error_text,
     coerce_tool_input,
     extract_error_text,
@@ -181,7 +182,7 @@ class ClaudeCodeBackend:
         prompt_text = system_prompt_for_backend("claude")
         sandbox.benchmark_md.write_text(prompt_text, encoding="utf-8")
 
-        pythonpath = f"{sandbox.repo_root / 'cli'}{os.pathsep}{sandbox.repo_root / 'src'}"
+        pythonpath = build_mcp_pythonpath(sandbox.repo_root)
         mcp_payload = {
             "mcpServers": {
                 self.server_name: {

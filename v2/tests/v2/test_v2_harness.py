@@ -755,6 +755,62 @@ class TestRunV2Episode:
                 resume_checkpoint=subset_ckpt,
             )
 
+    def test_resume_from_fully_completed_l3_checkpoint_finishes_without_rerunning(
+        self, tmp_path: Path
+    ) -> None:
+        from puregamebench.v2.runner import run_v2_episode
+
+        puzzles = [_puzzle("cube-hard-01"), _puzzle("cube-hard-02"), _puzzle("cube-hard-03")]
+        cp = EpisodeCheckpoint(
+            next_level_index=4,
+            rule_store={"next_id": 1, "rules": []},
+            used_reflections=6,
+            completed_levels=[
+                {
+                    "level_index": i,
+                    "level_id": f"cube-hard-0{i}",
+                    "oae_efficiency": 1.0,
+                    "solved": True,
+                    "score_delta": 16.6667 if i < 3 else 33.3333,
+                    "steps": 4,
+                    "ref_steps": 4,
+                    "reflection_calls": 2,
+                    "reset_count": 0,
+                }
+                for i in (1, 2, 3)
+            ],
+            planned_level_indices=[1, 2, 3],
+            is_subset=False,
+            suite_manifest_hash="mh_full",
+            game_file_hash="gh_full",
+        )
+        llm = _ScriptedLLM([])
+
+        ep = run_v2_episode(
+            batch_id="b_resume_full",
+            game_id="cube",
+            puzzles=puzzles,
+            ref_steps_by_level={1: 4, 2: 4, 3: 4},
+            llm_client=llm,
+            adapter_factory=lambda p: _ScriptedAdapter(p, solve_on_call=1, steps_per_call=4),
+            data_dir=tmp_path / "data",
+            model_name="mock-model",
+            thinking="none",
+            llm_type="openai_completion",
+            suite_manifest_hash="mh_full",
+            game_file_hash="gh_full",
+            run_id="v2_done_ckpt",
+            resume_checkpoint=cp,
+        )
+
+        assert ep.run_id == "v2_done_ckpt"
+        assert ep.stop_reason == "game_won"
+        assert ep.is_complete is True
+        assert ep.passed_count == 3
+        assert ep.oae_score == 100.0
+        assert ep.attempts == []
+        assert llm.calls == []
+
     def test_call_budget_exhausted_on_l1_solve_does_not_create_empty_l2_attempt_and_logs_atomic_steps(
         self, tmp_path: Path
     ) -> None:

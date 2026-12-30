@@ -49,7 +49,8 @@ _FORBIDDEN_PUBLIC_KEYS = frozenset(
 )
 
 _HOST_ABS_PATH_RE = re.compile(
-    r"^(?:/(?:Users|home|private|tmp|var|opt|root)/|[A-Za-z]:\\)"
+    r"(?:(?<!\w)/(?:Users|home|private|var|tmp|opt|etc|root|Volumes|Sites)/[^\s\"'<>]*"
+    r"|(?<!\w)[A-Za-z]:\\[^\s\"'<>]*)"
 )
 
 
@@ -128,7 +129,7 @@ def _sanitize_value(obj: Any, *, strip_abs_paths: bool = False) -> Any:
         for k, v in obj.items():
             if k in _FORBIDDEN_PUBLIC_KEYS:
                 continue
-            if strip_abs_paths and isinstance(v, str) and _HOST_ABS_PATH_RE.match(v):
+            if strip_abs_paths and isinstance(v, str) and _HOST_ABS_PATH_RE.search(v):
                 continue
             out[k] = _sanitize_value(v, strip_abs_paths=strip_abs_paths)
         return out
@@ -136,7 +137,7 @@ def _sanitize_value(obj: Any, *, strip_abs_paths: bool = False) -> Any:
         return [
             _sanitize_value(item, strip_abs_paths=strip_abs_paths)
             for item in obj
-            if not (strip_abs_paths and isinstance(item, str) and _HOST_ABS_PATH_RE.match(item))
+            if not (strip_abs_paths and isinstance(item, str) and _HOST_ABS_PATH_RE.search(item))
         ]
     return obj
 
@@ -425,23 +426,26 @@ def export_static_site(
         }
         attempts_index.append(attempt_entry)
 
-    index_payload = {
-        "schema_version": 1,
-        "benchmark_version": 2,
-        "generated_at": _utc_now_iso(),
-        "active_suite_version": resolved_suite_version,
-        "active_rules_version": resolved_rules_version,
-        "games": _build_games_metadata(runs_out, attempts_raw),
-        "official": official_lb,
-        "official_groups": official_lb.get("groups", []),
-        "custom": {
-            "suites": custom_suites,
-            "runs": custom_runs,
+    index_payload = _sanitize_value(
+        {
+            "schema_version": 1,
+            "benchmark_version": 2,
+            "generated_at": _utc_now_iso(),
+            "active_suite_version": resolved_suite_version,
+            "active_rules_version": resolved_rules_version,
+            "games": _build_games_metadata(runs_out, attempts_raw),
+            "official": official_lb,
+            "official_groups": official_lb.get("groups", []),
+            "custom": {
+                "suites": custom_suites,
+                "runs": custom_runs,
+            },
+            "batches": batches_out,
+            "runs": runs_out,
+            "attempts_index": attempts_index,
         },
-        "batches": batches_out,
-        "runs": runs_out,
-        "attempts_index": attempts_index,
-    }
+        strip_abs_paths=True,
+    )
     _atomic_write_json(data_out / "index.json", index_payload)
     return out_path
 

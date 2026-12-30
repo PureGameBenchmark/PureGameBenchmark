@@ -503,6 +503,25 @@ class CliOrchestrator:
 
         completed_levels: list[dict[str, Any]] = []
         if resume_checkpoint is not None:
+            planned_list = [int(i) for i in planned_indices]
+            ckpt_planned = [int(i) for i in resume_checkpoint.planned_level_indices]
+            done_indices = [
+                int(item["level_index"]) for item in resume_checkpoint.completed_levels
+            ]
+            if (
+                bool(resume_checkpoint.is_subset) != bool(is_subset)
+                or ckpt_planned != planned_list
+                or str(resume_checkpoint.suite_manifest_hash or "")
+                != str(suite_manifest_hash or "")
+                or str(resume_checkpoint.game_file_hash or "")
+                != str(game_file_hash or "")
+                or done_indices != planned_list[: len(done_indices)]
+            ):
+                raise ValueError(
+                    f"Cannot resume {game_id!r} (run_id={run_id}): checkpoint does not match "
+                    f"current suite/plan/prefix (subset={resume_checkpoint.is_subset}->{is_subset}, "
+                    f"planned={ckpt_planned}->{planned_list}, done={done_indices})."
+                )
             completed_levels = [dict(item) for item in resume_checkpoint.completed_levels]
         completed_level_indices = {int(item["level_index"]) for item in completed_levels}
 

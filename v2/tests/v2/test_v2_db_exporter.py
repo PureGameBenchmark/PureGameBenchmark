@@ -1403,6 +1403,7 @@ def test_export_static_site_missing_db_zero_disk_writes_sanitization_and_missing
             status="complete",
             total_count=3,
             stop_reason="policy_violation",
+            episode_state_json=json.dumps({"rule_store": {"rules": ["SECRET_RULE_TEXT"]}}),
         )
         db.record_attempt(
             "a_sec",
@@ -1421,14 +1422,26 @@ def test_export_static_site_missing_db_zero_disk_writes_sanitization_and_missing
                 "cli_error_message": "boom",
                 "log_path": "/Users/alice/logs/a_sec.jsonl",
                 "workspace": "/home/bob/secret_repo",
+                "note": "Failed reading /Users/bob/x",
+                "etc_ref": "see /etc/hosts now",
+                "vol_ref": "/Volumes/d/f",
+                "sites_ref": "/Sites/proj/a.py",
+                "win_ref": r"err C:\Users\bob\secret.txt",
             },
         )
         export_static_site(db, replays_dir, web_dist, out_sec)
     sec_idx_raw = (out_sec / "data" / "index.json").read_text(encoding="utf-8")
     assert "cli_session_id" not in sec_idx_raw
     assert "cli_error_message" not in sec_idx_raw
+    assert "episode_state_json" not in sec_idx_raw
+    assert "SECRET_RULE_TEXT" not in sec_idx_raw
     assert "/Users/alice" not in sec_idx_raw
+    assert "/Users/bob/x" not in sec_idx_raw
     assert "/home/bob" not in sec_idx_raw
+    assert "/etc/hosts" not in sec_idx_raw
+    assert "/Volumes/d/f" not in sec_idx_raw
+    assert "/Sites/proj" not in sec_idx_raw
+    assert r"C:\\Users\\bob" not in sec_idx_raw
     sec_att = json.loads(sec_idx_raw)["attempts_index"][0]
     assert sec_att["extra_metrics"] == {"policy_violation": True}
     sec_replay = (out_sec / "data" / "replays" / "a_sec.json").read_text(encoding="utf-8")
@@ -1441,6 +1454,92 @@ def test_export_static_site_missing_db_zero_disk_writes_sanitization_and_missing
     with pytest.raises(FileNotFoundError, match="web"):
         export_static_site(None, tmp_path / "replays", tmp_path / "does_not_exist", out_nodist)
     assert not (out_nodist / "index.html").exists()
+
+
+def test_sink_rejects_episode_finished_after_attempt_checkpoint_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import pytest
+
+    from puregamebench.core.protocol import TerminalReason
+    from puregamebench.v2.protocol import (
+        EpisodeCheckpoint,
+        EpisodeResult,
+        V2LevelAttemptRecord,
+    )
+
+    db_path = tmp_path / "benchmark_v2.db"
+    with BenchmarkDB(db_path) as db:
+        sink = db.as_v2_sink(game_file_hashes={"cube": "gh_cube"})
+        ep_start = EpisodeResult(
+            run_id="r_fail_fin",
+            batch_id="b_fail_fin",
+            game_id="cube",
+            seed=0,
+            model="m1",
+            thinking="none",
+            llm_type="openai_completion",
+            suite_manifest_hash="mh_ff",
+        )
+        sink.on_episode_start(ep_start)
+        db.flush()
+
+        def _boom(_conn: sqlite3.Connection, _run_id: str, _payload: str) -> None:
+            raise RuntimeError("injected checkpoint failure")
+
+        monkeypatch.setattr(BenchmarkDB, "_do_save_episode_checkpoint", staticmethod(_boom))
+        att = V2LevelAttemptRecord(
+            attempt_id="a_ff_1",
+            run_id="r_fail_fin",
+            game_id="cube",
+            level_id="cube-hard-01",
+            level_index=1,
+            puzzle_hash="ph1",
+            tier="hard",
+            passed=True,
+            score_delta=16.6667,
+            oae_efficiency=1.0,
+            ref_steps=12,
+            steps=12,
+            reflection_calls=3,
+            reset_count=0,
+            terminal=TerminalReason.SOLVED,
+        )
+        ckpt = EpisodeCheckpoint(
+            next_level_index=2,
+            rule_store={"rules": [{"id": 1, "text": "r1"}]},
+            used_reflections=3,
+            completed_levels=[{"level_index": 1, "solved": True}],
+        )
+        ep_done = EpisodeResult(
+            run_id="r_fail_fin",
+            batch_id="b_fail_fin",
+            game_id="cube",
+            seed=0,
+            model="m1",
+            thinking="none",
+            llm_type="openai_completion",
+            suite_manifest_hash="mh_ff",
+            stop_reason="game_won",
+            is_complete=True,
+            oae_score=100.0,
+            passed_count=3,
+            total_count=3,
+            checkpoint=ckpt,
+        )
+        sink.on_level_attempt_finished("r_fail_fin", att, checkpoint=ckpt)
+        sink.on_episode_finished(ep_done)
+        with pytest.raises(RuntimeError, match="injected checkpoint failure"):
+            db.flush()
+
+        assert db.query_attempts(run_id="r_fail_fin") == []
+        run_row = db.query_all_runs(batch_id="b_fail_fin")[0]
+        assert run_row["is_complete"] == 0
+        assert run_row["episode_state_json"] is None
+
+        # Subsequent call after flush must also be rejected with the original error.
+        with pytest.raises(RuntimeError, match="injected checkpoint failure"):
+            sink.on_episode_finished(ep_done)
 
 
 

@@ -63,8 +63,13 @@ def _flag_values(argv: list[str], flag: str) -> list[str]:
     return [argv[i + 1] for i, tok in enumerate(argv[:-1]) if tok == flag]
 
 
-def test_claude_build_command_flags_and_mcp_json(tmp_path: Path) -> None:
+def test_claude_build_command_flags_and_mcp_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     sandbox = _make_sandbox(tmp_path)
+    sibling_v1 = sandbox.repo_root.parent / "v1" / "src"
+    ext_dep = tmp_path / "external_site_packages"
+    monkeypatch.setenv("PYTHONPATH", f"{sibling_v1}{os.pathsep}{ext_dep}")
     backend = get_backend("claude", executable="claude-test")
     assert isinstance(backend, ClaudeCodeBackend)
     assert isinstance(backend, CliBackend)
@@ -88,7 +93,9 @@ def test_claude_build_command_flags_and_mcp_json(tmp_path: Path) -> None:
     assert game_srv["command"] == sandbox.python_executable
     assert game_srv["args"] == ["-m", "puregamebench_cli.mcp_server"]
     env = game_srv["env"]
-    assert env["PYTHONPATH"] == f"{sandbox.repo_root / 'cli'}:{sandbox.repo_root / 'src'}"
+    assert env["PYTHONPATH"] == (
+        f"{sandbox.repo_root / 'cli'}{os.pathsep}{sandbox.repo_root / 'src'}{os.pathsep}{ext_dep}"
+    )
     assert env["PGB_CLI_PUZZLE_FILE"] == str(sandbox.puzzle_file)
     assert env["PGB_CLI_SIDECAR_FILE"] == str(sandbox.sidecar_file)
     assert env["PGB_CLI_META_JSON"] == sandbox.meta_json
@@ -136,8 +143,13 @@ def test_claude_build_command_flags_and_mcp_json(tmp_path: Path) -> None:
     assert _flag_value(cmd_opts, "--permission-mode") == "bypassPermissions"
 
 
-def test_codex_build_command_flags_and_effort_mapping(tmp_path: Path) -> None:
+def test_codex_build_command_flags_and_effort_mapping(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     sandbox = _make_sandbox(tmp_path)
+    sibling_v1 = sandbox.repo_root.parent / "v1" / "src"
+    ext_dep = tmp_path / "external_site_packages"
+    monkeypatch.setenv("PYTHONPATH", f"{sibling_v1}{os.pathsep}{ext_dep}")
     backend = get_backend("codex", executable="codex-test")
     assert isinstance(backend, CodexBackend)
     assert isinstance(backend, CliBackend)
@@ -169,7 +181,9 @@ def test_codex_build_command_flags_and_effort_mapping(tmp_path: Path) -> None:
     assert 'model_reasoning_effort="xhigh"' in c_overrides
     assert f"mcp_servers.game.command={json.dumps(sandbox.python_executable)}" in c_overrides
     assert 'mcp_servers.game.args=["-m","puregamebench_cli.mcp_server"]' in c_overrides
-    expected_pythonpath = f"{sandbox.repo_root / 'cli'}:{sandbox.repo_root / 'src'}"
+    expected_pythonpath = (
+        f"{sandbox.repo_root / 'cli'}{os.pathsep}{sandbox.repo_root / 'src'}{os.pathsep}{ext_dep}"
+    )
     assert (
         f"mcp_servers.game.env.PYTHONPATH={json.dumps(expected_pythonpath)}"
         in c_overrides
@@ -1331,3 +1345,51 @@ def test_codex_exec_missing_script_without_rollout_is_flagged_and_stream_scan(
     cv, coff = claude.scan_stdout_violations(stream_claude, allowed_tools={"propose"}, start_offset=0)
     assert "Bash" in cv
     assert coff > 0
+
+
+def test_codex_exec_empty_json_object_and_multiturn_truncated_rollout(
+    tmp_path: Path,
+) -> None:
+    def _dump(path: Path, rows: list[dict]) -> None:
+        path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+
+    backend = CodexBackend(codex_home=tmp_path / ".codex")
+    stderr_empty = tmp_path / "stderr.log"
+    stderr_empty.write_text("", encoding="utf-8")
+
+    # 1. Empty JSON object "{}" carries no script and must NOT count as verified.
+    stdout_empty_obj = tmp_path / "stdout_empty_obj.jsonl"
+    _dump(
+        stdout_empty_obj,
+        [
+            {"type": "thread.started", "thread_id": "thr-empty-obj"},
+            {"type": "item.completed", "item": {"id": "e1", "type": "custom_tool_call", "name": "exec", "input": "{}"}},
+        ],
+    )
+    sess_empty_obj = backend.parse_session(
+        None, stdout_empty_obj, stderr_empty, allowed_tools={"propose"}, exit_code=0
+    )
+    assert "exec:unverifiable_missing_script" in sess_empty_obj.disallowed_tools
+
+    # 2. Compliant turn-1 rollout exec must NOT waive a turn-2 exec missing from rollout.
+    rollout_partial = tmp_path / "rollout_partial.jsonl"
+    _dump(
+        rollout_partial,
+        [
+            {"timestamp": "2026-12-16T17:20:00.000Z", "type": "session_meta", "payload": {"id": "thr-trunc"}},
+            {"timestamp": "2026-12-16T17:20:01.000Z", "type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec", "call_id": "c_1", "input": 'await tools.mcp__game__propose({code: ["R"]})'}},
+        ],
+    )
+    stdout_two_execs = tmp_path / "stdout_two_execs.jsonl"
+    _dump(
+        stdout_two_execs,
+        [
+            {"type": "thread.started", "thread_id": "thr-trunc"},
+            {"type": "item.completed", "item": {"id": "i1", "type": "tool_call", "tool": "exec"}},
+            {"type": "item.completed", "item": {"id": "i2", "type": "tool_call", "tool": "exec"}},
+        ],
+    )
+    sess_trunc = backend.parse_session(
+        rollout_partial, stdout_two_execs, stderr_empty, allowed_tools={"propose"}, exit_code=0
+    )
+    assert "exec:unverifiable_missing_script" in sess_trunc.disallowed_tools

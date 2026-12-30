@@ -111,7 +111,7 @@ _MR_REASON_RE = re.compile(r"\s*reason=[^\s,;]+")
 _BB_FIRE_LINE_RE = re.compile(r"^-\s+[TBLR]\d+\s+->\s+.*$", re.MULTILINE)
 _BB_NOISE_RE = re.compile(r"\s*\(detour\s+#\d+\)|\s*\[cached;[^\]]*\]", re.IGNORECASE)
 _SYNTAX_ERROR_RE = re.compile(
-    r"(?:must be (?:an? |a non-bool |a 2-element |one of |\{|horizontal|vertical|distinct)|"
+    r"(?:must be (?:an? |a non-bool |a 2-element |one of |\{|integer\b|U, D, L, or R)|"
     r"must contain\b|must have length\b|has unexpected keys:|missing required keys:|"
     r"missing required argument\b|missing or invalid\b|"
     r"out of bounds|invalid (?:location|move|direction|port|tool arguments|suit|angle|edge|"
@@ -397,7 +397,7 @@ def _extract_neutral_syntax_error(game_id: str, feedback: str) -> str | None:
         first_line = re.sub(r"\bfoundations?\b", "target", first_line, flags=re.IGNORECASE)
     if game_id == "bridge_lab":
         first_line = re.sub(r"\b(?:draw)?bridge\b", "frame", first_line, flags=re.IGNORECASE)
-    if game_id in ("atomix", "blackbox"):
+    if game_id == "atomix":
         first_line = re.sub(r"\batoms?\b", "point", first_line, flags=re.IGNORECASE)
     if game_id == "minesweeper":
         first_line = re.sub(r"\bmines?\b", "hazard", first_line, flags=re.IGNORECASE)

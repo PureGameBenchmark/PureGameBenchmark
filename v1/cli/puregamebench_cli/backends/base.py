@@ -465,6 +465,31 @@ def read_text_safe(path: Path | None, *, max_bytes: int = 65536) -> str:
         return ""
 
 
+def build_mcp_pythonpath(repo_root: Path) -> str:
+    """Prepend ``<v1_root>/cli`` and ``<v1_root>/src`` to ``PYTHONPATH``, dropping sibling ``v2``."""
+    resolved = Path(repo_root).resolve()
+    cli_dir = resolved / "cli"
+    src_dir = resolved / "src"
+    sibling_v2 = (resolved.parent / "v2").resolve()
+    parts: list[str] = [str(cli_dir), str(src_dir)]
+    seen = {cli_dir, src_dir}
+    raw = os.environ.get("PYTHONPATH", "")
+    for entry in raw.split(os.pathsep):
+        if not entry:
+            continue
+        try:
+            entry_resolved = Path(entry).resolve()
+            if entry_resolved == sibling_v2 or sibling_v2 in entry_resolved.parents:
+                continue
+            if entry_resolved in seen:
+                continue
+            seen.add(entry_resolved)
+        except OSError:
+            pass
+        parts.append(entry)
+    return os.pathsep.join(parts)
+
+
 def resolve_executable(executable: str) -> str | None:
     """Resolve an executable name or path to an absolute executable path."""
     cand = (executable or "").strip()

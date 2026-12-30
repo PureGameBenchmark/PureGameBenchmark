@@ -254,7 +254,7 @@ def run_v2_episode(
             done_indices == expected_prefix
             and ckpt_subset == is_subset
             and (not planned or planned == indices)
-            and len(done_indices) < len(indices)
+            and len(done_indices) <= len(indices)
         )
         if valid_prefix:
             start_level_index = int(resume_checkpoint.next_level_index)

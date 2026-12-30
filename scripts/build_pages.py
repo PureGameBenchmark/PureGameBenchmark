@@ -21,7 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 _FORBIDDEN_FIELD_RE = re.compile(r"cli_session_id|cli_error_message")
 _HOST_PATH_RE = re.compile(
-    r"(?:(?<!\w)/(?:Users|home|private|var|tmp|opt|etc|root)/[^\s\"'<>]*"
+    r"(?:(?<!\w)/(?:Users|home|private|var|tmp|opt|etc|root|Volumes|Sites)/[^\s\"'<>]*"
     r"|(?<!\w)[A-Za-z]:\\[^\s\"'<>]*)"
 )
 _FORBIDDEN_DB_SUFFIXES = (".db", ".db-wal", ".db-shm", ".sqlite", ".sqlite3")
@@ -216,6 +216,25 @@ def build_and_assemble_pages(
     resolved_v2_data = Path(v2_data_dir).expanduser().resolve()
     resolved_out = Path(out_dir).expanduser().resolve()
 
+    if resolved_v1_data == resolved_v2_data:
+        raise ValueError(
+            f"v1 and v2 data directories must be distinct: {resolved_v1_data}"
+        )
+    for label, protected in (
+        ("repo_root", resolved_root),
+        ("v1_data_dir", resolved_v1_data),
+        ("v2_data_dir", resolved_v2_data),
+    ):
+        if resolved_out == protected or resolved_out in protected.parents:
+            raise ValueError(
+                f"out_dir ({resolved_out}) must not equal or contain {label} ({protected})"
+            )
+    for label, data_dir in (("v1_data_dir", resolved_v1_data), ("v2_data_dir", resolved_v2_data)):
+        if data_dir in resolved_out.parents:
+            raise ValueError(
+                f"out_dir ({resolved_out}) must not reside inside {label} ({data_dir})"
+            )
+
     _require_v1_db(resolved_v1_data)
     if v1_dist is None:
         _require_node_modules(resolved_root / "v1" / "web", "v1/web")
@@ -284,7 +303,7 @@ def _format_publish_instructions(out_dir: Path) -> str:
             "    git worktree add /tmp/pgb-gh-pages gh-pages",
             "    git -C /tmp/pgb-gh-pages merge --ff-only origin/gh-pages",
             "  Sync, verify, commit, fast-forward push, and clean up:",
-            f"    # Copy contents of {out_dir}/ into /tmp/pgb-gh-pages/ (keeping .git)",
+            f"    find /tmp/pgb-gh-pages -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {{}} + && cp -a {out_dir}/. /tmp/pgb-gh-pages/",
             "    git -C /tmp/pgb-gh-pages status",
             "    git -C /tmp/pgb-gh-pages add -A",
             '    git -C /tmp/pgb-gh-pages commit -m "Publish dual-version Pages"',

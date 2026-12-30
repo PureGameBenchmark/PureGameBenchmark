@@ -466,9 +466,28 @@ def read_text_safe(path: Path | None, *, max_bytes: int = 65536) -> str:
 
 
 def build_mcp_pythonpath(repo_root: Path) -> str:
-    """Return explicit isolated ``PYTHONPATH`` containing only ``<v2_root>/cli`` and ``<v2_root>/src``."""
+    """Prepend ``<v2_root>/cli`` and ``<v2_root>/src`` to ``PYTHONPATH``, dropping sibling ``v1``."""
     resolved = Path(repo_root).resolve()
-    return f"{resolved / 'cli'}{os.pathsep}{resolved / 'src'}"
+    cli_dir = resolved / "cli"
+    src_dir = resolved / "src"
+    sibling_v1 = (resolved.parent / "v1").resolve()
+    parts: list[str] = [str(cli_dir), str(src_dir)]
+    seen = {cli_dir, src_dir}
+    raw = os.environ.get("PYTHONPATH", "")
+    for entry in raw.split(os.pathsep):
+        if not entry:
+            continue
+        try:
+            entry_resolved = Path(entry).resolve()
+            if entry_resolved == sibling_v1 or sibling_v1 in entry_resolved.parents:
+                continue
+            if entry_resolved in seen:
+                continue
+            seen.add(entry_resolved)
+        except OSError:
+            pass
+        parts.append(entry)
+    return os.pathsep.join(parts)
 
 
 def read_complete_jsonl_records(

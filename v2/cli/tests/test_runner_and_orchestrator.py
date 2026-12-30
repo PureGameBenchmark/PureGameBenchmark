@@ -683,3 +683,184 @@ def test_cli_flags_resume_hint_help_and_doctor(tmp_path: Path, capsys: pytest.Ca
     report = json.loads(capsys.readouterr().out)
     assert report["official_suite"]["games_count"] == 22
     assert report["official_suite"]["puzzles_count"] == 66
+
+
+def test_codex_rollout_violation_kills_process_group_during_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    codex_home = tmp_path / "codex_home"
+    monkeypatch.setenv("CODEX_HOME", str(codex_home))
+    audit_file = tmp_path / "rollout_viol_audit.jsonl"
+    fake_codex = tmp_path / "fake_codex_rollout_viol.py"
+    fake_codex.write_text(
+        f"""#!{sys.executable}
+import json, subprocess, sys, time
+from pathlib import Path
+
+_ = sys.stdin.read()
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+Path({str(audit_file)!r}).write_text(json.dumps({{"child_pid": child.pid}}) + "\\n", encoding="utf-8")
+tid = "thr-rollout-viol"
+print(json.dumps({{"type": "thread.started", "thread_id": tid}}), flush=True)
+sess_dir = Path({str(codex_home)!r}) / "sessions"
+sess_dir.mkdir(parents=True, exist_ok=True)
+rollout = sess_dir / f"rollout-2026-{{tid}}.jsonl"
+rows = [
+    {{"timestamp": "2026-12-16T00:00:00.000Z", "type": "session_meta", "payload": {{"id": tid}}}},
+    {{"timestamp": "2026-12-16T00:00:01.000Z", "type": "response_item", "payload": {{"type": "custom_tool_call", "name": "exec", "call_id": "c_bad", "input": "await tools.exec_command({{cmd: 'ls'}})"}}}},
+]
+rollout.write_text("".join(json.dumps(r) + "\\n" for r in rows), encoding="utf-8")
+time.sleep(60)
+""",
+        encoding="utf-8",
+    )
+    os.chmod(fake_codex, 0o755)
+
+    data_dir = tmp_path / "data_rviol"
+    t0 = time.monotonic()
+    rc = cli_main(
+        [
+            "run",
+            "--targets",
+            "codex:rviol@high",
+            "--games",
+            "sokoban",
+            "--display",
+            "none",
+            "--quiet",
+            "--data-dir",
+            str(data_dir),
+            "--codex-bin",
+            str(fake_codex),
+        ]
+    )
+    elapsed = time.monotonic() - t0
+    assert rc == 0
+    assert elapsed < 10.0
+
+    child_pid = json.loads(audit_file.read_text(encoding="utf-8").strip())["child_pid"]
+    time.sleep(0.2)
+    assert not _is_pid_alive(child_pid), f"Child PID {child_pid} survived rollout violation kill!"
+    with BenchmarkDB(data_dir / "benchmark_v2.db") as db:
+        runs = db.query_all_runs()
+        assert len(runs) == 1
+        assert runs[0]["stop_reason"] == "policy_violation"
+        assert runs[0]["oae_score"] == 0.0
+
+
+def test_resume_rejects_mismatched_subset_checkpoint(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from puregamebench.v2.protocol import EpisodeCheckpoint, V2LevelAttemptRecord
+
+    suite = load_suite("official", resolve_paths(), games=["sokoban"], verify_hash=True)
+    puzzles = suite.puzzles_by_game["sokoban"]
+    data_dir = tmp_path / "data_sub_mix"
+    with BenchmarkDB(data_dir / "benchmark_v2.db") as db:
+        sink = db.as_v2_sink(
+            suite_type="official",
+            suite_id=suite.suite_id,
+            suite_version=suite.suite_version,
+            game_file_hashes=suite.game_file_hashes,
+        )
+        db.upsert_batch(
+            "b_sub_mix",
+            suite_type="official",
+            suite_id=suite.suite_id,
+            games=["sokoban"],
+            models=[{"model": "mix-m", "thinking": "high", "llm_type": LLM_TYPE_CLAUDE_CODE, "backend": "claude"}],
+            status="interrupted",
+            cli_args={"targets": ["claude:mix-m@high"], "seeds": 1},
+        )
+        ep = EpisodeResult(
+            run_id="r_sub_mix",
+            batch_id="b_sub_mix",
+            game_id="sokoban",
+            seed=0,
+            model="mix-m",
+            thinking="high",
+            llm_type=LLM_TYPE_CLAUDE_CODE,
+            suite_manifest_hash=suite.manifest_hash,
+            stop_reason="interrupted",
+            is_complete=False,
+            oae_score=0.0,
+            passed_count=0,
+            total_count=3,
+        )
+        sink.on_episode_start(ep)
+        att = V2LevelAttemptRecord(
+            attempt_id="att_l2",
+            run_id="r_sub_mix",
+            game_id="sokoban",
+            level_id=puzzles[1].id,
+            level_index=2,
+            puzzle_hash=puzzles[1].puzzle_hash,
+            tier=puzzles[1].tier,
+            passed=True,
+            score_delta=100.0 * 2 / 6,
+            oae_efficiency=1.0,
+            ref_steps=10,
+            steps=10,
+            reflection_calls=0,
+            reset_count=0,
+            terminal=TerminalReason.SOLVED,
+        )
+        ckpt = EpisodeCheckpoint(
+            next_level_index=3,
+            rule_store={},
+            used_reflections=0,
+            completed_levels=[
+                {
+                    "level_index": 2,
+                    "level_id": puzzles[1].id,
+                    "oae_efficiency": 1.0,
+                    "solved": True,
+                    "score_delta": att.score_delta,
+                    "steps": 10,
+                    "reflection_calls": 0,
+                    "reset_count": 0,
+                    "duration_ms": 0,
+                    "input_tokens": 0,
+                    "output_tokens": 0,
+                    "cache_read_tokens": 0,
+                    "cache_creation_tokens": 0,
+                    "truncated_turns": 0,
+                }
+            ],
+            planned_level_indices=[2, 3],
+            is_subset=True,
+            suite_manifest_hash=suite.manifest_hash,
+            game_file_hash=suite.game_file_hashes["sokoban"],
+        )
+        sink.on_level_attempt_finished("r_sub_mix", att, checkpoint=ckpt)
+
+    marker = tmp_path / "fake_ran"
+    fake_claude = tmp_path / "fake_claude_unused.py"
+    fake_claude.write_text(
+        f"#!{sys.executable}\nfrom pathlib import Path\nPath({str(marker)!r}).write_text('ran')\nraise SystemExit(99)\n",
+        encoding="utf-8",
+    )
+    os.chmod(fake_claude, 0o755)
+    rc = cli_main(
+        [
+            "run",
+            "--resume",
+            "b_sub_mix",
+            "--display",
+            "none",
+            "--quiet",
+            "--data-dir",
+            str(data_dir),
+            "--claude-bin",
+            str(fake_claude),
+        ]
+    )
+    assert rc == 1
+    assert "checkpoint" in capsys.readouterr().err
+    assert not marker.exists()
+
+    with BenchmarkDB(data_dir / "benchmark_v2.db") as db:
+        runs = db.query_all_runs()
+        assert len(runs) == 1
+        assert runs[0]["is_complete"] == 0
+        assert runs[0]["oae_score"] == 0.0

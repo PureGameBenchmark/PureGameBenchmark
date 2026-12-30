@@ -336,5 +336,45 @@ def test_cli_builds_prints_worktree_guide_and_serves_routes(tmp_path: Path) -> N
             srv.wait(timeout=5)
 
 
+def test_out_dir_overlap_rejected_without_touching_data(tmp_path: Path) -> None:
+    mod = _load_build_pages()
+    fake_repo = tmp_path / "repo"
+    data_root = fake_repo / "data"
+    v1_data = data_root / "v1"
+    v2_data = data_root / "v2"
+    v1_db = _init_v1_db(v1_data)
+    v2_data.mkdir(parents=True, exist_ok=True)
+    v1_dist = _make_fake_dist(tmp_path / "dist_v1")
+    v2_dist = _make_fake_dist(tmp_path / "dist_v2")
+    db_bytes = v1_db.read_bytes()
+
+    bad_cases = [
+        (v1_data, v2_data, data_root),
+        (v1_data, v2_data, v1_data),
+        (v1_data, v2_data, v1_data / "nested"),
+        (v1_data, v2_data, fake_repo),
+        (v1_data, v1_data, data_root / "pages"),
+    ]
+    for bad_v1, bad_v2, bad_out in bad_cases:
+        with pytest.raises(ValueError):
+            mod.build_and_assemble_pages(
+                v1_dist=v1_dist,
+                v2_dist=v2_dist,
+                v1_data_dir=bad_v1,
+                v2_data_dir=bad_v2,
+                out_dir=bad_out,
+                repo_root=fake_repo,
+            )
+
+    assert v1_db.read_bytes() == db_bytes
+    assert mod._HOST_PATH_RE.search("mounted at /Volumes/Data/run.json")
+    assert mod._HOST_PATH_RE.search("repo at /Sites/ai-infra/PureGameBenchmark")
+    instructions = mod._format_publish_instructions(data_root / "pages")
+    assert (
+        f"find /tmp/pgb-gh-pages -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {{}} + && cp -a {data_root / 'pages'}/. /tmp/pgb-gh-pages/"
+        in instructions
+    )
+
+
 
 

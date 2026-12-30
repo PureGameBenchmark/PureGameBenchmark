@@ -112,6 +112,25 @@ def test_mcp_handshake_and_all_22_games_pure_syntax_tools_list(tmp_path: Path) -
             assert "properties" in schema
             assert not _has_description_key(schema), f"{game_id}:{tool['name']} leaked description in inputSchema"
 
+        # Expandable batch argument keys strip old v1 maxItems; fixed-length/non-batch arrays keep them.
+        by_name = {t["name"]: t["inputSchema"] for t in tools}
+        if game_id == "rush_hour":
+            assert "maxItems" not in by_name["move"]["properties"]["moves"]
+        elif game_id == "bridges":
+            assert "maxItems" not in by_name["set_link"]["properties"]["links"]
+        elif game_id == "klotski":
+            assert "maxItems" not in by_name["move"]["properties"]["moves"]
+        elif game_id == "flip":
+            assert "maxItems" not in by_name["press"]["properties"]["cells"]
+            assert by_name["press"]["properties"]["cells"]["items"]["maxItems"] == 2
+        elif game_id == "guess":
+            assert "maxItems" in by_name["propose"]["properties"]["code"]
+        elif game_id == "blackbox":
+            assert "maxItems" in by_name["submit"]["properties"]["atoms"]
+            assert by_name["submit"]["properties"]["atoms"]["items"]["maxItems"] == 2
+        elif game_id == "tangram":
+            assert "maxItems" not in by_name["place"]["properties"]["pieces"]
+
         state = read_sidecar(sidecar_path)
         assert state.init_record is not None
         assert state.init_record["type"] == "init"

@@ -374,6 +374,9 @@ def run_cli_level(
         stream_disallowed_tools: list[str] = []
         stream_offset = 0
         scan_fn = getattr(backend, "scan_stdout_violations", None)
+        rollout_log_path: Path | None = None
+        rollout_offset = 0
+        rollout_scan_fn = getattr(backend, "scan_session_log_violations", None)
 
         proc_start_mono = time.monotonic()
         proc_start_epoch_ms = time.time_ns() // 1_000_000
@@ -434,6 +437,21 @@ def run_cli_level(
                                 append_unique(stream_disallowed_tools, tool_name)
                             _terminate_process_group(proc, pgid, grace_kill_sec=0.5)
                             break
+
+                    if callable(rollout_scan_fn):
+                        if rollout_log_path is None:
+                            rollout_log_path = backend.locate_session_log(sandbox, stdout_file)
+                        if rollout_log_path is not None:
+                            r_found, rollout_offset = rollout_scan_fn(
+                                rollout_log_path,
+                                allowed_tools=allowed_tools,
+                                start_offset=rollout_offset,
+                            )
+                            if r_found:
+                                for tool_name in r_found:
+                                    append_unique(stream_disallowed_tools, tool_name)
+                                _terminate_process_group(proc, pgid, grace_kill_sec=0.5)
+                                break
 
                     tailer_term = tailer.terminal_mono
                     if tailer_term is not None:

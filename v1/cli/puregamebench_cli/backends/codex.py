@@ -18,6 +18,7 @@ from puregamebench_cli.backends.base import (
     ParsedToolCall,
     SandboxConfig,
     append_unique,
+    build_mcp_pythonpath,
     classify_error_text,
     coerce_tool_input,
     extract_error_text,
@@ -609,7 +610,7 @@ class CodexBackend:
     def build_command(self, sandbox: SandboxConfig, target: CliTarget) -> list[str]:
         """Build the isolated non-interactive Codex CLI command."""
         srv = self.server_name
-        pythonpath = f"{sandbox.repo_root / 'cli'}{os.pathsep}{sandbox.repo_root / 'src'}"
+        pythonpath = build_mcp_pythonpath(sandbox.repo_root)
         effective_work_dir = self._effective_work_dir(sandbox)
 
         config_overrides: list[str] = [

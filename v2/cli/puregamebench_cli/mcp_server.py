@@ -15,7 +15,12 @@ from typing import Any, TextIO
 
 from puregamebench.core.protocol import PuzzleSpec, TerminalReason
 from puregamebench.core.registry import GameRegistry
-from puregamebench.v2.adapters import V2GameAdapter
+from puregamebench.v2.adapters import (
+    V2GameAdapter,
+    _ARG_KEY_ALIASES,
+    _BATCH_ARG_KEYS,
+    _V2_TO_V1_ACTION,
+)
 from puregamebench.v2.protocol import PlanAction, PlanExecutionResult, V2_MAX_STEPS_PER_LEVEL
 
 from puregamebench_cli.sidecar import SidecarWriter, read_sidecar
@@ -131,6 +136,19 @@ def _strip_schema_descriptions(obj: Any) -> Any:
     if isinstance(obj, list):
         return [_strip_schema_descriptions(v) for v in obj]
     return obj
+
+
+def _expandable_batch_key(game_id: str, v2_tool_name: str) -> str | None:
+    v1_name = _V2_TO_V1_ACTION.get((game_id, v2_tool_name), v2_tool_name)
+    if (game_id, v1_name) == ("klotski", "move"):
+        return "moves"
+    batch_key = _BATCH_ARG_KEYS.get((game_id, v1_name))
+    if batch_key is None:
+        return None
+    alias = _ARG_KEY_ALIASES.get((game_id, v1_name))
+    if alias is not None and alias[0] == batch_key:
+        return alias[1]
+    return batch_key
 
 
 class GameMcpServer:
@@ -291,6 +309,10 @@ class GameMcpServer:
                     schema["type"] = "object"
                 if "properties" not in schema:
                     schema["properties"] = {}
+                batch_key = _expandable_batch_key(self.puzzle.game_id, str(tool["name"]))
+                props = schema.get("properties")
+                if batch_key and isinstance(props, dict) and isinstance(props.get(batch_key), dict):
+                    props[batch_key].pop("maxItems", None)
                 mcp_tools.append(
                     {
                         "name": str(tool["name"]),

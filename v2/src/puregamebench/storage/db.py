@@ -1008,6 +1008,81 @@ class BenchmarkDB:
             ),
         )
 
+    @staticmethod
+    def _build_run_payload(
+        run_id: str,
+        *,
+        batch_id: str,
+        game_id: str,
+        model: str,
+        llm_type: str | None = None,
+        thinking: str | None = None,
+        suite_type: str | None = None,
+        suite_id: str | None = None,
+        suite_version: str | None = None,
+        rules_version: str | None = None,
+        game_file_hash: str | None = None,
+        suite_manifest_hash: str | None = None,
+        expected_count: int | None = None,
+        is_complete: bool | None = None,
+        started_at: str | None = None,
+        finished_at: str | None = None,
+        status: str = "running",
+        passed_count: int = 0,
+        total_count: int = 0,
+        weighted_score: float = 0.0,
+        max_weighted_score: float = 0.0,
+        total_input_tokens: int = 0,
+        cache_read_tokens: int = 0,
+        cache_creation_tokens: int = 0,
+        total_output_tokens: int = 0,
+        total_duration_ms: int = 0,
+        total_steps: int = 0,
+        truncated_levels: int = 0,
+        benchmark_version: int | None = None,
+        seed: int | None = None,
+        oae_score: float | None = None,
+        reflection_calls: int | None = None,
+        stop_reason: str | None = None,
+        episode_state_json: str | None = None,
+    ) -> dict[str, Any]:
+        return {
+            "run_id": run_id,
+            "batch_id": batch_id,
+            "game_id": game_id,
+            "model": model,
+            "llm_type": llm_type,
+            "thinking": thinking,
+            "suite_type": suite_type,
+            "suite_id": suite_id,
+            "suite_version": suite_version,
+            "rules_version": rules_version,
+            "game_file_hash": game_file_hash,
+            "suite_manifest_hash": suite_manifest_hash,
+            "expected_count": expected_count,
+            "is_complete": is_complete,
+            "started_at": started_at,
+            "finished_at": finished_at,
+            "status": status,
+            "passed_count": passed_count,
+            "total_count": total_count,
+            "weighted_score": weighted_score,
+            "max_weighted_score": max_weighted_score,
+            "total_input_tokens": total_input_tokens,
+            "cache_read_tokens": cache_read_tokens,
+            "cache_creation_tokens": cache_creation_tokens,
+            "total_output_tokens": total_output_tokens,
+            "total_duration_ms": total_duration_ms,
+            "total_steps": total_steps,
+            "truncated_levels": truncated_levels,
+            "benchmark_version": benchmark_version,
+            "seed": seed,
+            "oae_score": oae_score,
+            "reflection_calls": reflection_calls,
+            "stop_reason": stop_reason,
+            "episode_state_json": episode_state_json,
+        }
+
     def upsert_run(
         self,
         run_id: str,
@@ -1048,42 +1123,42 @@ class BenchmarkDB:
     ) -> None:
         self._enqueue(
             self._do_upsert_run,
-            {
-                "run_id": run_id,
-                "batch_id": batch_id,
-                "game_id": game_id,
-                "model": model,
-                "llm_type": llm_type,
-                "thinking": thinking,
-                "suite_type": suite_type,
-                "suite_id": suite_id,
-                "suite_version": suite_version,
-                "rules_version": rules_version,
-                "game_file_hash": game_file_hash,
-                "suite_manifest_hash": suite_manifest_hash,
-                "expected_count": expected_count,
-                "is_complete": is_complete,
-                "started_at": started_at,
-                "finished_at": finished_at,
-                "status": status,
-                "passed_count": passed_count,
-                "total_count": total_count,
-                "weighted_score": weighted_score,
-                "max_weighted_score": max_weighted_score,
-                "total_input_tokens": total_input_tokens,
-                "cache_read_tokens": cache_read_tokens,
-                "cache_creation_tokens": cache_creation_tokens,
-                "total_output_tokens": total_output_tokens,
-                "total_duration_ms": total_duration_ms,
-                "total_steps": total_steps,
-                "truncated_levels": truncated_levels,
-                "benchmark_version": benchmark_version,
-                "seed": seed,
-                "oae_score": oae_score,
-                "reflection_calls": reflection_calls,
-                "stop_reason": stop_reason,
-                "episode_state_json": episode_state_json,
-            },
+            self._build_run_payload(
+                run_id,
+                batch_id=batch_id,
+                game_id=game_id,
+                model=model,
+                llm_type=llm_type,
+                thinking=thinking,
+                suite_type=suite_type,
+                suite_id=suite_id,
+                suite_version=suite_version,
+                rules_version=rules_version,
+                game_file_hash=game_file_hash,
+                suite_manifest_hash=suite_manifest_hash,
+                expected_count=expected_count,
+                is_complete=is_complete,
+                started_at=started_at,
+                finished_at=finished_at,
+                status=status,
+                passed_count=passed_count,
+                total_count=total_count,
+                weighted_score=weighted_score,
+                max_weighted_score=max_weighted_score,
+                total_input_tokens=total_input_tokens,
+                cache_read_tokens=cache_read_tokens,
+                cache_creation_tokens=cache_creation_tokens,
+                total_output_tokens=total_output_tokens,
+                total_duration_ms=total_duration_ms,
+                total_steps=total_steps,
+                truncated_levels=truncated_levels,
+                benchmark_version=benchmark_version,
+                seed=seed,
+                oae_score=oae_score,
+                reflection_calls=reflection_calls,
+                stop_reason=stop_reason,
+                episode_state_json=episode_state_json,
+            ),
         )
 
     def _has_bad_attempt(self, conn: sqlite3.Connection, run_id: str) -> bool:
@@ -1884,6 +1959,8 @@ class _DBV2PersistenceSink:
         self._suite_id = suite_id
         self._suite_version = suite_version
         self._game_file_hashes = dict(game_file_hashes or {})
+        self._failed_lock = threading.Lock()
+        self._failed_runs: dict[str, BaseException] = {}
 
     def on_episode_start(self, episode: EpisodeResult) -> None:
         self._db._ensure_batch_exists(
@@ -1967,9 +2044,14 @@ class _DBV2PersistenceSink:
         )
 
         def _commit_attempt_and_checkpoint(conn: sqlite3.Connection) -> None:
-            self._db._do_record_attempt(conn, payload)
-            if ckpt_json is not None:
-                self._db._do_save_episode_checkpoint(conn, run_id, ckpt_json)
+            try:
+                self._db._do_record_attempt(conn, payload)
+                if ckpt_json is not None:
+                    self._db._do_save_episode_checkpoint(conn, run_id, ckpt_json)
+            except BaseException as exc:
+                with self._failed_lock:
+                    self._failed_runs.setdefault(run_id, exc)
+                raise
 
         self._db._enqueue(_commit_attempt_and_checkpoint)
 
@@ -1979,6 +2061,10 @@ class _DBV2PersistenceSink:
         self._db.save_episode_checkpoint(run_id, checkpoint)
 
     def on_episode_finished(self, episode: EpisodeResult) -> None:
+        with self._failed_lock:
+            prior_exc = self._failed_runs.get(episode.run_id)
+        if prior_exc is not None:
+            raise prior_exc
         stop_is_terminal = episode.stop_reason in V2_COMPLETE_STOP_REASONS
         is_complete = bool(episode.is_complete) and stop_is_terminal
         status = "complete" if stop_is_terminal else episode.stop_reason
@@ -1987,7 +2073,7 @@ class _DBV2PersistenceSink:
             if episode.checkpoint is not None
             else None
         )
-        self._db.upsert_run(
+        run_payload = self._db._build_run_payload(
             episode.run_id,
             batch_id=episode.batch_id,
             game_id=episode.game_id,
@@ -2021,3 +2107,12 @@ class _DBV2PersistenceSink:
             stop_reason=episode.stop_reason,
             episode_state_json=ckpt_json,
         )
+
+        def _commit_episode_finished(conn: sqlite3.Connection) -> None:
+            with self._failed_lock:
+                queued_exc = self._failed_runs.get(episode.run_id)
+            if queued_exc is not None:
+                raise queued_exc
+            self._db._do_upsert_run(conn, run_payload)
+
+        self._db._enqueue(_commit_episode_finished)

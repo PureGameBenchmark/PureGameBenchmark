@@ -163,9 +163,7 @@ def _extract_code_mode_script(raw_payload_input: Any) -> str:
             except json.JSONDecodeError:
                 parsed = None
             if isinstance(parsed, Mapping):
-                extracted = _extract_code_mode_script(parsed)
-                if extracted:
-                    return extracted
+                return _extract_code_mode_script(parsed)
         return raw_payload_input
     return str(raw_payload_input)
 
@@ -853,6 +851,63 @@ class CodexBackend:
                     )
         return (disallowed, new_offset)
 
+    def scan_session_log_violations(
+        self,
+        log_path: Path,
+        *,
+        allowed_tools: Collection[str] | None,
+        start_offset: int = 0,
+    ) -> tuple[list[str], int]:
+        """Incrementally audit completed Codex rollout JSONL lines for tool violations."""
+        records, new_offset = read_complete_jsonl_records(log_path, start_offset)
+        disallowed: list[str] = []
+        for rec in records:
+            if str(rec.get("type") or "") != "response_item":
+                continue
+            payload = rec.get("payload")
+            if not isinstance(payload, Mapping):
+                continue
+            item_type = str(payload.get("type") or "")
+            if item_type == "custom_tool_call":
+                raw_name = str(payload.get("name") or "custom_tool_call").strip()
+                if raw_name == "exec":
+                    raw_payload_input = (
+                        payload.get("input")
+                        if "input" in payload
+                        else payload.get("arguments")
+                    )
+                    script_text, violations = _audit_code_mode_exec_payload(
+                        raw_payload_input,
+                        server_name=self.server_name,
+                        allowed_tools=allowed_tools,
+                    )
+                    if script_text.strip():
+                        for v in violations:
+                            append_unique(disallowed, v)
+                    else:
+                        append_unique(disallowed, "exec:unverifiable_missing_script")
+                else:
+                    self._audit_named_tool(
+                        raw_name,
+                        allowed_tools=allowed_tools,
+                        disallowed_tools=disallowed,
+                    )
+            elif item_type == "function_call":
+                self._audit_named_tool(
+                    str(payload.get("name") or "").strip(),
+                    allowed_tools=allowed_tools,
+                    disallowed_tools=disallowed,
+                )
+            elif item_type == "mcp_tool_call":
+                self._audit_named_tool(
+                    _combine_mcp_tool_name(payload),
+                    allowed_tools=allowed_tools,
+                    disallowed_tools=disallowed,
+                )
+            elif item_type in _CODEX_ALWAYS_DISALLOWED_ITEM_TYPES or item_type.endswith("_call"):
+                append_unique(disallowed, item_type)
+        return (disallowed, new_offset)
+
     def parse_session(
         self,
         log_path: Path | None,
@@ -899,7 +954,8 @@ class CodexBackend:
         turn_accs: list[_CodexTurnAccumulator] = []
         current_turn: _CodexTurnAccumulator | None = None
         tool_calls_by_id: dict[str, ParsedToolCall] = {}
-        saw_rollout_exec_script = False
+        rollout_verified_exec_ids: set[str] = set()
+        rollout_verified_anon_count = 0
 
         prev_total: tuple[int, int, int, int] = (0, 0, 0, 0)
         saw_total_token_usage = False
@@ -1163,7 +1219,10 @@ class CodexBackend:
                         allowed_tools=allowed_tools,
                     )
                     if script_text.strip():
-                        saw_rollout_exec_script = True
+                        if call_id:
+                            rollout_verified_exec_ids.add(call_id)
+                        else:
+                            rollout_verified_anon_count += 1
                     else:
                         violations = ["exec:unverifiable_missing_script"]
                     if violations:
@@ -1295,10 +1354,22 @@ class CodexBackend:
                 _record_reset_hints(rec)
 
         has_rollout = log_path is not None and log_path.is_file()
-        if (unverified_exec_ids - verified_exec_ids) and (
-            not has_rollout or not saw_rollout_exec_script
-        ):
-            append_unique(disallowed_tools, "exec:unverifiable_missing_script")
+        pending_unverified = unverified_exec_ids - verified_exec_ids
+        if pending_unverified:
+            if not has_rollout:
+                append_unique(disallowed_tools, "exec:unverifiable_missing_script")
+            else:
+                unmatched = pending_unverified - rollout_verified_exec_ids
+                matched_rollout = (
+                    (pending_unverified - unmatched)
+                    | (verified_exec_ids & rollout_verified_exec_ids)
+                )
+                spare_rollout = (
+                    len(rollout_verified_exec_ids - matched_rollout)
+                    + rollout_verified_anon_count
+                )
+                if len(unmatched) > spare_rollout:
+                    append_unique(disallowed_tools, "exec:unverifiable_missing_script")
 
         # Clear pure transient "reconnecting..." notice if a subsequent turn.completed succeeded cleanly
         if (

@@ -47,7 +47,8 @@ _FORBIDDEN_PUBLIC_KEYS = frozenset(
 )
 _FORBIDDEN_PATH_KEY_SUFFIXES = ("_path", "_relpath", "_dir", "_file")
 _HOST_PATH_VALUE_RE = re.compile(
-    r"(?:(?:/Users/|/home/|/private/|/var/|/tmp/|/opt/|/etc/|/root/)[^\s\"']*|[A-Za-z]:\\[^\s\"']*)"
+    r"(?:(?<!\w)/(?:Users|home|private|var|tmp|opt|etc|root|Volumes|Sites)/[^\s\"'<>]*"
+    r"|(?<!\w)[A-Za-z]:\\[^\s\"'<>]*)"
 )
 
 

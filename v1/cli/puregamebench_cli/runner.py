@@ -110,6 +110,28 @@ def _write_secure_json(path: Path, payload: dict[str, Any]) -> None:
         os.chmod(path, 0o600)
 
 
+def _strip_sibling_v2_pythonpath(env: dict[str, str], repo_root: Path) -> None:
+    raw = env.get("PYTHONPATH")
+    if not raw:
+        return
+    sibling_v2 = (repo_root.parent / "v2").resolve()
+    kept: list[str] = []
+    for entry in raw.split(os.pathsep):
+        if not entry:
+            continue
+        try:
+            resolved = Path(entry).resolve()
+            if resolved == sibling_v2 or sibling_v2 in resolved.parents:
+                continue
+        except OSError:
+            pass
+        kept.append(entry)
+    if kept:
+        env["PYTHONPATH"] = os.pathsep.join(kept)
+    else:
+        env.pop("PYTHONPATH", None)
+
+
 def _send_pgid_signal(pgid: int, sig: int) -> bool:
     """Send signal to process group; return True if group existed."""
     try:
@@ -310,6 +332,7 @@ def run_cli_level(
         env = os.environ.copy()
         for strip_key in _ENV_STRIP_KEYS:
             env.pop(strip_key, None)
+        _strip_sibling_v2_pythonpath(env, resolved_repo_root)
 
         tailer = SidecarTailer(
             sidecar_file,

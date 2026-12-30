@@ -63,8 +63,13 @@ def _flag_values(argv: list[str], flag: str) -> list[str]:
     return [argv[i + 1] for i, tok in enumerate(argv[:-1]) if tok == flag]
 
 
-def test_claude_build_command_flags_and_mcp_json(tmp_path: Path) -> None:
+def test_claude_build_command_flags_and_mcp_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     sandbox = _make_sandbox(tmp_path)
+    sibling_v2 = sandbox.repo_root.parent / "v2" / "src"
+    ext_dep = tmp_path / "external_site_packages"
+    monkeypatch.setenv("PYTHONPATH", f"{sibling_v2}{os.pathsep}{ext_dep}")
     backend = get_backend("claude", executable="claude-test")
     assert isinstance(backend, ClaudeCodeBackend)
     assert isinstance(backend, CliBackend)
@@ -88,7 +93,9 @@ def test_claude_build_command_flags_and_mcp_json(tmp_path: Path) -> None:
     assert game_srv["command"] == sandbox.python_executable
     assert game_srv["args"] == ["-m", "puregamebench_cli.mcp_server"]
     env = game_srv["env"]
-    assert env["PYTHONPATH"] == f"{sandbox.repo_root / 'cli'}:{sandbox.repo_root / 'src'}"
+    assert env["PYTHONPATH"] == (
+        f"{sandbox.repo_root / 'cli'}{os.pathsep}{sandbox.repo_root / 'src'}{os.pathsep}{ext_dep}"
+    )
     assert env["PGB_CLI_PUZZLE_FILE"] == str(sandbox.puzzle_file)
     assert env["PGB_CLI_SIDECAR_FILE"] == str(sandbox.sidecar_file)
     assert env["PGB_CLI_META_JSON"] == sandbox.meta_json
@@ -136,8 +143,13 @@ def test_claude_build_command_flags_and_mcp_json(tmp_path: Path) -> None:
     assert _flag_value(cmd_opts, "--permission-mode") == "bypassPermissions"
 
 
-def test_codex_build_command_flags_and_effort_mapping(tmp_path: Path) -> None:
+def test_codex_build_command_flags_and_effort_mapping(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     sandbox = _make_sandbox(tmp_path)
+    sibling_v2 = sandbox.repo_root.parent / "v2" / "src"
+    ext_dep = tmp_path / "external_site_packages"
+    monkeypatch.setenv("PYTHONPATH", f"{sibling_v2}{os.pathsep}{ext_dep}")
     backend = get_backend("codex", executable="codex-test")
     assert isinstance(backend, CodexBackend)
     assert isinstance(backend, CliBackend)
@@ -169,7 +181,9 @@ def test_codex_build_command_flags_and_effort_mapping(tmp_path: Path) -> None:
     assert 'model_reasoning_effort="xhigh"' in c_overrides
     assert f"mcp_servers.game.command={json.dumps(sandbox.python_executable)}" in c_overrides
     assert 'mcp_servers.game.args=["-m","puregamebench_cli.mcp_server"]' in c_overrides
-    expected_pythonpath = f"{sandbox.repo_root / 'cli'}:{sandbox.repo_root / 'src'}"
+    expected_pythonpath = (
+        f"{sandbox.repo_root / 'cli'}{os.pathsep}{sandbox.repo_root / 'src'}{os.pathsep}{ext_dep}"
+    )
     assert (
         f"mcp_servers.game.env.PYTHONPATH={json.dumps(expected_pythonpath)}"
         in c_overrides

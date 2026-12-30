@@ -736,6 +736,142 @@ def test_all_22_games_emit_neutral_syntax_type_errors_not_bare_rejected() -> Non
             assert 1 <= res.steps_consumed <= 10
 
 
+def test_syntax_errors_hide_bridges_rules_catch_type_enums_and_keep_blackbox_atoms() -> None:
+    from puregamebench.v2.adapters import V2GameAdapter
+
+    reg, levels_by_game = _load_official_registry_and_levels()
+
+    # 1. bridges: diagonal and same-island calls must not leak hidden rules.
+    br_puz = levels_by_game["bridges"][0]
+    br_ad = V2GameAdapter(reg.get("bridges"), br_puz)
+    islands = br_puz.payload["islands"]
+    r0, c0 = islands[0][0], islands[0][1]
+    i_diag = next(i for i in islands if i[0] != r0 and i[1] != c0)
+    rd, cd = i_diag[0], i_diag[1]
+    res_diag = br_ad.execute_plan(
+        [PlanAction("set_link", {"links": [{"r1": r0, "c1": c0, "r2": rd, "c2": cd, "count": 1}]})],
+        10,
+    )
+    fb_diag = res_diag.steps[0].feedback.splitlines()[0]
+    assert fb_diag == "REJECTED"
+    assert "horizontal" not in fb_diag.lower() and "vertical" not in fb_diag.lower()
+
+    res_same = br_ad.execute_plan(
+        [PlanAction("set_link", {"links": [{"r1": r0, "c1": c0, "r2": r0, "c2": c0, "count": 1}]})],
+        10,
+    )
+    fb_same = res_same.steps[0].feedback.splitlines()[0]
+    assert fb_same == "REJECTED"
+    assert "distinct" not in fb_same.lower()
+
+    # 2. bridges count=None and rush_hour dir="Z" emit clear syntax errors.
+    res_cnt = br_ad.execute_plan(
+        [PlanAction("set_link", {"links": [{"r1": r0, "c1": c0, "r2": rd, "c2": cd, "count": None}]})],
+        10,
+    )
+    fb_cnt = res_cnt.steps[0].feedback.splitlines()[0]
+    assert fb_cnt.startswith("REJECTED: ") and "integer" in fb_cnt.lower()
+
+    rh_puz = levels_by_game["rush_hour"][0]
+    rh_ad = V2GameAdapter(reg.get("rush_hour"), rh_puz)
+    piece_id = rh_puz.payload["vehicles"][0]["id"]
+    res_dir = rh_ad.execute_plan(
+        [PlanAction("move", {"moves": [{"piece": piece_id, "dir": "Z"}]})],
+        10,
+    )
+    fb_dir = res_dir.steps[0].feedback.splitlines()[0]
+    assert fb_dir.startswith("REJECTED: ") and "U, D, L, or R" in fb_dir
+
+    # 3. blackbox syntax error preserves public parameter name 'atoms'.
+    bb_ad = V2GameAdapter(reg.get("blackbox"), levels_by_game["blackbox"][0])
+    res_bb = bb_ad.execute_plan([PlanAction("submit", {"atoms": "bad"})], 10)
+    fb_bb = res_bb.steps[0].feedback.splitlines()[0]
+    assert fb_bb.startswith("REJECTED: ")
+    assert "atoms" in fb_bb
+    assert "point" not in fb_bb
+
+
+def test_marble_run_remove_blocks_plan_cap_none_exceeds_old_max_batch() -> None:
+    import copy
+    from dataclasses import replace
+
+    from puregamebench.v2.adapters import V2GameAdapter
+
+    reg, levels_by_game = _load_official_registry_and_levels()
+    base_puz = levels_by_game["marble_run"][0]
+    payload = copy.deepcopy(base_puz.payload)
+    payload["inventory"]["spacer"] = 50
+    mr_puz = replace(base_puz, payload=payload)
+    fixed = {
+        (payload["start"]["r"], payload["start"]["c"], payload["start"]["z"]),
+        (payload["goal"]["r"], payload["goal"]["c"], payload["goal"]["z"]),
+        *((o["r"], o["c"], o["z"]) for o in payload.get("obstacles", ())),
+    }
+    ground = [
+        (r, c)
+        for r in range(payload["rows"])
+        for c in range(payload["cols"])
+        if (r, c, 0) not in fixed and (r, c, 1) not in fixed
+    ][:25]
+    # Place 50 spacers (25 on z=0, 25 on z=1) to exceed hard max_batch_size=48.
+    blocks = [{"r": r, "c": c, "z": 0, "kind": "spacer"} for r, c in ground] + [
+        {"r": r, "c": c, "z": 1, "kind": "spacer"} for r, c in ground
+    ]
+    cells_top_down = [{"r": r, "c": c, "z": 1} for r, c in ground] + [
+        {"r": r, "c": c, "z": 0} for r, c in ground
+    ]
+
+    mr_ad = V2GameAdapter(reg.get("marble_run"), mr_puz)
+    placed = mr_ad.execute_plan(
+        [PlanAction("place_blocks", {"blocks": blocks})],
+        remaining_level_steps=60,
+        plan_cap=None,
+    )
+    assert placed.steps_consumed == 50
+    assert all(s.valid for s in placed.steps)
+
+    # plan_cap=None removes all 50 blocks atomically (above old hard cap 48).
+    res_uncapped = mr_ad.execute_plan(
+        [PlanAction("remove_blocks", {"cells": cells_top_down})],
+        remaining_level_steps=60,
+        plan_cap=None,
+    )
+    assert len(res_uncapped.steps) == 1
+    assert res_uncapped.steps[0].valid is True
+    assert res_uncapped.steps_consumed == 50
+    assert res_uncapped.truncated is False
+
+    # Re-place and verify remaining_level_steps slices to 49 (>48) cleanly.
+    mr_ad.execute_plan(
+        [PlanAction("place_blocks", {"blocks": blocks})],
+        remaining_level_steps=60,
+        plan_cap=None,
+    )
+    res_sliced = mr_ad.execute_plan(
+        [PlanAction("remove_blocks", {"cells": cells_top_down})],
+        remaining_level_steps=49,
+        plan_cap=None,
+    )
+    assert res_sliced.steps[0].valid is True
+    assert res_sliced.steps_consumed == 49
+    assert res_sliced.truncated is True
+
+    # Default API plan_cap=16 stays enforced.
+    mr_ad2 = V2GameAdapter(reg.get("marble_run"), mr_puz)
+    mr_ad2.execute_plan(
+        [PlanAction("place_blocks", {"blocks": blocks})],
+        remaining_level_steps=60,
+        plan_cap=None,
+    )
+    res_api = mr_ad2.execute_plan(
+        [PlanAction("remove_blocks", {"cells": cells_top_down})],
+        remaining_level_steps=60,
+    )
+    assert res_api.steps[0].valid is True
+    assert res_api.steps_consumed == 16
+    assert res_api.truncated is True
+
+
 
 
 
