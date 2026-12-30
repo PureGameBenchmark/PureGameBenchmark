@@ -29,9 +29,10 @@ function makeEmptyIndex(): StaticIndexData {
 }
 
 describe("appShell topbar and initial route resolution", () => {
-  it("renders a fixed topbar link to ../v1/#/ without carrying run IDs", () => {
+  it("renders PureGameBenchmark V2 brand and prominent V1/V2 switch linking to ../v1/#/ without carrying run IDs", () => {
     const html = buildAppShellHtml();
-    assert.match(html, /<header class="topbar">[\s\S]*href="\.\.\/v1\/#\/"[\s\S]*>v1<\/a>[\s\S]*<\/header>/);
+    assert.match(html, /<header class="topbar">[\s\S]*<span>PureGameBenchmark<\/span>[\s\S]*<span class="brand-version brand-version-v2">V2<\/span>/);
+    assert.match(html, /<div class="version-switch"[\s\S]*href="\.\.\/v1\/#\/">V1<\/a>[\s\S]*version-pill-v2 active[\s\S]*>V2<\/a>[\s\S]*<\/div>/);
     assert.ok(!html.includes("#/runs/"));
     assert.ok(!html.includes("--ver"));
   });

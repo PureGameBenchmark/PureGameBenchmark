@@ -8,9 +8,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const webSrcDir = path.resolve(__dirname, "../..");
 
 describe("v1 web navigation and WitnessBench stripping", () => {
-  it("topbar links directly to ../v2/#/ without run hash", () => {
+  it("topbar shows PureGameBenchmark V1 brand and prominent V1/V2 switch linking directly to ../v2/#/", () => {
     const mainTs = fs.readFileSync(path.join(webSrcDir, "main.ts"), "utf-8");
-    assert.match(mainTs, /<header class="topbar">[\s\S]*href="\.\.\/v2\/#\/"[\s\S]*<\/header>/);
+    assert.match(mainTs, /<header class="topbar">[\s\S]*<span>PureGameBenchmark<\/span>[\s\S]*<span class="brand-version brand-version-v1">V1<\/span>/);
+    assert.match(mainTs, /<div class="version-switch"[\s\S]*version-pill-v1 active[\s\S]*>V1<\/a>[\s\S]*href="\.\.\/v2\/#\/">V2<\/a>[\s\S]*<\/div>/);
     assert.doesNotMatch(mainTs, /href="\.\.\/v2\/#\/runs\//);
   });
 

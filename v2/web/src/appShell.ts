@@ -8,17 +8,21 @@ export function buildAppShellHtml(): string {
       <a class="brand" href="#/">
         <span class="brand-mark">PG</span>
         <span>PureGameBenchmark</span>
+        <span class="brand-version brand-version-v2">V2</span>
       </a>
       <nav class="nav-links" aria-label="Primary Navigation">
+        <div class="version-switch" role="group" aria-label="Benchmark Version">
+          <a class="version-pill version-pill-v1" data-route="version-v1" href="../v1/#/">V1</a>
+          <a class="version-pill version-pill-v2 active" href="#/" aria-current="page">V2</a>
+        </div>
         <a class="nav-link" data-route="leaderboard" href="#/">Leaderboard</a>
         <a class="nav-link" data-route="replay" href="#/replay">3-Way Replay</a>
-        <a class="nav-link" data-route="version-v1" href="../v1/#/">v1</a>
         <a class="nav-link" href="https://github.com/PureGameBenchmark/PureGameBenchmark" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
       </nav>
     </header>
     <main class="main-content" id="route-host"></main>
     <footer class="site-footer">
-      <span>WitnessBench · PureGameBenchmark v2 OAE Evaluation</span>
+      <span>PureGameBenchmark V2 · WitnessBench OAE Evaluation</span>
       <a href="https://github.com/PureGameBenchmark/PureGameBenchmark" target="_blank" rel="noopener noreferrer">github.com/PureGameBenchmark/PureGameBenchmark</a>
     </footer>
   </div>
