@@ -88,13 +88,15 @@ export function createRoundedBoxGeometry(
   radius: number,
   smoothness = 3,
 ): THREE.BufferGeometry {
-  const r = clamp(radius, 0.001, Math.min(width, height, depth) * 0.45);
-  const w = Math.max(0.01, width - r * 2);
-  const h = Math.max(0.01, height - r * 2);
-  const d = Math.max(0.01, depth - r * 2);
+  const eps = 0.00001;
+  const maxR = Math.min(width, height, depth) * 0.45;
+  const r = clamp(radius, Math.min(0.001, maxR), maxR);
+  const minCore = eps * 4;
+  const w = Math.max(minCore, width - r * 2);
+  const h = Math.max(minCore, height - r * 2);
+  const d = Math.max(minCore, depth - r * 2);
 
   const shape = new THREE.Shape();
-  const eps = 0.00001;
   shape.absarc(eps, eps, eps, -Math.PI / 2, -Math.PI, true);
   shape.absarc(eps, h, eps, Math.PI, Math.PI / 2, true);
   shape.absarc(w, h, eps, Math.PI / 2, 0, true);

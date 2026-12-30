@@ -68,20 +68,77 @@ function slotX(idx0to7: number): number {
   return (idx0to7 - 3.5) * COL_STEP_X;
 }
 
-function parseCardCode(code: string): { rank: string; suit: string; isRed: boolean } {
+function parseCardCode(code: string): { rank: string; suitChar: string; isRed: boolean } {
   const suitChar = code.slice(-1).toUpperCase();
   const rank = code.slice(0, -1).toUpperCase();
-  const suitMap: Record<string, string> = {
-    S: "♠",
-    H: "♥",
-    C: "♣",
-    D: "♦",
-  };
   return {
     rank,
-    suit: suitMap[suitChar] ?? suitChar,
+    suitChar,
     isRed: suitChar === "H" || suitChar === "D",
   };
+}
+
+/**
+ * Draw crisp pure-code Canvas 2D playing-card suit vectors without relying on OS/emoji fonts.
+ */
+function drawSuitVector(
+  ctx: CanvasRenderingContext2D,
+  suitChar: string,
+  cx: number,
+  cy: number,
+  size: number,
+): void {
+  const r = size * 0.5;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.beginPath();
+
+  if (suitChar === "D") {
+    ctx.moveTo(0, -r);
+    ctx.lineTo(r * 0.78, 0);
+    ctx.lineTo(0, r);
+    ctx.lineTo(-r * 0.78, 0);
+    ctx.closePath();
+    ctx.fill();
+  } else if (suitChar === "H") {
+    ctx.moveTo(0, r * 0.92);
+    ctx.bezierCurveTo(-r * 1.15, r * 0.2, -r * 1.12, -r * 0.85, -r * 0.46, -r * 0.88);
+    ctx.bezierCurveTo(-r * 0.14, -r * 0.9, 0, -r * 0.56, 0, -r * 0.36);
+    ctx.bezierCurveTo(0, -r * 0.56, r * 0.14, -r * 0.9, r * 0.46, -r * 0.88);
+    ctx.bezierCurveTo(r * 1.12, -r * 0.85, r * 1.15, r * 0.2, 0, r * 0.92);
+    ctx.closePath();
+    ctx.fill();
+  } else if (suitChar === "S") {
+    ctx.moveTo(0, -r * 0.95);
+    ctx.bezierCurveTo(r * 1.08, -r * 0.12, r * 1.05, r * 0.68, r * 0.42, r * 0.62);
+    ctx.bezierCurveTo(r * 0.18, r * 0.6, r * 0.08, r * 0.45, r * 0.06, r * 0.34);
+    ctx.lineTo(r * 0.3, r * 0.95);
+    ctx.lineTo(-r * 0.3, r * 0.95);
+    ctx.lineTo(-r * 0.06, r * 0.34);
+    ctx.bezierCurveTo(-r * 0.08, r * 0.45, -r * 0.18, r * 0.6, -r * 0.42, r * 0.62);
+    ctx.bezierCurveTo(-r * 1.05, r * 0.68, -r * 1.08, -r * 0.12, 0, -r * 0.95);
+    ctx.closePath();
+    ctx.fill();
+  } else if (suitChar === "C") {
+    const lobeR = r * 0.4;
+    ctx.arc(0, -r * 0.44, lobeR, 0, Math.PI * 2);
+    ctx.arc(-r * 0.46, r * 0.14, lobeR, 0, Math.PI * 2);
+    ctx.arc(r * 0.46, r * 0.14, lobeR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.08);
+    ctx.lineTo(r * 0.3, r * 0.95);
+    ctx.lineTo(-r * 0.3, r * 0.95);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    ctx.font = `700 ${Math.round(size)}px ui-sans-serif, system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(suitChar, 0, 0);
+  }
+
+  ctx.restore();
 }
 
 export class FreeCellSceneRenderer implements GameSceneRenderer {
@@ -167,43 +224,43 @@ export class FreeCellSceneRenderer implements GameSceneRenderer {
     const existing = this.cardFaceMaterials.get(code);
     if (existing) return existing;
 
-    const { rank, suit, isRed } = parseCardCode(code);
+    const { rank, suitChar, isRed } = parseCardCode(code);
     const fg = isRed ? "#dc2626" : "#0f172a";
-    const tex = createHiDpiCanvasTexture(160, 224, (ctx, w, h) => {
+    const tex = createHiDpiCanvasTexture(256, 358, (ctx, w, h) => {
       ctx.fillStyle = "#f8fafc";
       ctx.fillRect(0, 0, w, h);
 
       ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = 4;
-      ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(6, 6, w - 12, h - 12);
 
       // Top-left & top-right corner strip so cascaded buried cards stay clearly readable
       ctx.fillStyle = fg;
-      ctx.font = "800 32px ui-sans-serif, system-ui, -apple-system, sans-serif";
+      ctx.font = "800 54px ui-sans-serif, system-ui, -apple-system, sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
-      ctx.fillText(`${rank}`, 12, 10);
+      ctx.fillText(rank, 20, 16);
 
-      ctx.textAlign = "right";
-      ctx.fillText(`${suit}`, w - 12, 8);
+      drawSuitVector(ctx, suitChar, w - 44, 42, 46);
 
       // Center large suit emblem
-      ctx.font = "700 72px ui-sans-serif, system-ui, -apple-system, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(suit, w / 2, h / 2 + 8);
+      drawSuitVector(ctx, suitChar, w / 2, h / 2 + 12, 114);
 
       // Bottom-right rank + suit
-      ctx.font = "700 24px ui-sans-serif, system-ui, -apple-system, sans-serif";
+      ctx.font = "700 38px ui-sans-serif, system-ui, -apple-system, sans-serif";
       ctx.textAlign = "right";
       ctx.textBaseline = "bottom";
-      ctx.fillText(`${rank}${suit}`, w - 12, h - 10);
+      ctx.fillText(rank, w - 54, h - 16);
+      drawSuitVector(ctx, suitChar, w - 32, h - 36, 30);
     });
 
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
-      roughness: 0.3,
-      metalness: 0.04,
+      roughness: 0.42,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     });
     mat.userData.shared = true;
     this.cardFaceMaterials.set(code, mat);
@@ -335,7 +392,7 @@ export class FreeCellSceneRenderer implements GameSceneRenderer {
 
     const face = new THREE.Mesh(this.cardFaceGeom!, this.getCardFaceMaterial(code));
     face.rotation.x = -Math.PI / 2;
-    face.position.y = CARD_H * 0.5 + 0.002;
+    face.position.y = CARD_H * 0.5 + 0.003;
     group.add(face);
 
     group.position.set(pose.x, pose.y, pose.z);

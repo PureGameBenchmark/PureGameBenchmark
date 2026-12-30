@@ -1,6 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import * as THREE from "three";
 import { LiveSocketClient } from "../../api/liveSocket.ts";
+import { createRoundedBoxGeometry } from "../../engine3d/primitives.ts";
+import { FreeCellSceneRenderer } from "../freecell.ts";
 import {
   aggregateRunsFrontend,
   filterLegacyRuns,
@@ -504,5 +507,65 @@ describe("LeaderboardPage legacy suite filtering", () => {
 
     const cubeOnly = filterLegacyRuns(runs, "all", "cube");
     assert.deepEqual(cubeOnly.map((r) => r.run_id), ["r-leg-cube"]);
+  });
+});
+
+describe("FreeCell 3D card face clearance & thin rounded box sizing", () => {
+  it("preserves requested thickness on thin rounded boxes instead of inflating core height", () => {
+    for (const [w, h, d, r] of [
+      [0.9, 0.028, 1.28, 0.045],
+      [0.98, 0.04, 1.36, 0.06],
+      [0.92, 0.02, 0.92, 0.03],
+    ]) {
+      const geom = createRoundedBoxGeometry(w, h, d, r, 2);
+      geom.computeBoundingBox();
+      const box = geom.boundingBox!;
+      const actualH = box.max.y - box.min.y;
+      assert.ok(
+        Math.abs(actualH - h) < 0.001,
+        `expected height ~${h}, got ${actualH}`,
+      );
+      geom.dispose();
+    }
+  });
+
+  it("places every FreeCell card face strictly above its card body top surface", () => {
+    const scene = new THREE.Scene();
+    const renderer = new FreeCellSceneRenderer();
+    const snap: Snapshot = {
+      schema_version: 1,
+      game_id: "freecell",
+      state: {
+        max_rank: 6,
+        freecells: ["AS", null, null, null],
+        foundations: [["AH"], [], [], []],
+        columns: [["10C", "KD"], ["5H"], [], [], [], [], [], []],
+      },
+      meta: { foundation_count: 1, total_cards: 5, total_steps: 2, solved: false },
+      anim_hint: { type: "idle" },
+    };
+    renderer.init(scene, snap);
+
+    let cardGroupsChecked = 0;
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Group && obj.children.length === 2) {
+        const [body, face] = obj.children;
+        if (
+          body instanceof THREE.Mesh &&
+          face instanceof THREE.Mesh &&
+          face.geometry instanceof THREE.PlaneGeometry
+        ) {
+          body.geometry.computeBoundingBox();
+          const bodyTopY = body.geometry.boundingBox!.max.y;
+          assert.ok(
+            face.position.y > bodyTopY + 0.001,
+            `card face y=${face.position.y} must sit strictly above body top y=${bodyTopY}`,
+          );
+          cardGroupsChecked += 1;
+        }
+      }
+    });
+    assert.equal(cardGroupsChecked, 5);
+    renderer.dispose();
   });
 });
