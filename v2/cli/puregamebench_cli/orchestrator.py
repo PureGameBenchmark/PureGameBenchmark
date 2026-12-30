@@ -16,6 +16,7 @@ from puregamebench.core.protocol import GamePlugin, PuzzleSpec, TerminalReason
 from puregamebench.storage.db import BenchmarkDB
 from puregamebench.v2.protocol import (
     V2_COMPLETE_STOP_REASONS,
+    V2_LEVEL_WALL_CLOCK_CAP,
     V2_MAX_STEPS_PER_LEVEL,
     V2_OFFICIAL_WEIGHT_SUM,
     V2_RULES_VERSION,
@@ -318,6 +319,7 @@ class CliOrchestrator:
         backends: Mapping[BackendName, CliBackend] | None = None,
         model_price_map: Mapping[str, tuple[float, float]] | None = None,
         cold_start_timeout_sec: float = 45.0,
+        level_wall_clock_cap_sec: float | None = V2_LEVEL_WALL_CLOCK_CAP,
         post_terminal_grace_sec: float = 15.0,
         wait_on_limit: bool = True,
         max_limit_wait_sec: float = 21600.0,
@@ -342,6 +344,11 @@ class CliOrchestrator:
             dict(model_price_map) if model_price_map else {}
         )
         self._cold_start_timeout_sec = float(cold_start_timeout_sec)
+        self._level_wall_clock_cap_sec = (
+            float(level_wall_clock_cap_sec)
+            if (level_wall_clock_cap_sec is not None and level_wall_clock_cap_sec > 0)
+            else None
+        )
         self._post_terminal_grace_sec = float(post_terminal_grace_sec)
         self._wait_on_limit = bool(wait_on_limit)
         self._max_limit_wait_sec = max(0.0, float(max_limit_wait_sec))
@@ -629,6 +636,7 @@ class CliOrchestrator:
                     checkpoint_builder=_build_ckpt,
                     keep_sandbox=self._keep_sandbox,
                     cold_start_timeout_sec=self._cold_start_timeout_sec,
+                    level_wall_clock_cap_sec=self._level_wall_clock_cap_sec,
                     post_terminal_grace_sec=self._post_terminal_grace_sec,
                     defer_persist_on_limit=allow_wait,
                     prior_limit_retries=limit_retries_done,
@@ -708,6 +716,8 @@ class CliOrchestrator:
                 stop_reason = outcome.stop_reason
             elif att.terminal == TerminalReason.OUT_OF_STEPS:
                 stop_reason = "level_budget"
+            elif att.terminal == TerminalReason.OUT_OF_TIME:
+                stop_reason = "level_timeout"
             elif att.terminal == TerminalReason.INTERRUPTED:
                 stop_reason = "interrupted"
             elif att.terminal == TerminalReason.API_ERROR:

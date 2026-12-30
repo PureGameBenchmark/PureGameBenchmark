@@ -150,7 +150,7 @@ python run_cli.py --ver 1 run --resume <BATCH_ID>
 ```
 
 - **v1 行为**：写入 `data/v1/benchmark_v1.db` 并以 `Agent` 维度（`PGB` / `Claude` / `Codex`）同榜展示，执行工具白名单与 Fail-Closed Codex `exec` 审计，限额等待不计入速度分，支持显式 `--games` 配 `--eco`。
-- **v2 行为**：`python run_cli.py` 默认转发至 `v2/cli/run_cli.py`（目标契约：基于 `V2GameAdapter` 的匿名 stdio MCP，空描述、`plan_cap=None`、无单关墙钟上限、流式违规杀进程组，并通过 `BenchmarkDB.as_v2_sink()` 写入 `data/v2/benchmark_v2.db`）。注：`v2/cli/` 迁移独立跟踪，未在本轮文档改动中执行。
+- **v2 行为**：`python run_cli.py` 默认转发至 `v2/cli/run_cli.py`（基于 `V2GameAdapter` 的匿名 stdio MCP，空描述、`plan_cap=None`、`1800s`（30 分钟）单关墙钟硬上限超时杀进程组并按 `level_timeout` / `out_of_time` 结算、流式违规杀进程组，并通过 `BenchmarkDB.as_v2_sink()` 写入 `data/v2/benchmark_v2.db`）。
 
 ---
 

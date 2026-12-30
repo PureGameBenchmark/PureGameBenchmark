@@ -1,4 +1,4 @@
-"""Per-level isolated CLI subprocess runner for WitnessBench v2 (no wall-clock cap)."""
+"""Per-level isolated CLI subprocess runner for WitnessBench v2 (30-min wall-clock cap)."""
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
@@ -25,6 +25,7 @@ from puregamebench.storage.replay import write_replay_atomic
 from puregamebench.storage.trajectory import RawTrajectoryWriter
 from puregamebench.v2.adapters import V2GameAdapter
 from puregamebench.v2.protocol import (
+    V2_LEVEL_WALL_CLOCK_CAP,
     V2_MAX_STEPS_PER_LEVEL,
     V2_OFFICIAL_WEIGHT_SUM,
     EpisodeCheckpoint,
@@ -237,6 +238,7 @@ def run_cli_level(
     checkpoint_builder: Callable[[V2LevelAttemptRecord], EpisodeCheckpoint] | None = None,
     keep_sandbox: bool = False,
     cold_start_timeout_sec: float = 45.0,
+    level_wall_clock_cap_sec: float | None = V2_LEVEL_WALL_CLOCK_CAP,
     post_terminal_grace_sec: float = 15.0,
     defer_persist_on_limit: bool = False,
     prior_limit_retries: int = 0,
@@ -322,6 +324,12 @@ def run_cli_level(
         cmd = backend.build_command(sandbox, target)
         cli_command_redacted = redact_command(cmd)
 
+        effective_wall_cap = (
+            float(level_wall_clock_cap_sec)
+            if (level_wall_clock_cap_sec is not None and level_wall_clock_cap_sec > 0)
+            else None
+        )
+
         event_bus.publish(
             "level_started",
             {
@@ -340,7 +348,7 @@ def run_cli_level(
                 "max_steps": max_steps,
                 "max_tool_calls": 0,
                 "max_chances": 1,
-                "max_duration_sec": 0,
+                "max_duration_sec": int(effective_wall_cap) if effective_wall_cap is not None else 0,
                 "level_index": level_index,
                 "levels_total": levels_total,
                 "snapshot": initial_snapshot,
@@ -369,6 +377,7 @@ def run_cli_level(
         pgid: int | None = None
         exit_code: int | None = None
         cold_start_timed_out = False
+        level_timed_out = False
         interrupted = False
         post_terminal_terminated = False
         stream_disallowed_tools: list[str] = []
@@ -380,6 +389,11 @@ def run_cli_level(
 
         proc_start_mono = time.monotonic()
         proc_start_epoch_ms = time.time_ns() // 1_000_000
+        level_deadline_mono = (
+            proc_start_mono + effective_wall_cap
+            if effective_wall_cap is not None
+            else None
+        )
 
         stdout_fh = None
         stderr_fh = None
@@ -414,8 +428,8 @@ def run_cli_level(
                         except OSError:
                             pass
 
-                # No level wall-clock timeout: only cold-start timeout, streaming violation
-                # kill, post-terminal grace shutdown, and Ctrl+C interruption apply.
+                # Enforce cold-start timeout, per-level wall-clock cap (default 30 min),
+                # streaming violation kill, post-terminal grace shutdown, and Ctrl+C.
                 while True:
                     if proc.poll() is not None:
                         break
@@ -459,11 +473,17 @@ def run_cli_level(
                             post_terminal_terminated = True
                             _terminate_process_group(proc, pgid, grace_kill_sec=3.0)
                             break
-                    elif tailer.init_mono is None:
-                        if now >= proc_start_mono + max(0.0, cold_start_timeout_sec):
-                            cold_start_timed_out = True
-                            _terminate_process_group(proc, pgid, grace_kill_sec=3.0)
-                            break
+                    elif (
+                        tailer.init_mono is None
+                        and now >= proc_start_mono + max(0.0, cold_start_timeout_sec)
+                    ):
+                        cold_start_timed_out = True
+                        _terminate_process_group(proc, pgid, grace_kill_sec=3.0)
+                        break
+                    elif level_deadline_mono is not None and now >= level_deadline_mono:
+                        level_timed_out = True
+                        _terminate_process_group(proc, pgid, grace_kill_sec=3.0)
+                        break
 
                     time.sleep(0.05)
 
@@ -518,6 +538,7 @@ def run_cli_level(
             if (
                 interrupted
                 or cold_start_timed_out
+                or level_timed_out
                 or post_terminal_terminated
                 or stream_disallowed_tools
             )
@@ -556,6 +577,7 @@ def run_cli_level(
             finished_at=finished_at,
             exit_code=exit_code,
             cold_start_timed_out=cold_start_timed_out,
+            level_timed_out=level_timed_out,
             interrupted=interrupted,
             cli_command_redacted=cli_command_redacted,
             replay_relpath=replay_relpath,

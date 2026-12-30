@@ -153,6 +153,12 @@ def main():
                 }})
                 log_rows.append({{"type": "user", "sessionId": session_id, "message": {{"role": "user", "content": [{{"type": "tool_result", "tool_use_id": f"tu_{{idx}}", "content": txt}}]}}}})
             (log_dir / f"{{session_id}}.jsonl").write_text("".join(json.dumps(r) + "\\n" for r in log_rows), encoding="utf-8")
+            if mode == "hang_after_init":
+                child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+                with open(AUDIT_FILE, "a", encoding="utf-8") as af:
+                    af.write(json.dumps({{"child_pid": child.pid, "mcp_pid": proc.pid, "level_id": level_id}}) + "\\n")
+                time.sleep(60)
+                return 0
             proc.stdin.close()
             proc.wait(timeout=10)
             print(json.dumps({{"type": "result", "subtype": "success", "is_error": False, "session_id": session_id, "usage": {{"input_tokens": 50, "output_tokens": 10}}}}), flush=True)
@@ -864,3 +870,138 @@ def test_resume_rejects_mismatched_subset_checkpoint(
         assert len(runs) == 1
         assert runs[0]["is_complete"] == 0
         assert runs[0]["oae_score"] == 0.0
+
+
+def test_level_wall_clock_cap_kills_process_group_and_settles_level_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from puregamebench.core.events import EventBus
+    from puregamebench.core.registry import GameRegistry
+    from puregamebench.v2.baselines import load_v2_ref_steps, lookup_ref_steps
+    from puregamebench.v2.protocol import V2_LEVEL_WALL_CLOCK_CAP
+    from puregamebench_cli.backends.claude_code import ClaudeCodeBackend
+    from puregamebench_cli.models import parse_target_spec
+    from puregamebench_cli.orchestrator import CliOrchestrator
+
+    assert V2_LEVEL_WALL_CLOCK_CAP == 1800
+
+    paths = resolve_paths()
+    suite = load_suite("official", paths, games=["sokoban"], verify_hash=True)
+    puzzles = suite.puzzles_by_game["sokoban"]
+    ref_data, _ = load_v2_ref_steps(paths.official_dir)
+    ref_map = {idx: lookup_ref_steps(ref_data, "sokoban", p.id) for idx, p in enumerate(puzzles, start=1)}
+    calls_map = {p.id: _witness_to_v2_calls("sokoban", p.witness["tool_calls"]) for p in puzzles}
+
+    claude_home = tmp_path / "claude_home"
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(claude_home))
+    audit_file = tmp_path / "timeout_audit.jsonl"
+    fake_claude = _write_fake_claude(
+        tmp_path / "fake_claude_timeout.py",
+        claude_home=claude_home,
+        lock_file=tmp_path / "timeout.lock",
+        audit_file=audit_file,
+        behavior_by_level={puzzles[1].id: "hang_after_init"},
+        calls_by_level=calls_map,
+    )
+
+    data_dir = tmp_path / "data_timeout"
+    bus = EventBus()
+    started_events: list[dict[str, Any]] = []
+    orig_publish = bus.publish
+
+    def _capture_publish(event_type: str, payload: dict[str, Any]) -> Any:
+        if event_type == "level_started":
+            started_events.append(dict(payload))
+        return orig_publish(event_type, payload)
+
+    monkeypatch.setattr(bus, "publish", _capture_publish)
+
+    registry = GameRegistry().discover_builtins()
+    with BenchmarkDB(data_dir / "benchmark_v2.db") as db:
+        default_orch = CliOrchestrator(
+            db=db,
+            event_bus=bus,
+            replays_dir=data_dir / "replays",
+            logs_dir=data_dir / "logs",
+            data_root=data_dir,
+            repo_root=_REPO_ROOT,
+        )
+        assert default_orch._level_wall_clock_cap_sec == float(V2_LEVEL_WALL_CLOCK_CAP)
+
+        orch = CliOrchestrator(
+            db=db,
+            event_bus=bus,
+            replays_dir=data_dir / "replays",
+            logs_dir=data_dir / "logs",
+            data_root=data_dir,
+            repo_root=_REPO_ROOT,
+            backends={"claude": ClaudeCodeBackend(executable=str(fake_claude))},
+            level_wall_clock_cap_sec=1.0,
+        )
+        t0 = time.monotonic()
+        summary = orch.run_batch(
+            targets=[parse_target_spec("claude:timeout-m@high")],
+            suite_type="official",
+            suite_id=suite.suite_id,
+            suite_version=suite.suite_version,
+            suite_manifest_hash=suite.manifest_hash,
+            game_file_hashes=suite.game_file_hashes,
+            plugins_by_game={"sokoban": registry.get("sokoban")},
+            puzzles_by_game={"sokoban": puzzles},
+            expected_counts_by_game={"sokoban": len(puzzles)},
+            ref_steps_by_game={"sokoban": ref_map},
+        )
+        elapsed = time.monotonic() - t0
+        assert summary.status == "complete"
+        assert elapsed < 10.0
+
+        runs = db.query_all_runs()
+        assert len(runs) == 1
+        r = runs[0]
+        batch_id = r["batch_id"]
+        assert r["status"] == "complete"
+        assert r["is_complete"] == 1
+        assert r["total_count"] == 3
+        assert r["passed_count"] == 1
+        assert r["stop_reason"] == "level_timeout"
+        assert 0.0 < r["oae_score"] < 100.0
+
+        atts = {a["level_id"]: a for a in db.query_attempts(run_id=r["run_id"])}
+        assert set(atts.keys()) == {puzzles[0].id, puzzles[1].id}
+        assert atts[puzzles[0].id]["passed"] == 1
+        l2_att = atts[puzzles[1].id]
+        assert l2_att["passed"] == 0
+        assert l2_att["terminal"] == TerminalReason.OUT_OF_TIME.value
+        assert l2_att["score"] == 0.0
+        l2_extra = json.loads(l2_att["extra_metrics_json"])
+        assert l2_extra["cli_level_timeout"] is True
+        assert "cli_error_kind" not in l2_extra
+
+    assert len(started_events) == 2
+    assert all(ev["max_duration_sec"] == 1 for ev in started_events)
+
+    audit_rows = [json.loads(line) for line in audit_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+    pid_rows = [row for row in audit_rows if "child_pid" in row]
+    assert len(pid_rows) == 1
+    time.sleep(0.2)
+    assert not _is_pid_alive(pid_rows[0]["child_pid"]), "Child process survived level_timeout kill!"
+    assert not _is_pid_alive(pid_rows[0]["mcp_pid"]), "MCP server survived level_timeout kill!"
+
+    # --resume MUST treat level_timeout as completed and NOT re-run it
+    audit_file.write_text("", encoding="utf-8")
+    rc_resume = cli_main(
+        [
+            "run",
+            "--resume",
+            batch_id,
+            "--display",
+            "none",
+            "--quiet",
+            "--data-dir",
+            str(data_dir),
+            "--claude-bin",
+            str(fake_claude),
+        ]
+    )
+    assert rc_resume == 0
+    assert audit_file.read_text(encoding="utf-8") == ""

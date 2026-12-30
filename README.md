@@ -150,7 +150,7 @@ python run_cli.py --ver 1 run --resume <BATCH_ID>
 ```
 
 - **v1 behavior**: Writes to `data/v1/benchmark_v1.db` with `Agent` dimension (`PGB` / `Claude` / `Codex`), enforces tool whitelisting and Fail-Closed Codex `exec` auditing, supports limit waiting excluded from speed score, and supports `--eco` with explicit `--games`.
-- **v2 behavior**: `python run_cli.py` defaults to `v2/cli/run_cli.py` (target contract: anonymous `V2GameAdapter` stdio MCP with empty descriptions, `plan_cap=None`, no wall-clock cap, streaming violation termination, and `BenchmarkDB.as_v2_sink()` writes to `data/v2/benchmark_v2.db`). Note: `v2/cli/` migration is tracked independently of this docs update.
+- **v2 behavior**: `python run_cli.py` defaults to `v2/cli/run_cli.py` (anonymous `V2GameAdapter` stdio MCP with empty descriptions, `plan_cap=None`, `1800s` (30 min) per-level wall-clock cap settling as `level_timeout` / `out_of_time`, streaming violation termination, and `BenchmarkDB.as_v2_sink()` writes to `data/v2/benchmark_v2.db`).
 
 ---
 

@@ -485,3 +485,119 @@ def test_reconciler_missing_cli_log_and_malformed_arg_alignment() -> None:
     assert rec_syn.tool_calls == 2
     assert len(rec_syn.replay_data["turns"]) == 2
     assert rec_syn.replay_data["turns"][1]["tool_calls"][0]["input"] == {"code": secret_code}
+
+
+def test_reconciler_level_timeout_and_precedence() -> None:
+    plugin, puzzle = _load_official_puzzle("guess", 0)
+    target = parse_target_spec("codex:gpt-6.1-terra@max")
+    solved_state = _make_guess_solved_sidecar(plugin, puzzle)
+    unfinished_call = copy.deepcopy(solved_state.tool_calls[0])
+    unfinished_call["tool_name"] = "reset"
+    unfinished_call["input"] = {}
+    unfinished_call["terminal"] = None
+    unfinished_call["outcome_terminal"] = None
+    unfinished_state = SidecarState(
+        init_record=copy.deepcopy(solved_state.init_record),
+        tool_calls=[unfinished_call],
+        init_mono_sec=solved_state.init_mono_sec,
+        init_epoch_ms=solved_state.init_epoch_ms,
+    )
+
+    # 1. Unfinished level hit per-level wall-clock cap -> out_of_time / level_timeout
+    rec_to = reconcile_attempt(
+        attempt_id="att-to",
+        run_id="run-to",
+        plugin=plugin,
+        puzzle=puzzle,
+        level_index=2,
+        ref_steps=5,
+        weight_sum=6,
+        prior_outcomes=[(1, 1.0, True)],
+        target=target,
+        task_prompt="Task",
+        sidecar_state=unfinished_state,
+        parsed_session=ParsedCliSession(backend="codex", error_kind="none"),
+        proc_start_mono=100.0,
+        proc_end_mono=1900.0,
+        proc_start_epoch_ms=1_700_000_100_000,
+        started_at="2026-12-30T00:00:00Z",
+        finished_at="2026-12-30T00:30:00Z",
+        exit_code=-15,
+        cold_start_timed_out=False,
+        level_timed_out=True,
+        interrupted=False,
+        cli_command_redacted=["codex", "exec"],
+        replay_relpath="replays/att-to.json",
+        raw_log_relpath="logs/att-to.jsonl",
+    )
+    assert rec_to.passed is False
+    assert rec_to.score_delta == 0.0
+    assert rec_to.oae_efficiency == 0.0
+    assert rec_to.terminal == TerminalReason.OUT_OF_TIME
+    assert rec_to.stop_reason == "level_timeout"
+    assert rec_to.extra_metrics["cli_level_timeout"] is True
+    assert "cli_error_kind" not in rec_to.extra_metrics
+    assert rec_to.log_records[0]["level_timed_out"] is True
+
+    # 2. Already-solved sidecar takes precedence over level_timed_out
+    rec_solved = reconcile_attempt(
+        attempt_id="att-to-solved",
+        run_id="run-to",
+        plugin=plugin,
+        puzzle=puzzle,
+        level_index=1,
+        ref_steps=5,
+        weight_sum=6,
+        prior_outcomes=(),
+        target=target,
+        task_prompt="Task",
+        sidecar_state=solved_state,
+        parsed_session=ParsedCliSession(backend="codex", error_kind="none"),
+        proc_start_mono=100.0,
+        proc_end_mono=1900.0,
+        proc_start_epoch_ms=1_700_000_100_000,
+        started_at="2026-12-30T00:00:00Z",
+        finished_at="2026-12-30T00:30:00Z",
+        exit_code=-15,
+        cold_start_timed_out=False,
+        level_timed_out=True,
+        interrupted=False,
+        cli_command_redacted=["codex", "exec"],
+        replay_relpath="replays/att-to-solved.json",
+        raw_log_relpath="logs/att-to-solved.jsonl",
+    )
+    assert rec_solved.passed is True
+    assert rec_solved.terminal == TerminalReason.SOLVED
+    assert rec_solved.stop_reason is None
+
+    # 3. Policy violation still takes precedence over level_timed_out
+    rec_viol = reconcile_attempt(
+        attempt_id="att-to-viol",
+        run_id="run-to",
+        plugin=plugin,
+        puzzle=puzzle,
+        level_index=1,
+        ref_steps=5,
+        weight_sum=6,
+        prior_outcomes=(),
+        target=target,
+        task_prompt="Task",
+        sidecar_state=unfinished_state,
+        parsed_session=ParsedCliSession(backend="codex", error_kind="none"),
+        stream_disallowed_tools=["Bash"],
+        proc_start_mono=100.0,
+        proc_end_mono=1900.0,
+        proc_start_epoch_ms=1_700_000_100_000,
+        started_at="2026-12-30T00:00:00Z",
+        finished_at="2026-12-30T00:30:00Z",
+        exit_code=-15,
+        cold_start_timed_out=False,
+        level_timed_out=True,
+        interrupted=False,
+        cli_command_redacted=["codex", "exec"],
+        replay_relpath="replays/att-to-viol.json",
+        raw_log_relpath="logs/att-to-viol.jsonl",
+    )
+    assert rec_viol.passed is False
+    assert rec_viol.terminal == TerminalReason.FAILED_FINAL_ATTEMPT
+    assert rec_viol.stop_reason == "policy_violation"

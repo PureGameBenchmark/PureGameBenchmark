@@ -291,6 +291,7 @@ def reconcile_attempt(
     cli_command_redacted: Sequence[str],
     replay_relpath: str | None,
     raw_log_relpath: str | None,
+    level_timed_out: bool = False,
 ) -> ReconciledAttempt:
     """Fuse authoritative MCP sidecar state with parsed native CLI logs."""
     # 1. Audit disallowed tools from streaming poll + post-run session audit.
@@ -408,6 +409,10 @@ def reconcile_attempt(
         terminal = TerminalReason.INTERRUPTED
         passed = False
         stop_reason = "interrupted"
+    elif level_timed_out:
+        terminal = TerminalReason.OUT_OF_TIME
+        passed = False
+        stop_reason = "level_timeout"
     elif cold_start_timed_out:
         terminal = TerminalReason.OUT_OF_TIME
         passed = False
@@ -424,7 +429,7 @@ def reconcile_attempt(
         stop_reason = "cli_exited_early"
         premature_exit = True
 
-    # 4. Timing anchors & truncation (no wall-clock cap or speed bonus).
+    # 4. Timing anchors & truncation (no speed bonus; wall-clock cap enforced by runner).
     init_mono = (
         sidecar_state.init_mono_sec
         if sidecar_state.init_mono_sec is not None
@@ -515,6 +520,7 @@ def reconcile_attempt(
             "reported_model": parsed_session.reported_model,
             "exit_code": exit_code,
             "cold_start_timed_out": cold_start_timed_out,
+            "level_timed_out": level_timed_out,
             "interrupted": interrupted,
             "error_kind": effective_error_kind,
             "error_message": parsed_session.error_message,
@@ -916,6 +922,8 @@ def reconcile_attempt(
             extra_metrics["cli_error_message"] = parsed_session.error_message[:500]
     if cold_start_timed_out:
         extra_metrics["cli_cold_start_timeout"] = True
+    if level_timed_out:
+        extra_metrics["cli_level_timeout"] = True
     if premature_exit:
         extra_metrics["cli_premature_exit"] = True
 
