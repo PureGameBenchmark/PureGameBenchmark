@@ -16,7 +16,7 @@ import uuid
 from rich.console import Console
 
 from puregamebench.core.events import EventBus
-from puregamebench.core.llm_client import RunCancelledError
+from puregamebench.core.llm_client import DeadlineExceededError, RunCancelledError
 from puregamebench.core.protocol import PuzzleSpec, TerminalReason
 from puregamebench.storage.db import _utc_now_iso
 from puregamebench.storage.replay import (
@@ -31,7 +31,9 @@ from puregamebench.v2.parse import parse_reflection_reply
 from puregamebench.v2.prompts import TRUNCATED_NOTICE, build_reflection_messages
 from puregamebench.v2.protocol import (
     V2_COMPLETE_STOP_REASONS,
+    V2_LEVEL_WALL_CLOCK_CAP,
     V2_MAX_CONSECUTIVE_INVALID,
+    V2_MAX_OUTPUT_TOKENS,
     V2_MAX_REFLECTIONS_PER_EPISODE,
     V2_MAX_STEPS_PER_LEVEL,
     V2_OFFICIAL_WEIGHT_SUM,
@@ -334,6 +336,11 @@ def run_v2_episode(
 
         started_at = _utc_now_iso()
         lvl_start_mono = time.monotonic()
+        level_deadline_mono = (
+            lvl_start_mono + float(V2_LEVEL_WALL_CLOCK_CAP)
+            if V2_LEVEL_WALL_CLOCK_CAP is not None and V2_LEVEL_WALL_CLOCK_CAP > 0
+            else None
+        )
         _publish(
             event_bus,
             "level_started",
@@ -351,7 +358,7 @@ def run_v2_episode(
                 "max_steps": V2_MAX_STEPS_PER_LEVEL,
                 "max_tool_calls": V2_MAX_REFLECTIONS_PER_EPISODE,
                 "max_chances": 1,
-                "max_duration_sec": 0,
+                "max_duration_sec": int(V2_LEVEL_WALL_CLOCK_CAP or 0),
                 "level_index": level_index,
                 "levels_total": levels_total,
                 "snapshot": initial_snapshot,
@@ -382,6 +389,9 @@ def run_v2_episode(
             while True:
                 if stop_event is not None and stop_event.is_set():
                     level_stop = "interrupted"
+                    break
+                if level_deadline_mono is not None and time.monotonic() >= level_deadline_mono:
+                    level_stop = "level_timeout"
                     break
                 if used_reflections >= V2_MAX_REFLECTIONS_PER_EPISODE:
                     level_stop = "call_budget"
@@ -458,14 +468,19 @@ def run_v2_episode(
                     resp = llm_client.chat(
                         messages,
                         tools=None,
+                        max_tokens=V2_MAX_OUTPUT_TOKENS,
                         on_token=_on_token,
                         on_token_counts=_on_token_counts,
-                        deadline_mono=None,
+                        deadline_mono=level_deadline_mono,
                         stop_event=stop_event,
                         session_id=f"{resolved_run_id}:{level_index}",
                     )
                 except RunCancelledError as exc:
                     level_stop = "interrupted"
+                    level_error = str(exc)
+                    break
+                except DeadlineExceededError as exc:
+                    level_stop = "level_timeout"
                     level_error = str(exc)
                     break
                 except Exception as exc:
@@ -674,6 +689,9 @@ def run_v2_episode(
                 )
 
                 if level_passed:
+                    break
+                if level_deadline_mono is not None and time.monotonic() >= level_deadline_mono:
+                    level_stop = "level_timeout"
                     break
                 if consecutive_invalid >= V2_MAX_CONSECUTIVE_INVALID:
                     level_stop = "invalid_reply_limit"

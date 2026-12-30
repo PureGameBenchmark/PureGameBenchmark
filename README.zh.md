@@ -4,7 +4,7 @@
 
 基于 **22 款纯 Python 零外部编译依赖游戏引擎**的双版本大语言模型推理评测基准。根目录薄分发器（`run.py` 与 `run_cli.py`）以独立子进程隔离运行两侧代码，默认进入 **v2**，传 `--ver 1` 路由至冻结 **v1**（详见 [ADR 0004](docs/adr/0004-v1-v2-full-directory-and-data-isolation.md) 与 [GLOSSARY-MAP.md](GLOSSARY-MAP.md)）。
 
-- **v2 — WitnessBench（`v2/`，默认）**：基于 **66 道最难关卡**（`official v2.0`：22 款游戏 × 3 关有序序列 `L1 → L2 → L3`；12 核心 = 36 关、10 opt-in = 30 关，旁路基准 `v2/suites/official/v2_ref_steps.json`），采用无历史单轮反思循环（`RuleStore` 上限 15 条、每次最多新增 2 条；`300` 原子步/关、`150` 反思/局、`16` 步/计划、无单关墙钟上限、连续 `5` 次无效回复中止）与 **OAE `0–100` 评分**（`v2-oae-1.0`，支持 `--seeds N`，无 `--eco`）。
+- **v2 — WitnessBench（`v2/`，默认）**：基于 **66 道三阶梯关卡**（`official v2.0`：22 款游戏 × 3 关有序难度阶梯 `L1(easy) → L2(medium) → L3(hard)`；12 核心 = 36 关、10 opt-in = 30 关，旁路基准 `v2/suites/official/v2_ref_steps.json`），采用无历史单轮反思循环（`RuleStore` 上限 15 条、每次最多新增 2 条；`300` 原子步/关、`60` 反思/局、`16` 步/计划、`1800s`（30 分钟）单关墙钟硬上限、`<=65,536` 单轮输出 tokens、连续 `5` 次无效回复中止）与 **OAE `0–100` 评分**（`v2-oae-1.0`，支持 `--seeds N`，无 `--eco`）。
 - **v1 — 经典多轮模式（`v1/`，`--ver 1`）**：冻结的显式规则 + Tool Use 范式，基于 `official v1.3`（22 款 × 15 题 = 330 题；`rules_version = "2.0"` 缺省/`all` 评测 12 核心 = 180 题，满分 **450** = 基础分 360 + 速度分 90；10 opt-in 合计满分 **825.0**）。
 
 双版本存储隔离布局：
@@ -25,7 +25,7 @@
 - **22 款纯 Python 游戏引擎**：涵盖原有 3 款（结构力学/魔方/推箱子）、经典 5 款（空当接龙/华容道/扫雷/数独/零浮点 `Q(sqrt(2))` 七巧板）、8 款 SGT 逻辑谜题、Phase 5 新增 3 款可选谜题（数和/阴阳/3D 离散体素轨道）及 Phase 6 新增 3 款可选谜题（Atomix/8×8 华容道式滑块逃脱/Baba Is You 词块规则操控）。除 `bridge_lab` 使用 `numpy` 加速有限元求解（含纯标准库回退）外，全部仅依赖 Python 标准库。
 - **双题库与版本严格隔离**：
   - `v1/suites/official/`（`v1.3`）：22 × 15 = **330 题**（`easy/medium/hard` 各 5 题），SHA-256 清单与 `witness` 锁定。
-  - `v2/suites/official/`（`v2.0`）：22 × 3 = **66 道最难关卡**（`L1 → L2 → L3`）及 `v2_ref_steps.json`。
+  - `v2/suites/official/`（`v2.0`）：22 × 3 = **66 道难度阶梯关卡**（`L1: easy → L2: medium → L3: hard`）及 `v2_ref_steps.json`。
   - 缺省/`--games all` 仅跑 **12 款核心游戏**；10 款 opt-in 游戏（`atomix`、`baba_is_you`、`bridges`、`dominosa`、`flip`、`kakuro`、`marble_run`、`rush_hour`、`sudoku`、`yinyang`）需通过 `--games` 显式指定。
 - **LLM 侧提示词匿名化（`game1`–`game22`）**：所有发往模型的提示词、反馈与 Schema 均以固定 `GAME_PROMPT_CODES`（`game1`–`game22`）替换真实游戏名与经典别名。
 - **上下文与评测可靠性**：`v1` 保留 512K 回合原子滞回截断、多轮 Tool Use、默认 `thinking = max`（不回传历史思维链）、断流重试剔除耗时及 `--eco`。`v2` 采用无历史 2-message 反思调用、显式 `RuleStore` 跨关继承与逐关检查点续跑。
@@ -117,9 +117,9 @@ python run.py leaderboard serve --port 8080
 
 | 命令 | 用途与差异（默认 `v2` vs `--ver 1`） |
 | :--- | :--- |
-| `list-games [--json]` | 列出全部 22 款游戏（`v2` 展示 core/opt-in 分池与 `300/150/16` 预算；`v1` 展示 E/M/H 预算） |
-| `run` | 启动评测（`v2`：`--seeds N`、`--tier` 仅限 `hard`、拒绝 `--game-opt`、无 `--eco`；`v1`：支持 `--eco`、`--tier {all,easy,medium,hard}` 与 Tool Use 计分） |
-| `generate` | 生成题库（`v2`：3 关 hard 套件，无 `--per-tier`；`v1`：支持 `--per-tier K`；加 `--freeze-official --force` 重建 `official`） |
+| `list-games [--json]` | 列出全部 22 款游戏（`v2` 展示 core/opt-in 分池与 `300/60/16/1800s/65536` 预算；`v1` 展示 E/M/H 预算） |
+| `run` | 启动评测（`v2`：`--seeds N`、`--tier {easy,medium,hard}`、拒绝 `--game-opt`、无 `--eco`；`v1`：支持 `--eco`、`--tier {all,easy,medium,hard}` 与 Tool Use 计分） |
+| `generate` | 生成题库（`v2`：3 关 E/M/H 阶梯套件，无 `--per-tier`；`v1`：支持 `--per-tier K`；加 `--freeze-official --force` 重建 `official`） |
 | `verify-suite` | 校验 `--suite {official,custom}` 哈希、witness 与排序（`v2` 同时校验 `v2_ref_steps.json`） |
 | `leaderboard show` | 查看榜单（`v2`：`--suite {official,custom}`；`v1`：`--suite {official,custom,legacy}`） |
 | `leaderboard build` | 导出静态站点（支持 `--data-dir`、`--out`、`--web-dist`；默认 `data/v2/site` 或 `data/v1/site`） |

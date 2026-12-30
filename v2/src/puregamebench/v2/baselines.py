@@ -31,7 +31,12 @@ from puregamebench.games.guess.engine import score_guess, validate_code
 from puregamebench.games.minesweeper.engine import validate_mines_and_start
 from puregamebench.games.minesweeper.generator import solve_minesweeper_logic
 from puregamebench.suites.loader import LoadedSuite
-from puregamebench.v2.protocol import V2_LEVELS_PER_GAME, V2_SUITE_VERSION, select_v2_levels
+from puregamebench.v2.protocol import (
+    V2_LEVELS_PER_GAME,
+    V2_SUITE_VERSION,
+    V2_TIER_LADDER,
+    select_v2_levels,
+)
 
 V2_REF_STEPS_FILENAME: str = "v2_ref_steps.json"
 V2_REF_STEPS_SCHEMA_VERSION: int = 1
@@ -166,10 +171,11 @@ def verify_v2_ref_steps(
                 errors.append(f"[{game_id}] Game plugin is not registered.")
 
         for expected_idx, (puzzle, entry) in enumerate(zip(puzzles, levels), start=1):
-            if puzzle.tier != "hard":
+            expected_tier = V2_TIER_LADDER[expected_idx - 1]
+            if puzzle.tier != expected_tier:
                 errors.append(
-                    f"[{game_id}:{puzzle.id}] Expected tier 'hard' in official v2 suite, "
-                    f"got {puzzle.tier!r}."
+                    f"[{game_id}:{puzzle.id}] Expected tier {expected_tier!r} at L{expected_idx} "
+                    f"in official v2 suite, got {puzzle.tier!r}."
                 )
             if not isinstance(entry, dict):
                 errors.append(f"[{game_id}:L{expected_idx}] Level entry must be an object.")

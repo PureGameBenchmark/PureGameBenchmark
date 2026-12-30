@@ -80,7 +80,7 @@ flowchart TD
 
 ```text
 v2/src/puregamebench/v2/
-├── protocol.py   # Constants (300/150/16/15/2/5, v2-oae-1.0), select_v2_levels, OAE math, seams
+├── protocol.py   # Constants (300/60/16/15/2/5, 1800s/lvl, <=65536 out/turn, v2-oae-1.0), select_v2_levels, OAE math, seams
 ├── baselines.py  # suites/official/v2_ref_steps.json loader/verifier & deterministic solvers
 ├── adapters.py   # V2GameAdapter for all 22 games (syntax-only schemas, neutral feedback, reset)
 ├── knowledge.py  # RuleStore (15 max, +2/call, verbatim cross-level carry-over)
@@ -90,7 +90,7 @@ v2/src/puregamebench/v2/
 └── runner.py     # run_v2_episode (L1->L3 serial, checkpoint resume) & run_v2_batch
 ```
 
-- **Suite & scoring**: `v2/suites/official/` holds `official v2.0` (**22 games × 3 hardest `hard` levels = 66 levels**, ordered `L1 → L2 → L3`) plus `v2_ref_steps.json`. `OAE Score` (`0–100`, `v2-oae-1.0`) weights solved levels `L1=1, L2=2, L3=3` (`weight_sum=6`) with efficiency capped at `1.15`.
+- **Suite & scoring**: `v2/suites/official/` holds `official v2.0` (**22 games × 3 difficulty-ladder levels = 66 levels**, ordered `L1: easy → L2: medium → L3: hard`) plus `v2_ref_steps.json`. `OAE Score` (`0–100`, `v2-oae-1.0`) weights solved levels `L1=1, L2=2, L3=3` (`weight_sum=6`) with efficiency capped at `1.15`; each level has a `1800s` (30 min) hard wall-clock cap, `60` episode reflections, and `<=65,536` output tokens per turn.
 - **Persistence & empty export**: `v2/src/puregamebench/core/paths.py` resolves default `data_dir` to `<repo_root>/data/v2`, writing `benchmark_v2.db`. When `benchmark_v2.db` does not exist or is empty, `leaderboard build` emits a valid `benchmark_version: 2` empty `index.json` containing all 22 games' metadata without creating `.db` or WAL files on disk.
 - **Privacy & frontend (`v2/web/`)**: Strips the same forbidden CLI/path fields, fails if `v2/web/dist` is missing, renders OAE `0–100` standings and Reflection/Rule Book panels synced by `call_idx === turn_idx`, and displays a fixed topbar link to `../#/`.
 - **Legacy modules & CLI migration**: The 4 pre-split legacy modules (`v2/src/puregamebench/core/{context,orchestrator,runner}.py` and `storage/eco.py`) have been physically removed. `v2/cli/` is now migrated to a thin stdio MCP wrapper over `V2GameAdapter` (`plan_cap=None`, empty tool descriptions, stripped schemas, streaming violation termination, and direct `BenchmarkDB.as_v2_sink()` writes).
@@ -99,7 +99,7 @@ v2/src/puregamebench/v2/
 
 1. **Strict isolation of `games/<id>/engine.py`**: Uses only the Python standard library and `games/_solvers/` (`bridge_lab` also uses `numpy` with a pure-stdlib fallback). Never imports `core/`, `storage/`, `display/`, or third-party SDKs.
 2. **Shared pure-Python solvers (`games/_solvers/`)**: `exact_cover.py` (DLX for `sudoku`, `dominosa`), `exact_sqrt2.py` (`Q(sqrt(2))` rational geometry for `tangram`), and `union_find.py` (disjoint sets for `bridges`, `loopy`).
-3. **Cross-stack & cross-tree guardrails**: Root `tests/test_cross_tree_suites.py` verifies `v1` (330 puzzles) and `v2` (66-level top-3 `hard` slice); each tree's `tests/games/test_all_games_registry.py` checks 1:1 alignment across Python plugins, `web/src/scenes/registry.ts`, and `suites/official/manifest.json`.
+3. **Cross-stack & cross-tree guardrails**: Root `tests/test_cross_tree_suites.py` verifies `v1` (330 puzzles) and `v2` (66-level E/M/H ladder slice); each tree's `tests/games/test_all_games_registry.py` checks 1:1 alignment across Python plugins, `web/src/scenes/registry.ts`, and `suites/official/manifest.json`.
 
 ---
 

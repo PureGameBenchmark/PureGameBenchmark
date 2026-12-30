@@ -3212,3 +3212,31 @@ class TestAnthropicMessageRelayCompatibility:
         assert "cache_control" not in final_kw
         assert final_kw["thinking"] == {"type": "adaptive"}
         assert final_kw["output_config"] == {"effort": "max"}
+
+
+def test_chat_max_tokens_clamps_higher_config_and_preserves_lower_config() -> None:
+    captured: list[int | None] = []
+
+    client_high, _ = _make_client(
+        "openai_completion",
+        model="deepseek-ai/DeepSeek-V4.1-Flash",
+        max_output_tokens=393216,
+    )
+    client_high._chat_openai_completion = lambda msgs, tools, max_tok, **kw: (  # type: ignore[method-assign]
+        captured.append(max_tok)
+        or ChatResponse(tool_calls=[], stop_reason="end_turn", input_tokens=1, output_tokens=1, text="ok")
+    )
+    client_high.chat([{"role": "user", "content": "hi"}], max_tokens=65536)
+
+    client_low, _ = _make_client(
+        "openai_completion",
+        model="custom-small",
+        max_output_tokens=32768,
+    )
+    client_low._chat_openai_completion = lambda msgs, tools, max_tok, **kw: (  # type: ignore[method-assign]
+        captured.append(max_tok)
+        or ChatResponse(tool_calls=[], stop_reason="end_turn", input_tokens=1, output_tokens=1, text="ok")
+    )
+    client_low.chat([{"role": "user", "content": "hi"}], max_tokens=65536)
+
+    assert captured == [65536, 32768]

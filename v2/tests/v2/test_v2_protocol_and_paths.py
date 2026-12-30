@@ -242,40 +242,41 @@ class TestV2ConstantsAndSelectLevels:
         assert v2p.V2_RULES_VERSION == "v2-oae-1.0"
         assert v2p.V2_SUITE_VERSION == "v2.0"
         assert v2p.V2_LEVELS_PER_GAME == 3
+        assert v2p.V2_TIER_LADDER == ("easy", "medium", "hard")
         assert v2p.V2_MAX_STEPS_PER_LEVEL == 300
-        assert v2p.V2_MAX_REFLECTIONS_PER_EPISODE == 150
+        assert v2p.V2_MAX_REFLECTIONS_PER_EPISODE == 60
         assert v2p.V2_PLAN_CAP == 16
         assert v2p.V2_MAX_RULES == 15
         assert v2p.V2_MAX_NEW_RULES_PER_CALL == 2
         assert v2p.V2_MAX_CONSECUTIVE_INVALID == 5
-        assert v2p.V2_LEVEL_WALL_CLOCK_CAP is None
+        assert v2p.V2_LEVEL_WALL_CLOCK_CAP == 1800
+        assert v2p.V2_MAX_OUTPUT_TOKENS == 65536
         assert v2p.V2_EFFICIENCY_CAP == 1.15
         assert v2p.V2_OFFICIAL_WEIGHT_SUM == 6
 
-    def test_select_v2_levels_picks_top3_hard_desc_then_sorts_asc(self) -> None:
+    def test_select_v2_levels_picks_hardest_per_tier_in_ladder_order(self) -> None:
         from puregamebench.v2.protocol import select_v2_levels
 
         puzzles = [
-            _make_puzzle("cube-easy-01", "easy", 9999),
-            _make_puzzle("cube-medium-01", "medium", 9998),
+            _make_puzzle("cube-easy-01", "easy", 5),
+            _make_puzzle("cube-easy-02", "easy", 8),
+            _make_puzzle("cube-medium-01", "medium", 50),
+            _make_puzzle("cube-medium-02", "medium", 75),
             _make_puzzle("cube-hard-01", "hard", 112),
-            _make_puzzle("cube-hard-02", "hard", 100),
-            _make_puzzle("cube-hard-03", "hard", 112),
             _make_puzzle("cube-hard-04", "hard", 114),
             _make_puzzle("cube-hard-05", "hard", 114),
         ]
 
         selected = select_v2_levels(puzzles)
 
-        # Descending top-3 by (primary, id): hard-05 (114), hard-04 (114), hard-03 (112)
-        # Re-sorted ascending for L1..L3: hard-03, hard-04, hard-05
+        # Picks max by (primary, id) within each tier: easy -> medium -> hard
         assert [p.id for p in selected] == [
-            "cube-hard-03",
-            "cube-hard-04",
+            "cube-easy-02",
+            "cube-medium-02",
             "cube-hard-05",
         ]
 
-    def test_select_v2_levels_handles_fewer_than_three_hard_puzzles(self) -> None:
+    def test_select_v2_levels_handles_missing_tiers(self) -> None:
         from puregamebench.v2.protocol import select_v2_levels
 
         puzzles = [
@@ -285,7 +286,7 @@ class TestV2ConstantsAndSelectLevels:
         ]
 
         selected = select_v2_levels(puzzles)
-        assert [p.id for p in selected] == ["custom-hard-01", "custom-hard-02"]
+        assert [p.id for p in selected] == ["custom-easy-01", "custom-hard-02"]
 
 
 class TestV2OAEScoring:
@@ -384,6 +385,7 @@ class TestV2SharedContracts:
                 "game_won",
                 "level_budget",
                 "call_budget",
+                "level_timeout",
                 "invalid_reply_limit",
                 "policy_violation",
                 "cli_exited_early",
@@ -396,6 +398,7 @@ class TestV2SharedContracts:
                 "game_won",
                 "level_budget",
                 "call_budget",
+                "level_timeout",
                 "invalid_reply_limit",
                 "policy_violation",
                 "cli_exited_early",
@@ -405,6 +408,7 @@ class TestV2SharedContracts:
             "game_won": TerminalReason.SOLVED,
             "level_budget": TerminalReason.OUT_OF_STEPS,
             "call_budget": TerminalReason.OUT_OF_CALLS,
+            "level_timeout": TerminalReason.OUT_OF_TIME,
             "invalid_reply_limit": TerminalReason.EMPTY_RESPONSE_LIMIT,
             "policy_violation": TerminalReason.FAILED_FINAL_ATTEMPT,
             "cli_exited_early": TerminalReason.FAILED_FINAL_ATTEMPT,

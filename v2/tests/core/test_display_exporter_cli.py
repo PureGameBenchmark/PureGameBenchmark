@@ -996,11 +996,11 @@ def test_cli_list_games_generate_verify_and_removed_v1_flags(
     assert rc_deny == 1
     assert "force" in capsys.readouterr().err.lower()
 
-    # Default v2 generate produces 3 hard puzzles per game.
+    # Default v2 generate produces 3 ladder puzzles (easy/medium/hard) per game.
     assert cli.main(["generate", "--games", "fake", "--seed", "42", "--workers", "1", "--custom-dir", str(custom_dir)]) == 0
     manifest = json.loads((custom_dir / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["games"]["fake"]["puzzle_count"] == 3
-    assert manifest["games"]["fake"]["counts_by_tier"] == {"hard": 3}
+    assert manifest["games"]["fake"]["counts_by_tier"] == {"easy": 1, "medium": 1, "hard": 1}
 
     assert cli.main(["verify-suite", "--suite", "custom", "--custom-dir", str(custom_dir)]) == 0
 

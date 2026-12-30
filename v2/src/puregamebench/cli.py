@@ -67,11 +67,14 @@ from puregamebench.v2.baselines import (
 )
 from puregamebench.v2.protocol import (
     V2_LEVELS_PER_GAME,
+    V2_LEVEL_WALL_CLOCK_CAP,
+    V2_MAX_OUTPUT_TOKENS,
     V2_MAX_REFLECTIONS_PER_EPISODE,
     V2_MAX_STEPS_PER_LEVEL,
     V2_PLAN_CAP,
     V2_RULES_VERSION,
     V2_SUITE_VERSION,
+    V2_TIER_LADDER,
     oae_weight_sum,
 )
 from puregamebench.v2.runner import V2EpisodeTask, run_v2_batch
@@ -377,6 +380,8 @@ def _cmd_list_games(args: argparse.Namespace) -> int:
         "max_steps_per_level": V2_MAX_STEPS_PER_LEVEL,
         "max_reflections_per_episode": V2_MAX_REFLECTIONS_PER_EPISODE,
         "plan_cap": V2_PLAN_CAP,
+        "level_wall_clock_cap_sec": V2_LEVEL_WALL_CLOCK_CAP,
+        "max_output_tokens": V2_MAX_OUTPUT_TOKENS,
     }
     rows: list[dict[str, Any]] = []
     for p in plugins:
@@ -403,9 +408,9 @@ def _cmd_list_games(args: argparse.Namespace) -> int:
     print(
         f"PureGameBenchmark v2 (WitnessBench OAE · {V2_SUITE_VERSION} · "
         f"{V2_MAX_STEPS_PER_LEVEL} steps/lvl · {V2_MAX_REFLECTIONS_PER_EPISODE} refl/ep · "
-        f"{V2_PLAN_CAP} steps/plan)"
+        f"{V2_PLAN_CAP} steps/plan · {V2_LEVEL_WALL_CLOCK_CAP}s/lvl · <={V2_MAX_OUTPUT_TOKENS} out/turn)"
     )
-    print(f"{'ID':<14} {'Pool':<7} {'Hidden':<6} {'Hard Levels L1..L3 (S_opt)'}")
+    print(f"{'ID':<14} {'Pool':<7} {'Hidden':<6} {'Ladder Levels L1..L3 [E/M/H] (S_opt)'}")
     print("-" * 96)
     for row in rows:
         lvls = ", ".join(
@@ -419,15 +424,18 @@ def _cmd_list_games(args: argparse.Namespace) -> int:
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
-    if args.tier is not None and args.tier.strip().lower() != "hard":
-        print(
-            f"Error: v2 only evaluates the 3 hard levels per game; got --tier {args.tier!r}.",
-            file=sys.stderr,
-        )
-        return 2
+    tier_filter: str | None = None
+    if args.tier is not None:
+        tier_filter = args.tier.strip().lower()
+        if tier_filter not in V2_TIER_LADDER:
+            print(
+                f"Error: --tier must be one of {', '.join(V2_TIER_LADDER)}; got {args.tier!r}.",
+                file=sys.stderr,
+            )
+            return 2
     if getattr(args, "game_opt", None):
         print(
-            "Error: --game-opt is not supported in v2 (fixed 3-level hard suite).",
+            "Error: --game-opt is not supported in v2 (fixed 3-level easy/medium/hard suite).",
             file=sys.stderr,
         )
         return 2
@@ -618,6 +626,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 continue
             weight_sum = oae_weight_sum(len(level_list))
             indexed = list(enumerate(level_list, start=1))
+            if tier_filter is not None:
+                indexed = [(idx, p) for idx, p in indexed if p.tier == tier_filter]
             eff_filter = levels_filter if levels_filter is not None else saved_level_ids.get(gid)
             if eff_filter is not None:
                 indexed = [(idx, p) for idx, p in indexed if p.id in eff_filter]
@@ -635,7 +645,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             level_ids_by_game[gid] = [p.id for _, p in indexed]
 
         if not selected_games:
-            print("Error: no v2 hard puzzles matched the requested filters.", file=sys.stderr)
+            print("Error: no v2 puzzles matched the requested filters.", file=sys.stderr)
             return 1
 
         tasks: list[V2EpisodeTask] = []
@@ -946,7 +956,7 @@ def _cmd_generate(args: argparse.Namespace) -> int:
 
     total = len(games) * V2_LEVELS_PER_GAME
     print(
-        f"Generated {suite_type} suite in {out_dir} ({len(games)} game(s), {total} hard puzzles)."
+        f"Generated {suite_type} suite in {out_dir} ({len(games)} game(s), {total} puzzles)."
     )
     return 0
 
@@ -1024,7 +1034,7 @@ def _cmd_verify_suite(args: argparse.Namespace) -> int:
     if args.suite == "official":
         print(
             f"Verified official v2 suite ({loaded.suite_id}): "
-            f"{len(loaded.puzzles_by_game)} game(s), {v2_level_count} hard levels OK."
+            f"{len(loaded.puzzles_by_game)} game(s), {v2_level_count} ladder levels OK."
         )
     else:
         print(
@@ -1196,7 +1206,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Model names or aliases, optionally scoped as 'model@prov' (comma/space separated), or 'all'",
     )
     p_run.add_argument("--suite", choices=["official", "custom"], default=None, help="Suite type (default: official)")
-    p_run.add_argument("--tier", default=None, help="Difficulty tier filter (only 'hard' is supported in v2)")
+    p_run.add_argument("--tier", default=None, help="Difficulty tier filter (easy | medium | hard)")
     p_run.add_argument("--levels", nargs="+", default=None, help="Level IDs to run (comma/space separated)")
     p_run.add_argument("--game-opt", action="append", default=[], help="Unsupported in v2 (rejected explicitly)")
     p_run.add_argument("--display", default="tui", help="Display mode: none | tui | web | tui,web")

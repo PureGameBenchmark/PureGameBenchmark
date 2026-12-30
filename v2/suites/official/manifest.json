@@ -3,204 +3,248 @@
   "suite_type": "official",
   "suite_id": "v2.0",
   "suite_version": "v2.0",
-  "generated_at": "2026-12-25T15:33:35Z",
+  "generated_at": "2026-12-30T12:32:15Z",
   "games": {
     "atomix": {
       "file": "atomix.json",
-      "file_hash": "c873387b13c361e95b0cae983538de3eb84421372d477a9d592ddea07fadb6d0",
+      "file_hash": "b8f5dfeb0d286f967f683be7c192708e53cdcc18c0162a7298b86099b451c997",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "baba_is_you": {
       "file": "baba_is_you.json",
-      "file_hash": "65ab2934998d790dd6b5fa73e20b3f2364573eb80fb5fbdea39970977c583e11",
+      "file_hash": "0810bc1db58a4a59fe4a626623f4d986607704bf22ec7552c2659c323046ae7d",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "blackbox": {
       "file": "blackbox.json",
-      "file_hash": "b4c8572701f3f62d4ebf392dba5d8b11a2b7ecb83ee733b0c8793d1b31db6764",
+      "file_hash": "1cdede9be1d6275ef5d294f65d4d73fcbcea4f684d0668112b21ac152c9487ce",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "bridge_lab": {
       "file": "bridge_lab.json",
-      "file_hash": "ab11118b369601cb3f88c381e083ff95001fc1304fe473529dae4394d5d67eaa",
+      "file_hash": "dfb4eda8138a0f7a45944af1dc13afe8df6512c7fc33f33e72ab378c2c8a6a73",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "bridges": {
       "file": "bridges.json",
-      "file_hash": "374062226c5d0892681f1fdbd6a4e3cdba6ae7300b2db735e5ab81f41475fde4",
+      "file_hash": "7205a78f9c740d3fb78cc5c90cb22332479df380446b3d6b1fb8763dc8ac914a",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "cube": {
       "file": "cube.json",
-      "file_hash": "0c12e19ddbe6f00c3f1d102a70b331200aa6fed33b827eed40161836ff549e7c",
+      "file_hash": "d2909dabd04dd159fc0a7c3330b43ebc4d95ae0cb677238655e7ee32fd013c09",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "dominosa": {
       "file": "dominosa.json",
-      "file_hash": "aeaa193f10d6f606ab5ac1c9b77648434bce2547d79283626ccc03d6ae2f7d56",
+      "file_hash": "68c65a6c60250e751a9349420574472f5f474e2573180bb71579647046c2a906",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "flip": {
       "file": "flip.json",
-      "file_hash": "806ac1299669ba1f29acac943df7431dfda9c300dd3b5a0e148b94b7f418b21c",
+      "file_hash": "83efecc934dbb5f963523b1b7a3f62e2657245d0ee9e5e6a8710f560b57bb009",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "freecell": {
       "file": "freecell.json",
-      "file_hash": "ed41fa2cd1b82bd43ca2e4730482390a51d2cfed1dd3fac6b11e74c749bca377",
+      "file_hash": "e5267a3dd13e4e42d013523e6748b19184bc8d86397a941d9d56cd06336d3351",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "guess": {
       "file": "guess.json",
-      "file_hash": "8c3e5449d5179fd695dfb3e784720825e617ccad30ebc9cfdaf5aa9b2b36bb1a",
+      "file_hash": "317dca7c41aa9b11b4f9ca156981ec9526aee704d13c161e5b63e3cce5c333ed",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "kakuro": {
       "file": "kakuro.json",
-      "file_hash": "e4611bc0ec6e9623948e2f2f186176e2c3bfdefd3510a12cf8d3b18745871722",
+      "file_hash": "e0ab3949a4a30ce9d2d8dc338802185539a6db280067d69147fc7d8ebe6af9f1",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "klotski": {
       "file": "klotski.json",
-      "file_hash": "afa3b4ceb7574e0d4d9969e4c88753cf2c0d1f7310a8c4fe4dd19df085ddb19e",
+      "file_hash": "4974f76fbd88d94ee377dc56a89e9c8ed69232a31f46a8e519f53e81fce315be",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "loopy": {
       "file": "loopy.json",
-      "file_hash": "373ec1d50b9f5e4ce937a713813995dac8e218137088ca373acfbc02f6d87727",
+      "file_hash": "3552a0856f50d079f1f9861842dd95c0c7baf05ee4e35f09f1d50815a276ef36",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "marble_run": {
       "file": "marble_run.json",
-      "file_hash": "afe5ba0b25a5466044f15212dec32a9fa3b465a9294a4ae1e501953640c4497b",
+      "file_hash": "9e0a371363e968f0164322bcc76acb184e56fc9d8522183157364ca47c14d4d0",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "minesweeper": {
       "file": "minesweeper.json",
-      "file_hash": "c7b2780807fa0d8f35ff1915f5a6b0ee6ae570be00162273e4e2dbebaeddfc19",
+      "file_hash": "91e64600f4b7b7ce635a30d686ec9983d549b9ed9b5e6adeaee2983a3edae6fe",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "pattern": {
       "file": "pattern.json",
-      "file_hash": "556ce4154e65b46d810f6e311cae653206e759fc93512846d4b05b72c6df1e34",
+      "file_hash": "3e12e89e7b6326b7450b3e22e06f92ad5530c3ac2203fad8516b11f7420b5e6d",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "pegs": {
       "file": "pegs.json",
-      "file_hash": "a845d287d0cdffd8d1c5a33bf6b8df14886b259169419eed3f5c1b6817fa64bc",
+      "file_hash": "440babb840d090ed250a7585dc955acc52f9a77840c4b064b4361a3f2655f1e7",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "rush_hour": {
       "file": "rush_hour.json",
-      "file_hash": "5b5ce484b8e7691fc4c59d7e7c9bd8c4c3327f314dc00855d314efe2e6a18adf",
+      "file_hash": "8520335987552677df3c28620d22a14ed299f4ecf727bc72100e9e523a210c46",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "sokoban": {
       "file": "sokoban.json",
-      "file_hash": "6971eeff0b71cd1bd92b87b11e0c74073770e1d241e8be94445443524a89567c",
+      "file_hash": "af4d4a52213a0dfd3ed998730e90413d98e2f3b6888ceb362f21e92c91b0ba9a",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "sudoku": {
       "file": "sudoku.json",
-      "file_hash": "7280c1dce90ff110b08063f86b4cdd0e9e7666716ca852bc06fecdcd105598a4",
+      "file_hash": "f833248e85cf3fd3210b3f30eb96171702c758e1fcbb2791dbe7fbc07468f4e7",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "tangram": {
       "file": "tangram.json",
-      "file_hash": "2be9acfda98d1704c16f0ce4d2aa495ec04cc9c66efde24d781db3433090b364",
+      "file_hash": "27cd5e324a08116d543915e58fbdfec0aa4518409d02dea30a6b38f887e8aa5a",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     },
     "yinyang": {
       "file": "yinyang.json",
-      "file_hash": "95f12343a87784d1a73ecc7b63b16bf09086a80cc59e33736408d594a9aa7c59",
+      "file_hash": "025b321556a9c0c2d0ad350610923632c11db9f3254fa0a1b1cbcaefe295d688",
       "rules_version": "1.0",
       "puzzle_count": 3,
       "counts_by_tier": {
-        "hard": 3
+        "easy": 1,
+        "medium": 1,
+        "hard": 1
       }
     }
   }

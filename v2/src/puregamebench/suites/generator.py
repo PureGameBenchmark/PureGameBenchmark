@@ -25,7 +25,7 @@ from puregamebench.suites.loader import (
     SUITE_SCHEMA_VERSION,
     verify_puzzle_entry,
 )
-from puregamebench.v2.protocol import V2_LEVELS_PER_GAME
+from puregamebench.v2.protocol import V2_LEVELS_PER_GAME, V2_TIER_LADDER
 
 _WORKER_BUILTIN_REGISTRY: GameRegistry | None = None
 
@@ -262,10 +262,14 @@ def generate_suite(
             worker_plugin = plugin
             use_process_pool = False
 
-        for index in range(1, per_game + 1):
-            task_seed = _derive_task_seed(base_seed, gid, "hard", index)
+        tier_index_counts: dict[Tier, int] = {"easy": 0, "medium": 0, "hard": 0}
+        for pos in range(per_game):
+            tier = V2_TIER_LADDER[pos % len(V2_TIER_LADDER)]
+            tier_index_counts[tier] += 1
+            index = tier_index_counts[tier]
+            task_seed = _derive_task_seed(base_seed, gid, tier, index)
             tasks.append(
-                (gid, "hard", index, task_seed, per_puzzle_timeout_sec, worker_plugin)
+                (gid, tier, index, task_seed, per_puzzle_timeout_sec, worker_plugin)
             )
 
     requested_workers = (
@@ -300,9 +304,10 @@ def generate_suite(
         seen_ids_by_game[gid].add(puzzle.id)
         puzzles_by_game[gid].append(puzzle)
 
+    tier_rank = {tier: idx for idx, tier in enumerate(V2_TIER_LADDER)}
     for gid in games:
         puzzles_by_game[gid].sort(
-            key=lambda p: (float(p.difficulty_metrics["primary"]), p.id)
+            key=lambda p: (tier_rank.get(p.tier, len(V2_TIER_LADDER)), float(p.difficulty_metrics["primary"]), p.id)
         )
 
     target_path.parent.mkdir(parents=True, exist_ok=True)
@@ -329,12 +334,15 @@ def generate_suite(
             }
             raw_bytes = _write_json_fsync(staging_dir / file_name, envelope)
             file_hash = hashlib.sha256(raw_bytes).hexdigest()
+            tier_counts: dict[str, int] = {}
+            for p in game_puzzles:
+                tier_counts[p.tier] = tier_counts.get(p.tier, 0) + 1
             manifest_games[gid] = {
                 "file": file_name,
                 "file_hash": file_hash,
                 "rules_version": plugin.meta.rules_version,
                 "puzzle_count": len(game_puzzles),
-                "counts_by_tier": {"hard": per_game},
+                "counts_by_tier": tier_counts,
             }
             files_to_promote.append(file_name)
 

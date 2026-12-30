@@ -147,8 +147,8 @@ def test_official_v2_0_manifest_immutability_and_oae_scoring() -> None:
     total_puzzles = 0
     for gid, entry in manifest_games.items():
         assert entry["rules_version"] == "1.0", f"[{gid}] manifest rules_version != '1.0'"
-        assert entry["puzzle_count"] == V2_LEVELS_PER_GAME == 3, f"[{gid}] expected 3 hard puzzles"
-        assert entry["counts_by_tier"] == {"hard": V2_LEVELS_PER_GAME}
+        assert entry["puzzle_count"] == V2_LEVELS_PER_GAME == 3, f"[{gid}] expected 3 ladder puzzles"
+        assert entry["counts_by_tier"] == {"easy": 1, "medium": 1, "hard": 1}
         raw = (paths.official_dir / f"{gid}.json").read_bytes()
         assert hashlib.sha256(raw).hexdigest() == entry["file_hash"], (
             f"[{gid}] on-disk SHA-256 drifted from manifest.json"
@@ -163,7 +163,7 @@ def test_official_v2_0_manifest_immutability_and_oae_scoring() -> None:
     assert set(loaded.puzzles_by_game.keys()) == EXPECTED_22_GAMES
     assert sum(len(ps) for ps in loaded.puzzles_by_game.values()) == 66
     for gid, puzzles in loaded.puzzles_by_game.items():
-        assert [p.tier for p in puzzles] == ["hard", "hard", "hard"], f"[{gid}] must be hard-only"
+        assert [p.tier for p in puzzles] == ["easy", "medium", "hard"], f"[{gid}] must be E/M/H ladder"
         keys = [(float(p.difficulty_metrics["primary"]), p.id) for p in puzzles]
         assert keys == sorted(keys), f"[{gid}] puzzles must be ordered by (primary, id)"
 

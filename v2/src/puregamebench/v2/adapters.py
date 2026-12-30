@@ -1132,18 +1132,16 @@ def verify_v2_witness_replay(plugin: GamePlugin, puzzle: PuzzleSpec) -> tuple[st
     steps_used = 0
     for tc in puzzle.witness.get("tool_calls", ()):
         for action in chunk_witness_action(gid, tc["name"], tc["arguments"]):
-            while True:
-                res = adapter.execute_plan(
-                    [action], remaining_level_steps=V2_MAX_STEPS_PER_LEVEL - steps_used
-                )
-                steps_used += res.steps_consumed
-                if res.auto_reset:
-                    return f"[{puzzle.id}] unexpected auto_reset during witness replay", steps_used
-                if res.solved:
-                    return None, steps_used
-                if gid == "freecell" and action.action == "auto_sweep" and res.steps_consumed == V2_PLAN_CAP:
-                    continue
-                break
+            res = adapter.execute_plan(
+                [action],
+                remaining_level_steps=V2_MAX_STEPS_PER_LEVEL - steps_used,
+                plan_cap=None if (gid == "freecell" and action.action == "auto_sweep") else V2_PLAN_CAP,
+            )
+            steps_used += res.steps_consumed
+            if res.auto_reset:
+                return f"[{puzzle.id}] unexpected auto_reset during witness replay", steps_used
+            if res.solved:
+                return None, steps_used
     return f"[{puzzle.id}] witness replay did not solve via V2GameAdapter (steps={steps_used})", steps_used
 
 

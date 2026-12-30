@@ -4,31 +4,80 @@
   "rules_version": "1.0",
   "suite_type": "official",
   "suite_id": "v2.0",
-  "generated_at": "2026-12-13T16:05:55Z",
+  "generated_at": "2026-12-30T12:32:15Z",
   "puzzles": [
     {
-      "id": "sokoban-hard-05",
+      "id": "sokoban-easy-05",
       "game_id": "sokoban",
-      "tier": "hard",
-      "seed": 52449886,
+      "tier": "easy",
+      "seed": 882140915,
       "difficulty_metrics": {
-        "primary": 36,
-        "pushes": 36,
-        "moves": 82,
+        "primary": 17,
+        "pushes": 17,
+        "moves": 45,
+        "boxes": 3,
+        "rows": 7,
+        "cols": 7
+      },
+      "payload": {
+        "grid": [
+          "#######",
+          "##_@###",
+          "##_$#_#",
+          "##$___#",
+          "#_____#",
+          "#._$..#",
+          "#######"
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "move",
+            "arguments": {
+              "moves": "DDRDDLULLDRRRULLURUU"
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": "LDDDRRRULDLLUURDLDRU"
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": "RDLDL"
+            }
+          }
+        ],
+        "moves": "DDRDDLULLDRRRULLURUULDDDRRRULDLLUURDLDRURDLDL",
+        "pushes": 17
+      },
+      "puzzle_hash": "0ae960de0f1f5d51b2956294bea0af6905d69b6df29073524a85ec1f68e0599a"
+    },
+    {
+      "id": "sokoban-medium-03",
+      "game_id": "sokoban",
+      "tier": "medium",
+      "seed": 1438721199,
+      "difficulty_metrics": {
+        "primary": 34,
+        "pushes": 34,
+        "moves": 101,
         "boxes": 4,
-        "rows": 9,
+        "rows": 8,
         "cols": 10
       },
       "payload": {
         "grid": [
           "##########",
-          "#__##@#__#",
-          "#__##$___#",
-          "#_______.#",
-          "#___$$#_.#",
-          "#__##___.#",
-          "#_$##___.#",
-          "#__#######",
+          "######__.#",
+          "#___##__.#",
+          "##___$@_##",
+          "#__$$___.#",
+          "#_$_##__.#",
+          "#___######",
           "##########"
         ]
       },
@@ -37,108 +86,44 @@
           {
             "name": "move",
             "arguments": {
-              "moves": "DRDLDLLURRRRURDDDUUL"
+              "moves": "LLLDRRRURDLDRULLLLLL"
             }
           },
           {
             "name": "move",
             "arguments": {
-              "moves": "LLLLLLDDRULURRRRRRUR"
+              "moves": "DDRRUDLLUURRRRRRULLL"
             }
           },
           {
             "name": "move",
             "arguments": {
-              "moves": "DDULLLDLLLDLDDRUUULU"
+              "moves": "LULDRDDDLLURLURRRRRL"
             }
           },
           {
             "name": "move",
             "arguments": {
-              "moves": "RRRRRRURDLDDDLLUULUR"
+              "moves": "LLLDDRULURRURRDDRUUL"
             }
           },
           {
             "name": "move",
             "arguments": {
-              "moves": "RR"
+              "moves": "LLDRRDRULUURLDDRUULU"
+            }
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": "R"
             }
           }
         ],
-        "moves": "DRDLDLLURRRRURDDDUULLLLLLLDDRULURRRRRRURDDULLLDLLLDLDDRUUULURRRRRRURDLDDDLLUULURRR",
-        "pushes": 36
+        "moves": "LLLDRRRURDLDRULLLLLLDDRRUDLLUURRRRRRULLLLULDRDDDLLURLURRRRRLLLLDDRULURRURRDDRUULLLDRRDRULUURLDDRUULUR",
+        "pushes": 34
       },
-      "puzzle_hash": "93ad95eb9ba84f97b54d9499d10d8246e55167019e59da1fc20c14caaee15ad2"
-    },
-    {
-      "id": "sokoban-hard-01",
-      "game_id": "sokoban",
-      "tier": "hard",
-      "seed": 539691284,
-      "difficulty_metrics": {
-        "primary": 44,
-        "pushes": 44,
-        "moves": 103,
-        "boxes": 4,
-        "rows": 9,
-        "cols": 11
-      },
-      "payload": {
-        "grid": [
-          "###########",
-          "#__####_#_#",
-          "#__$__$_$_#",
-          "#____@$__.#",
-          "#__####__.#",
-          "#__####__.#",
-          "#######__.#",
-          "#######___#",
-          "###########"
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "move",
-            "arguments": {
-              "moves": "RRULDRDRRUULRDDLLURU"
-            }
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": "RDDDUULLLLLULDLLUURD"
-            }
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": "LDRRRRRRRURDDULLLULL"
-            }
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": "LDLLUURDLDRRRRRRRURD"
-            }
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": "ULLLLLLDLLUURDLDRRRR"
-            }
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": "RRR"
-            }
-          }
-        ],
-        "moves": "RRULDRDRRUULRDDLLURURDDDUULLLLLULDLLUURDLDRRRRRRRURDDULLLULLLDLLUURDLDRRRRRRRURDULLLLLLDLLUURDLDRRRRRRR",
-        "pushes": 44
-      },
-      "puzzle_hash": "73f0ae2e911e85861c5719d0c44fbc795e18bc85d0681a1c6f44cba9bd12e988"
+      "puzzle_hash": "d30ebe62d08e1d91d0e897f5273e271c04989b8fa7219347533948b163fc0fbd"
     },
     {
       "id": "sokoban-hard-03",

@@ -406,12 +406,14 @@ class TestRunV2Episode:
         events = sub.drain()
         bus.close()
 
-        # Stateless 2-message calls with tools=None and no wall-clock deadline
+        # Stateless 2-message calls with tools=None, <=65536 output cap, and 30m level wall-clock deadline
         assert len(llm.calls) == 4
         for call in llm.calls:
             assert len(call["messages"]) == 2
             assert call["tools"] is None
-            assert call["kwargs"]["deadline_mono"] is None
+            assert call["kwargs"]["max_tokens"] == 65536
+            assert call["kwargs"]["deadline_mono"] is not None
+            assert call["kwargs"]["deadline_mono"] > 0
         # Rule carried verbatim into L2 prompt
         assert "[carried] Alpha rule (0, 1)" in llm.calls[1]["messages"][1]["content"]
 
@@ -482,26 +484,26 @@ class TestRunV2Episode:
         assert len(ep.attempts) == 1  # L2 and L3 never executed
         assert ep.attempts[0].terminal == TerminalReason.OUT_OF_STEPS
 
-    def test_call_budget_aborts_episode_at_150_reflections(self, tmp_path: Path) -> None:
+    def test_call_budget_aborts_episode_at_60_reflections(self, tmp_path: Path) -> None:
         from puregamebench.v2.runner import run_v2_episode
 
-        puzzles = [_puzzle("cube-hard-01"), _puzzle("cube-hard-02"), _puzzle("cube-hard-03")]
+        puzzles = [_puzzle("cube-easy-01"), _puzzle("cube-medium-01"), _puzzle("cube-hard-01")]
         llm = _ScriptedLLM([_reply('<meta>wait</meta><plan>[{"action":"move","args":{"dir":"U"}}]</plan>')])
-        # Resume right after L1 solved with 149 reflections already spent
+        # Resume right after L1 solved with 59 reflections already spent
         cp = EpisodeCheckpoint(
             next_level_index=2,
             rule_store={"next_id": 1, "rules": []},
-            used_reflections=149,
+            used_reflections=59,
             completed_levels=[
                 {
                     "level_index": 1,
-                    "level_id": "cube-hard-01",
+                    "level_id": "cube-easy-01",
                     "oae_efficiency": 1.0,
                     "solved": True,
                     "score_delta": 16.6667,
                     "steps": 10,
                     "ref_steps": 10,
-                    "reflection_calls": 149,
+                    "reflection_calls": 59,
                     "reset_count": 0,
                 }
             ],
@@ -523,12 +525,50 @@ class TestRunV2Episode:
 
         assert ep.stop_reason == "call_budget"
         assert ep.is_complete is True
-        assert ep.reflection_calls == 150
+        assert ep.reflection_calls == 60
         assert ep.passed_count == 1
         assert ep.oae_score == 16.6667
         assert len(ep.attempts) == 1
         assert ep.attempts[0].level_index == 2
         assert ep.attempts[0].terminal == TerminalReason.OUT_OF_CALLS
+
+    def test_level_wall_clock_timeout_aborts_episode_as_complete_out_of_time(
+        self, tmp_path: Path
+    ) -> None:
+        from puregamebench.core.llm_client import DeadlineExceededError
+        from puregamebench.v2.runner import run_v2_episode
+
+        puzzles = [_puzzle("cube-easy-01"), _puzzle("cube-medium-01"), _puzzle("cube-hard-01")]
+        llm = _ScriptedLLM(
+            [
+                _reply('<plan>[{"action":"move","args":{"dir":"U"}}]</plan>'),
+                DeadlineExceededError("Level deadline exceeded"),
+            ]
+        )
+
+        ep = run_v2_episode(
+            batch_id="b_timeout",
+            game_id="cube",
+            puzzles=puzzles,
+            ref_steps_by_level={1: 2, 2: 2, 3: 2},
+            llm_client=llm,
+            adapter_factory=lambda p: _ScriptedAdapter(
+                p, solve_on_call=1 if p.id == "cube-easy-01" else None, steps_per_call=2
+            ),
+            data_dir=tmp_path / "data",
+            model_name="mock-model",
+            thinking="none",
+            llm_type="openai_completion",
+        )
+
+        assert ep.stop_reason == "level_timeout"
+        assert ep.is_complete is True
+        assert ep.passed_count == 1
+        assert ep.oae_score == 16.6667
+        assert len(ep.attempts) == 2
+        assert ep.attempts[1].level_index == 2
+        assert ep.attempts[1].passed is False
+        assert ep.attempts[1].terminal == TerminalReason.OUT_OF_TIME
 
     def test_truncation_missing_plan_rule_edit_reset_counter_and_invalid_abort(
         self, tmp_path: Path
@@ -700,7 +740,7 @@ class TestRunV2Episode:
         assert ep.reflection_calls == 7
         assert [a.level_index for a in ep.attempts] == [2, 3]
         assert "[carried] Carried L1 rule" in llm.calls[0]["messages"][1]["content"]
-        assert "Episode Reflections: 5/150" in llm.calls[0]["messages"][1]["content"]
+        assert "Episode Reflections: 5/60" in llm.calls[0]["messages"][1]["content"]
 
     def test_mismatched_subset_checkpoint_restarts_cleanly_and_hash_mismatch_raises(
         self, tmp_path: Path
@@ -817,11 +857,11 @@ class TestRunV2Episode:
         from puregamebench.v2.runner import run_v2_episode
 
         puzzles = [_puzzle("cube-hard-01"), _puzzle("cube-hard-02"), _puzzle("cube-hard-03")]
-        # Start on L2 with 150 reflections already spent -> must stop before L2 attempt is created
+        # Start on L2 with 60 reflections already spent -> must stop before L2 attempt is created
         ckpt = EpisodeCheckpoint(
             next_level_index=2,
             rule_store={"next_id": 1, "rules": []},
-            used_reflections=150,
+            used_reflections=60,
             completed_levels=[
                 {
                     "level_index": 1,
@@ -830,7 +870,7 @@ class TestRunV2Episode:
                     "solved": True,
                     "steps": 2,
                     "ref_steps": 2,
-                    "reflection_calls": 150,
+                    "reflection_calls": 60,
                     "truncated_turns": 1,
                 }
             ],

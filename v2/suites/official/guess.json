@@ -4,83 +4,77 @@
   "rules_version": "1.0",
   "suite_type": "official",
   "suite_id": "v2.0",
-  "generated_at": "2026-12-13T16:05:55Z",
+  "generated_at": "2026-12-30T12:32:15Z",
   "puzzles": [
     {
-      "id": "guess-hard-03",
+      "id": "guess-easy-05",
       "game_id": "guess",
-      "tier": "hard",
-      "seed": 1506085930,
+      "tier": "easy",
+      "seed": 2058675822,
       "difficulty_metrics": {
-        "primary": 3172,
-        "length": 6,
-        "num_colors": 8,
-        "allow_duplicates": true,
+        "primary": 1104,
+        "length": 4,
+        "num_colors": 6,
+        "allow_duplicates": false,
         "max_guesses": 10,
         "distinct_colors": 4,
-        "repeat_count": 2,
-        "max_multiplicity": 2
+        "repeat_count": 0,
+        "max_multiplicity": 1
       },
       "payload": {
-        "length": 6,
+        "length": 4,
         "colors": [
           "R",
           "G",
           "B",
           "Y",
           "O",
-          "P",
-          "C",
-          "W"
-        ],
-        "allow_duplicates": true,
-        "max_guesses": 10,
-        "code_fingerprint": "fd988da35b0c35b408bfb5ab68af68f33e755d8b8f68e4118aa2eb103bf0e6de"
-      },
-      "witness": {
-        "secret_code": [
-          "C",
-          "O",
-          "O",
-          "R",
-          "C",
           "P"
         ],
+        "allow_duplicates": false,
+        "max_guesses": 10,
+        "code_fingerprint": "62552cc3fa08033fa5b194cfc52734e5339f6a9149fd130e54df060c8bddb87a"
+      },
+      "witness": {
+        "secret_code": [
+          "P",
+          "Y",
+          "R",
+          "O"
+        ],
         "tool_calls": [
           {
             "name": "guess",
             "arguments": {
               "code": [
-                "C",
-                "O",
-                "O",
+                "P",
+                "Y",
                 "R",
-                "C",
-                "P"
+                "O"
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "4a40057d9b7b577498fe6ba286481808ef8f141ed475fd13a443676a2c2595b0"
+      "puzzle_hash": "ddbf342b9a5f6e0fe4cb0c9b6b2621ccf34f8ddb80e4004bd8ac7a1669477c26"
     },
     {
-      "id": "guess-hard-04",
+      "id": "guess-medium-02",
       "game_id": "guess",
-      "tier": "hard",
-      "seed": 1359886392,
+      "tier": "medium",
+      "seed": 1935097942,
       "difficulty_metrics": {
-        "primary": 3173,
-        "length": 6,
-        "num_colors": 8,
+        "primary": 2209,
+        "length": 5,
+        "num_colors": 7,
         "allow_duplicates": true,
         "max_guesses": 10,
-        "distinct_colors": 4,
-        "repeat_count": 2,
-        "max_multiplicity": 3
+        "distinct_colors": 2,
+        "repeat_count": 3,
+        "max_multiplicity": 4
       },
       "payload": {
-        "length": 6,
+        "length": 5,
         "colors": [
           "R",
           "G",
@@ -88,39 +82,36 @@
           "Y",
           "O",
           "P",
-          "C",
-          "W"
+          "C"
         ],
         "allow_duplicates": true,
         "max_guesses": 10,
-        "code_fingerprint": "bd75b21fc9fceaccfe36283615352f1a76d9c4d91867c398fdc8b318b48a1667"
+        "code_fingerprint": "14f61d94f6718c86003cb9942085644824dbe09a6946c757b5aaa731dbde604f"
       },
       "witness": {
         "secret_code": [
-          "B",
-          "W",
-          "O",
-          "B",
-          "P",
-          "B"
+          "Y",
+          "Y",
+          "Y",
+          "R",
+          "Y"
         ],
         "tool_calls": [
           {
             "name": "guess",
             "arguments": {
               "code": [
-                "B",
-                "W",
-                "O",
-                "B",
-                "P",
-                "B"
+                "Y",
+                "Y",
+                "Y",
+                "R",
+                "Y"
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "7e33a195f5bbf47c2b68997033eba44224755b656efe4cd9ae4d24609b52c01a"
+      "puzzle_hash": "701994f59620384a744cbd5dc67ff6f135ac5f63e323a3db3c3d8d1c87227620"
     },
     {
       "id": "guess-hard-01",

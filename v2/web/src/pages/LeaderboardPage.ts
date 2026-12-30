@@ -429,15 +429,15 @@ function renderV2ScoringPanelHtml(suiteVersion: string, rulesVersion: string): s
         <div class="scoring-card">
           <h4>Suite Partition &amp; Multi-Seed Aggregation</h4>
           <ul class="scoring-list">
-            <li><strong>12 Core Games (36 Hard Levels):</strong> Arithmetic mean of the 12 game scores (<code>0.00–100.00</code>).</li>
-            <li><strong>10 Opt-In Games (30 Hard Levels):</strong> Reported independently in the Opt-In section; excluded from Core mean.</li>
+            <li><strong>12 Core Games (36 Levels, E/M/H Ladder):</strong> Arithmetic mean of the 12 game scores (<code>0.00–100.00</code>).</li>
+            <li><strong>10 Opt-In Games (30 Levels, E/M/H Ladder):</strong> Reported independently in the Opt-In section; excluded from Core mean.</li>
             <li><strong>Multi-Seed (<code>--seeds N</code>):</strong> Latest completed batch per <code>(model, thinking, agent, game)</code>, deduplicated by <code>seed</code>, mean ± <code>ddof=1</code> sample std.</li>
           </ul>
         </div>
         <div class="scoring-card">
           <h4>Budgets &amp; Tie-Breakers</h4>
           <ul class="scoring-list">
-            <li><strong>Budgets:</strong> <code>300</code> atomic steps/level · <code>150</code> reflections/game · <code>16</code> actions/plan · <code>5</code> invalid replies.</li>
+            <li><strong>Budgets:</strong> <code>300</code> atomic steps/level · <code>60</code> reflections/game · <code>30 min</code>/level · <code>&le;65,536</code> output tokens/turn · <code>16</code> actions/plan · <code>5</code> invalid replies.</li>
             <li><strong>Rule Book:</strong> Max <code>15</code> rules, <code>+2</code> added per call, carried verbatim across <code>L1 → L2 → L3</code>.</li>
             <li><strong>Tie-Breakers:</strong> Higher OAE → fewer tokens → shorter duration → fewer steps.</li>
           </ul>
@@ -628,7 +628,7 @@ export function renderLeaderboardData(root: HTMLElement, data: StaticIndexData):
           <p class="hero-sub">
             Evaluates 12 Core (+ 10 Opt-In) games with hidden rules, stateless reflection + carried Rule Book, and 0–100 OAE efficiency scoring.
           </p>
-          <p class="hero-note">3 hard levels per game (36 Core + 30 Opt-In). Multi-seed runs report latest-batch mean ± ddof=1 sample std.</p>
+          <p class="hero-note">3 ladder levels per game: Easy → Medium → Hard (36 Core + 30 Opt-In). Multi-seed runs report latest-batch mean ± ddof=1 sample std.</p>
         </div>
         <div class="hero-actions">
           <a class="btn-ghost" href="https://github.com/PureGameBenchmark/PureGameBenchmark" target="_blank" rel="noopener noreferrer">GitHub Repository ↗</a>

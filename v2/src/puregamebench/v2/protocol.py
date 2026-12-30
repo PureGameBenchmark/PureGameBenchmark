@@ -14,13 +14,15 @@ V2_RULES_VERSION: str = "v2-oae-1.0"
 V2_SUITE_VERSION: str = "v2.0"
 
 V2_LEVELS_PER_GAME: int = 3
+V2_TIER_LADDER: tuple[Tier, ...] = ("easy", "medium", "hard")
 V2_MAX_STEPS_PER_LEVEL: int = 300
-V2_MAX_REFLECTIONS_PER_EPISODE: int = 150
+V2_MAX_REFLECTIONS_PER_EPISODE: int = 60
 V2_PLAN_CAP: int = 16
 V2_MAX_RULES: int = 15
 V2_MAX_NEW_RULES_PER_CALL: int = 2
 V2_MAX_CONSECUTIVE_INVALID: int = 5
-V2_LEVEL_WALL_CLOCK_CAP: int | None = None
+V2_LEVEL_WALL_CLOCK_CAP: int = 1800
+V2_MAX_OUTPUT_TOKENS: int = 65536
 
 V2_EFFICIENCY_CAP: float = 1.15
 V2_OFFICIAL_WEIGHT_SUM: int = 6
@@ -29,6 +31,7 @@ V2StopReason = Literal[
     "game_won",
     "level_budget",
     "call_budget",
+    "level_timeout",
     "invalid_reply_limit",
     "policy_violation",
     "cli_exited_early",
@@ -41,6 +44,7 @@ V2_STOP_REASONS: frozenset[V2StopReason] = frozenset(
         "game_won",
         "level_budget",
         "call_budget",
+        "level_timeout",
         "invalid_reply_limit",
         "policy_violation",
         "cli_exited_early",
@@ -55,6 +59,7 @@ V2_COMPLETE_STOP_REASONS: frozenset[V2StopReason] = frozenset(
         "game_won",
         "level_budget",
         "call_budget",
+        "level_timeout",
         "invalid_reply_limit",
         "policy_violation",
         "cli_exited_early",
@@ -66,6 +71,7 @@ V2_STOP_TO_TERMINAL: dict[V2StopReason, TerminalReason] = {
     "game_won": TerminalReason.SOLVED,
     "level_budget": TerminalReason.OUT_OF_STEPS,
     "call_budget": TerminalReason.OUT_OF_CALLS,
+    "level_timeout": TerminalReason.OUT_OF_TIME,
     "invalid_reply_limit": TerminalReason.EMPTY_RESPONSE_LIMIT,
     "policy_violation": TerminalReason.FAILED_FINAL_ATTEMPT,
     "cli_exited_early": TerminalReason.FAILED_FINAL_ATTEMPT,
@@ -79,10 +85,13 @@ def _level_sort_key(puzzle: PuzzleSpec) -> tuple[float, str]:
 
 
 def select_v2_levels(puzzles: Sequence[PuzzleSpec]) -> list[PuzzleSpec]:
-    """Select the hardest up-to-3 ``hard`` puzzles, ordered ascending as L1..L3."""
-    hard = [p for p in puzzles if p.tier == "hard"]
-    top_desc = sorted(hard, key=_level_sort_key, reverse=True)[:V2_LEVELS_PER_GAME]
-    return sorted(top_desc, key=_level_sort_key)
+    """Select the hardest puzzle from each tier in ``easy -> medium -> hard`` order as L1..L3."""
+    selected: list[PuzzleSpec] = []
+    for tier in V2_TIER_LADDER:
+        candidates = [p for p in puzzles if p.tier == tier]
+        if candidates:
+            selected.append(max(candidates, key=_level_sort_key))
+    return selected
 
 
 def oae_weight_sum(level_count: int = V2_LEVELS_PER_GAME) -> int:

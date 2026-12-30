@@ -4,796 +4,79 @@
   "rules_version": "1.0",
   "suite_type": "official",
   "suite_id": "v2.0",
-  "generated_at": "2026-12-13T16:05:55Z",
+  "generated_at": "2026-12-30T12:32:15Z",
   "puzzles": [
     {
-      "id": "freecell-hard-02",
+      "id": "freecell-easy-01",
       "game_id": "freecell",
-      "tier": "hard",
-      "seed": 1774238124,
+      "tier": "easy",
+      "seed": 228967089,
       "difficulty_metrics": {
-        "primary": 3091,
-        "max_rank": 13,
-        "total_cards": 52,
-        "witness_steps": 91,
-        "witness_tool_calls": 21,
-        "solver_expanded_nodes": 110
+        "primary": 1034,
+        "max_rank": 6,
+        "total_cards": 24,
+        "witness_steps": 34,
+        "witness_tool_calls": 13,
+        "solver_expanded_nodes": 14
       },
       "payload": {
-        "max_rank": 13,
+        "max_rank": 6,
         "columns": [
+          [
+            "5C",
+            "6S",
+            "3C"
+          ],
           [
             "4D",
-            "3S",
             "2C",
-            "5S",
-            "7S",
-            "5C",
-            "QC"
+            "4C"
           ],
           [
-            "9S",
-            "2D",
-            "5H",
-            "6H",
-            "9C",
-            "AH",
-            "5D"
-          ],
-          [
-            "KD",
             "3H",
-            "8D",
-            "4C",
-            "3D",
-            "AD",
-            "7H"
+            "5S",
+            "3D"
           ],
           [
-            "8H",
-            "2S",
-            "10S",
-            "4H",
-            "JD",
-            "QH",
-            "AS"
-          ],
-          [
-            "6C",
-            "2H",
-            "10H",
-            "AC",
-            "3C",
-            "JH"
-          ],
-          [
-            "JC",
-            "8S",
-            "6D",
-            "QD",
-            "KS",
-            "10C"
-          ],
-          [
-            "7C",
-            "KC",
-            "QS",
-            "4S",
-            "7D",
-            "JS"
-          ],
-          [
-            "8C",
-            "6S",
-            "9H",
-            "9D",
-            "10D",
-            "KH"
-          ]
-        ]
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C2",
-                  "dst": "F0"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C1",
-                  "dst": "F1"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C0",
-                  "dst": "C7"
-                },
-                {
-                  "src": "C4",
-                  "dst": "C7"
-                },
-                {
-                  "src": "C5",
-                  "dst": "C7"
-                },
-                {
-                  "src": "C3",
-                  "dst": "C5"
-                },
-                {
-                  "src": "C6",
-                  "dst": "C5"
-                },
-                {
-                  "src": "C0",
-                  "dst": "F2"
-                },
-                {
-                  "src": "C1",
-                  "dst": "F3"
-                },
-                {
-                  "src": "C1",
-                  "dst": "C0"
-                },
-                {
-                  "src": "F2",
-                  "dst": "C0"
-                },
-                {
-                  "src": "C3",
-                  "dst": "F2"
-                },
-                {
-                  "src": "C4",
-                  "dst": "C3"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C4",
-                  "dst": "C5"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C1",
-                  "dst": "C4"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C2",
-                  "dst": "H1"
-                },
-                {
-                  "src": "C2",
-                  "dst": "C4"
-                },
-                {
-                  "src": "C2",
-                  "dst": "C1"
-                },
-                {
-                  "src": "C2",
-                  "dst": "H2"
-                },
-                {
-                  "src": "F3",
-                  "dst": "C5"
-                },
-                {
-                  "src": "C2",
-                  "dst": "F3"
-                },
-                {
-                  "src": "F1",
-                  "dst": "C2"
-                },
-                {
-                  "src": "C6",
-                  "dst": "F1"
-                },
-                {
-                  "src": "C6",
-                  "dst": "C2"
-                },
-                {
-                  "src": "F2",
-                  "dst": "C6"
-                },
-                {
-                  "src": "C3",
-                  "dst": "F2"
-                },
-                {
-                  "src": "C3",
-                  "dst": "H2"
-                },
-                {
-                  "src": "C3",
-                  "dst": "C6"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C3",
-                  "dst": "C5"
-                },
-                {
-                  "src": "F0",
-                  "dst": "C3"
-                },
-                {
-                  "src": "C4",
-                  "dst": "F0"
-                },
-                {
-                  "src": "C4",
-                  "dst": "H2"
-                },
-                {
-                  "src": "C4",
-                  "dst": "C3"
-                },
-                {
-                  "src": "C2",
-                  "dst": "C3",
-                  "count": 2
-                },
-                {
-                  "src": "C0",
-                  "dst": "C1",
-                  "count": 3
-                },
-                {
-                  "src": "C0",
-                  "dst": "C2"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C5",
-                  "dst": "C0",
-                  "count": 6
-                },
-                {
-                  "src": "C5",
-                  "dst": "F0"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C3",
-                  "dst": "H2"
-                },
-                {
-                  "src": "F1",
-                  "dst": "H1"
-                },
-                {
-                  "src": "C7",
-                  "dst": "C2",
-                  "count": 4
-                },
-                {
-                  "src": "C0",
-                  "dst": "H2"
-                },
-                {
-                  "src": "C6",
-                  "dst": "C3",
-                  "count": 3
-                },
-                {
-                  "src": "C6",
-                  "dst": "F1"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C7",
-                  "dst": "F2"
-                },
-                {
-                  "src": "C7",
-                  "dst": "C2"
-                },
-                {
-                  "src": "C7",
-                  "dst": "H2"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          }
-        ]
-      },
-      "puzzle_hash": "2a4deaf734591e0934a0ef2ed5249e0dea8097eb424727373c4db38ade50d421"
-    },
-    {
-      "id": "freecell-hard-01",
-      "game_id": "freecell",
-      "tier": "hard",
-      "seed": 25054145,
-      "difficulty_metrics": {
-        "primary": 3101,
-        "max_rank": 13,
-        "total_cards": 52,
-        "witness_steps": 101,
-        "witness_tool_calls": 20,
-        "solver_expanded_nodes": 117
-      },
-      "payload": {
-        "max_rank": 13,
-        "columns": [
-          [
-            "7C",
-            "AC",
-            "9H",
-            "AS",
-            "10C",
-            "5C",
-            "4D"
-          ],
-          [
-            "QD",
-            "6C",
-            "8D",
-            "5H",
-            "AH",
             "5D",
-            "KD"
+            "6C",
+            "AC"
           ],
           [
-            "7S",
-            "6D",
-            "4H",
-            "2S",
-            "JD",
-            "JH",
-            "7H"
-          ],
-          [
-            "2D",
-            "QC",
-            "10D",
-            "6H",
-            "8H",
-            "7D",
-            "3S"
-          ],
-          [
-            "8C",
-            "3C",
-            "QH",
-            "3D",
-            "2C",
-            "10S"
-          ],
-          [
-            "9D",
             "AD",
-            "KS",
-            "JC",
-            "5S",
-            "4S"
-          ],
-          [
-            "KH",
             "2H",
-            "9S",
-            "QS",
-            "4C",
-            "9C"
+            "6H"
           ],
           [
-            "KC",
-            "10H",
-            "3H",
-            "JS",
-            "6S",
-            "8S"
+            "AH",
+            "6D",
+            "4H"
+          ],
+          [
+            "AS",
+            "4S",
+            "2S"
+          ],
+          [
+            "3S",
+            "5H",
+            "2D"
           ]
         ]
       },
       "witness": {
         "tool_calls": [
           {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
             "name": "move",
             "arguments": {
               "moves": [
-                {
-                  "src": "C2",
-                  "dst": "C7"
-                },
-                {
-                  "src": "C4",
-                  "dst": "C2"
-                },
                 {
                   "src": "C1",
                   "dst": "F0"
-                },
-                {
-                  "src": "C1",
-                  "dst": "F1"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C5",
-                  "dst": "C1"
-                },
-                {
-                  "src": "C4",
-                  "dst": "C1",
-                  "count": 2
-                },
-                {
-                  "src": "C5",
-                  "dst": "F2"
-                },
-                {
-                  "src": "C5",
-                  "dst": "C4"
-                },
-                {
-                  "src": "C5",
-                  "dst": "F3"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C5",
-                  "dst": "C2"
-                },
-                {
-                  "src": "C7",
-                  "dst": "C2",
-                  "count": 2
-                },
-                {
-                  "src": "C7",
-                  "dst": "C2"
-                },
-                {
-                  "src": "C3",
-                  "dst": "C5"
-                },
-                {
-                  "src": "F1",
-                  "dst": "C2"
-                },
-                {
-                  "src": "C3",
-                  "dst": "F1"
-                },
-                {
-                  "src": "C3",
-                  "dst": "C6"
-                },
-                {
-                  "src": "F2",
-                  "dst": "C3"
-                },
-                {
-                  "src": "C0",
-                  "dst": "C3"
-                },
-                {
-                  "src": "C0",
-                  "dst": "F2"
-                },
-                {
-                  "src": "C5",
-                  "dst": "C3"
-                },
-                {
-                  "src": "C0",
-                  "dst": "C5"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C0",
-                  "dst": "C5"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C0",
-                  "dst": "C6"
-                },
-                {
-                  "src": "F1",
-                  "dst": "C0"
-                },
-                {
-                  "src": "C2",
-                  "dst": "C0",
-                  "count": 2
-                },
-                {
-                  "src": "C2",
-                  "dst": "C5",
-                  "count": 2
-                },
-                {
-                  "src": "C0",
-                  "dst": "C5",
-                  "count": 2
-                },
-                {
-                  "src": "C0",
-                  "dst": "F1"
-                },
-                {
-                  "src": "F2",
-                  "dst": "C0"
-                },
-                {
-                  "src": "C3",
-                  "dst": "C0",
-                  "count": 2
-                },
-                {
-                  "src": "C3",
-                  "dst": "C6",
-                  "count": 2
-                },
-                {
-                  "src": "C3",
-                  "dst": "C4"
-                },
-                {
-                  "src": "C3",
-                  "dst": "F2"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C1",
-                  "dst": "H1"
-                },
-                {
-                  "src": "F0",
-                  "dst": "C3"
-                },
-                {
-                  "src": "F2",
-                  "dst": "C3"
-                },
-                {
-                  "src": "C2",
-                  "dst": "C3",
-                  "count": 3
-                },
-                {
-                  "src": "C2",
-                  "dst": "F0"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C0",
-                  "dst": "H2"
-                },
-                {
-                  "src": "C0",
-                  "dst": "H1"
-                },
-                {
-                  "src": "C1",
-                  "dst": "H2"
-                },
-                {
-                  "src": "C6",
-                  "dst": "H2"
-                },
-                {
-                  "src": "C5",
-                  "dst": "H1"
-                },
-                {
-                  "src": "C5",
-                  "dst": "H2"
-                },
-                {
-                  "src": "C2",
-                  "dst": "C0"
-                },
-                {
-                  "src": "C2",
-                  "dst": "H1"
-                },
-                {
-                  "src": "C2",
-                  "dst": "H2"
-                },
-                {
-                  "src": "F1",
-                  "dst": "H1"
-                },
-                {
-                  "src": "C6",
-                  "dst": "C4",
-                  "count": 4
-                },
-                {
-                  "src": "C6",
-                  "dst": "C1"
-                },
-                {
-                  "src": "C6",
-                  "dst": "F1"
-                },
-                {
-                  "src": "C6",
-                  "dst": "F2"
-                }
-              ]
-            }
-          },
-          {
-            "name": "auto_move_foundations",
-            "arguments": {}
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "src": "C7",
-                  "dst": "C2"
                 }
               ]
             }
@@ -811,30 +94,216 @@
                   "dst": "H0"
                 },
                 {
-                  "src": "C7",
-                  "dst": "C2"
-                },
-                {
-                  "src": "F1",
-                  "dst": "C6"
-                },
-                {
                   "src": "F0",
-                  "dst": "C6"
+                  "dst": "H0"
                 },
                 {
-                  "src": "F2",
+                  "src": "C4",
+                  "dst": "F0"
+                },
+                {
+                  "src": "C4",
+                  "dst": "F1"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C2",
+                  "dst": "H1"
+                },
+                {
+                  "src": "C1",
+                  "dst": "H1"
+                },
+                {
+                  "src": "C5",
                   "dst": "C2"
                 },
                 {
-                  "src": "C4",
-                  "dst": "C2",
-                  "count": 3
+                  "src": "C5",
+                  "dst": "F2"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C7",
+                  "dst": "C0"
                 },
                 {
-                  "src": "C4",
-                  "dst": "C7",
-                  "count": 4
+                  "src": "C6",
+                  "dst": "F1"
+                },
+                {
+                  "src": "C6",
+                  "dst": "C0"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C2",
+                  "dst": "C1",
+                  "count": 2
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C3",
+                  "dst": "C1"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          }
+        ]
+      },
+      "puzzle_hash": "659c6a3b5f237fe749d0e013b66e58625d1293cb5c4bf4294c797e21232df223"
+    },
+    {
+      "id": "freecell-medium-03",
+      "game_id": "freecell",
+      "tier": "medium",
+      "seed": 2003531805,
+      "difficulty_metrics": {
+        "primary": 2057,
+        "max_rank": 9,
+        "total_cards": 36,
+        "witness_steps": 57,
+        "witness_tool_calls": 16,
+        "solver_expanded_nodes": 25
+      },
+      "payload": {
+        "max_rank": 9,
+        "columns": [
+          [
+            "AD",
+            "8D",
+            "6H",
+            "6D",
+            "4D"
+          ],
+          [
+            "2S",
+            "8C",
+            "2D",
+            "7D",
+            "6C"
+          ],
+          [
+            "AC",
+            "3S",
+            "4S",
+            "3D",
+            "5S"
+          ],
+          [
+            "5D",
+            "7C",
+            "2C",
+            "4C",
+            "6S"
+          ],
+          [
+            "AH",
+            "8H",
+            "3H",
+            "7H"
+          ],
+          [
+            "5H",
+            "AS",
+            "2H",
+            "3C"
+          ],
+          [
+            "8S",
+            "9D",
+            "9H",
+            "7S"
+          ],
+          [
+            "9C",
+            "5C",
+            "4H",
+            "9S"
+          ]
+        ]
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C5",
+                  "dst": "C0"
+                },
+                {
+                  "src": "C5",
+                  "dst": "F0"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C2",
+                  "dst": "F1"
+                },
+                {
+                  "src": "C2",
+                  "dst": "C5",
+                  "count": 2
+                },
+                {
+                  "src": "C2",
+                  "dst": "F2"
                 }
               ]
             }
@@ -849,7 +318,139 @@
               "moves": [
                 {
                   "src": "C1",
-                  "dst": "H1"
+                  "dst": "C2",
+                  "count": 2
+                },
+                {
+                  "src": "C4",
+                  "dst": "F3"
+                },
+                {
+                  "src": "C1",
+                  "dst": "C0"
+                },
+                {
+                  "src": "F3",
+                  "dst": "C1"
+                },
+                {
+                  "src": "C3",
+                  "dst": "C1"
+                },
+                {
+                  "src": "C4",
+                  "dst": "C3"
+                },
+                {
+                  "src": "C4",
+                  "dst": "C7"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C1",
+                  "dst": "C4",
+                  "count": 3
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C3",
+                  "dst": "C1",
+                  "count": 2
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "F2",
+                  "dst": "H0"
+                },
+                {
+                  "src": "C3",
+                  "dst": "C7"
+                },
+                {
+                  "src": "C1",
+                  "dst": "C3"
+                },
+                {
+                  "src": "C0",
+                  "dst": "C1",
+                  "count": 3
+                },
+                {
+                  "src": "C0",
+                  "dst": "C6"
+                },
+                {
+                  "src": "C0",
+                  "dst": "C7"
+                },
+                {
+                  "src": "C0",
+                  "dst": "F0"
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C7",
+                  "dst": "C0",
+                  "count": 4
+                }
+              ]
+            }
+          },
+          {
+            "name": "auto_move_foundations",
+            "arguments": {}
+          },
+          {
+            "name": "move",
+            "arguments": {
+              "moves": [
+                {
+                  "src": "C6",
+                  "dst": "H2"
+                },
+                {
+                  "src": "C6",
+                  "dst": "H3"
                 }
               ]
             }
@@ -860,7 +461,7 @@
           }
         ]
       },
-      "puzzle_hash": "d3bbeef07cf2618ad0bb6bb5c81a30c07d67b881c3a4604815da0b9f3a50fee6"
+      "puzzle_hash": "47ffb0b56f28b1c9a88e40821779eccf52118ac75b8ac9a2e196f23b5249c76c"
     },
     {
       "id": "freecell-hard-04",

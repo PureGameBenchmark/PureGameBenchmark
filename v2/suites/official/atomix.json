@@ -4,128 +4,73 @@
   "rules_version": "1.0",
   "suite_type": "official",
   "suite_id": "v2.0",
-  "generated_at": "2026-12-25T15:11:54Z",
+  "generated_at": "2026-12-30T12:32:15Z",
   "puzzles": [
     {
-      "id": "atomix-hard-01",
+      "id": "atomix-easy-04",
       "game_id": "atomix",
-      "tier": "hard",
-      "seed": 135561494,
+      "tier": "easy",
+      "seed": 1918729670,
       "difficulty_metrics": {
-        "primary": 27,
-        "num_pieces": 7,
-        "open_cells": 11,
-        "board_rows": 10,
-        "board_cols": 10
+        "primary": 11,
+        "num_pieces": 3,
+        "open_cells": 14,
+        "board_rows": 7,
+        "board_cols": 7
       },
       "payload": {
-        "rows": 10,
-        "cols": 10,
+        "rows": 7,
+        "cols": 7,
         "walls": [
-          "##########",
-          "##########",
-          "#..#.#####",
-          "##...#####",
-          "##.#.#####",
-          "####.#####",
-          "####..####",
-          "##########",
-          "##########",
-          "##########"
+          "#######",
+          "####.##",
+          "###...#",
+          "##.##.#",
+          "#.....#",
+          "#.#.#.#",
+          "#######"
         ],
         "pieces": [
           {
             "id": "P1",
             "kind": "A",
             "bonds": "N",
-            "r": 3,
+            "r": 2,
             "c": 3
           },
           {
             "id": "P2",
-            "kind": "A",
-            "bonds": "N",
-            "r": 6,
-            "c": 4
-          },
-          {
-            "id": "P3",
-            "kind": "B",
-            "bonds": "NES",
+            "kind": "C",
+            "bonds": "S",
             "r": 4,
             "c": 4
           },
           {
-            "id": "P4",
-            "kind": "C",
-            "bonds": "NSW",
-            "r": 3,
-            "c": 4
-          },
-          {
-            "id": "P5",
+            "id": "P3",
             "kind": "D",
-            "bonds": "EW",
+            "bonds": "NS",
             "r": 2,
-            "c": 4
-          },
-          {
-            "id": "P6",
-            "kind": "D",
-            "bonds": "S",
-            "r": 2,
-            "c": 1
-          },
-          {
-            "id": "P7",
-            "kind": "D",
-            "bonds": "S",
-            "r": 2,
-            "c": 2
+            "c": 5
           }
         ],
         "target": [
           {
-            "kind": "D",
-            "bonds": "S",
-            "dr": 0,
-            "dc": 0
-          },
-          {
-            "kind": "D",
-            "bonds": "S",
-            "dr": 0,
-            "dc": 2
-          },
-          {
-            "kind": "B",
-            "bonds": "NES",
-            "dr": 1,
-            "dc": 0
-          },
-          {
-            "kind": "D",
-            "bonds": "EW",
-            "dr": 1,
-            "dc": 1
-          },
-          {
             "kind": "C",
-            "bonds": "NSW",
-            "dr": 1,
-            "dc": 2
+            "bonds": "S",
+            "dr": 0,
+            "dc": 0
           },
           {
-            "kind": "A",
-            "bonds": "N",
-            "dr": 2,
+            "kind": "D",
+            "bonds": "NS",
+            "dr": 1,
             "dc": 0
           },
           {
             "kind": "A",
             "bonds": "N",
             "dr": 2,
-            "dc": 2
+            "dc": 0
           }
         ]
       },
@@ -136,244 +81,159 @@
             "arguments": {
               "moves": [
                 {
+                  "piece": "P2",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
+                },
+                {
                   "piece": "P1",
                   "dir": "L"
                 },
                 {
                   "piece": "P1",
-                  "dir": "D"
-                },
-                {
-                  "piece": "P3",
-                  "dir": "D"
-                },
-                {
-                  "piece": "P2",
-                  "dir": "R"
-                },
-                {
-                  "piece": "P4",
-                  "dir": "D"
-                },
-                {
-                  "piece": "P5",
-                  "dir": "D"
-                },
-                {
-                  "piece": "P5",
-                  "dir": "L"
-                },
-                {
-                  "piece": "P4",
-                  "dir": "U"
-                },
-                {
-                  "piece": "P3",
-                  "dir": "U"
-                },
-                {
-                  "piece": "P3",
-                  "dir": "L"
-                },
-                {
-                  "piece": "P4",
-                  "dir": "D"
-                },
-                {
-                  "piece": "P3",
-                  "dir": "R"
-                },
-                {
-                  "piece": "P3",
-                  "dir": "U"
-                },
-                {
-                  "piece": "P5",
-                  "dir": "R"
-                },
-                {
-                  "piece": "P5",
-                  "dir": "D"
-                },
-                {
-                  "piece": "P3",
-                  "dir": "D"
-                },
-                {
-                  "piece": "P7",
-                  "dir": "D"
-                },
-                {
-                  "piece": "P6",
-                  "dir": "R"
-                },
-                {
-                  "piece": "P7",
-                  "dir": "R"
-                },
-                {
-                  "piece": "P7",
-                  "dir": "U"
-                }
-              ]
-            }
-          },
-          {
-            "name": "slide",
-            "arguments": {
-              "moves": [
-                {
-                  "piece": "P3",
-                  "dir": "U"
-                },
-                {
-                  "piece": "P3",
-                  "dir": "L"
-                },
-                {
-                  "piece": "P5",
-                  "dir": "U"
-                },
-                {
-                  "piece": "P5",
-                  "dir": "L"
-                },
-                {
-                  "piece": "P4",
                   "dir": "U"
                 },
                 {
                   "piece": "P2",
-                  "dir": "L"
+                  "dir": "R"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "D"
                 },
                 {
                   "piece": "P2",
                   "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "R"
                 }
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "08e68b247f393a637a1e94e4e91180d1dd8e97e1bf7b6f2df4a5dd8737ecd7f1"
+      "puzzle_hash": "faae1e1e78d0588ce061cdc1e66610bbcd4a6e7fc9c927669dc2592fde77d04f"
     },
     {
-      "id": "atomix-hard-04",
+      "id": "atomix-medium-01",
       "game_id": "atomix",
-      "tier": "hard",
-      "seed": 1402004049,
+      "tier": "medium",
+      "seed": 136435562,
       "difficulty_metrics": {
-        "primary": 32,
-        "num_pieces": 7,
-        "open_cells": 10,
-        "board_rows": 9,
-        "board_cols": 10
+        "primary": 23,
+        "num_pieces": 6,
+        "open_cells": 12,
+        "board_rows": 8,
+        "board_cols": 9
       },
       "payload": {
-        "rows": 9,
-        "cols": 10,
+        "rows": 8,
+        "cols": 9,
         "walls": [
-          "##########",
-          "#######.##",
-          "####....##",
-          "#####..###",
-          "####..####",
-          "####.#####",
-          "##########",
-          "##########",
-          "##########"
+          "#########",
+          "#######.#",
+          "#####.#.#",
+          "####..#.#",
+          "#####.#.#",
+          "#####...#",
+          "######.##",
+          "#########"
         ],
         "pieces": [
           {
             "id": "P1",
             "kind": "A",
-            "bonds": "E",
-            "r": 4,
-            "c": 4
+            "bonds": "ESW",
+            "r": 5,
+            "c": 7
           },
           {
             "id": "P2",
             "kind": "A",
-            "bonds": "E",
-            "r": 4,
-            "c": 5
+            "bonds": "S",
+            "r": 1,
+            "c": 7
           },
           {
             "id": "P3",
             "kind": "A",
-            "bonds": "SW",
-            "r": 3,
-            "c": 5
+            "bonds": "S",
+            "r": 6,
+            "c": 6
           },
           {
             "id": "P4",
             "kind": "B",
-            "bonds": "ESW",
-            "r": 3,
-            "c": 6
+            "bonds": "NE",
+            "r": 4,
+            "c": 7
           },
           {
             "id": "P5",
             "kind": "C",
-            "bonds": "NES",
-            "r": 2,
-            "c": 5
+            "bonds": "NW",
+            "r": 3,
+            "c": 7
           },
           {
             "id": "P6",
             "kind": "D",
-            "bonds": "NW",
-            "r": 2,
-            "c": 4
-          },
-          {
-            "id": "P7",
-            "kind": "D",
-            "bonds": "NW",
-            "r": 2,
-            "c": 6
+            "bonds": "N",
+            "r": 4,
+            "c": 5
           }
         ],
         "target": [
           {
             "kind": "A",
-            "bonds": "E",
+            "bonds": "S",
             "dr": 0,
             "dc": 0
+          },
+          {
+            "kind": "A",
+            "bonds": "S",
+            "dr": 0,
+            "dc": 2
           },
           {
             "kind": "B",
-            "bonds": "ESW",
-            "dr": 0,
-            "dc": 1
-          },
-          {
-            "kind": "A",
-            "bonds": "SW",
-            "dr": 0,
-            "dc": 2
-          },
-          {
-            "kind": "C",
-            "bonds": "NES",
+            "bonds": "NE",
             "dr": 1,
-            "dc": 1
-          },
-          {
-            "kind": "D",
-            "bonds": "NW",
-            "dr": 1,
-            "dc": 2
-          },
-          {
-            "kind": "A",
-            "bonds": "E",
-            "dr": 2,
             "dc": 0
           },
           {
-            "kind": "D",
+            "kind": "A",
+            "bonds": "ESW",
+            "dr": 1,
+            "dc": 1
+          },
+          {
+            "kind": "C",
             "bonds": "NW",
+            "dr": 1,
+            "dc": 2
+          },
+          {
+            "kind": "D",
+            "bonds": "N",
             "dr": 2,
             "dc": 1
           }
@@ -386,63 +246,51 @@
             "arguments": {
               "moves": [
                 {
+                  "piece": "P3",
+                  "dir": "U"
+                },
+                {
+                  "piece": "P3",
+                  "dir": "L"
+                },
+                {
+                  "piece": "P1",
+                  "dir": "L"
+                },
+                {
                   "piece": "P1",
                   "dir": "D"
                 },
                 {
-                  "piece": "P2",
-                  "dir": "L"
-                },
-                {
-                  "piece": "P7",
-                  "dir": "R"
-                },
-                {
                   "piece": "P4",
-                  "dir": "U"
-                },
-                {
-                  "piece": "P3",
-                  "dir": "R"
-                },
-                {
-                  "piece": "P5",
                   "dir": "D"
                 },
                 {
-                  "piece": "P3",
-                  "dir": "L"
+                  "piece": "P6",
+                  "dir": "U"
                 },
                 {
                   "piece": "P3",
                   "dir": "U"
                 },
                 {
-                  "piece": "P4",
-                  "dir": "D"
+                  "piece": "P3",
+                  "dir": "L"
                 },
                 {
                   "piece": "P4",
                   "dir": "L"
                 },
                 {
-                  "piece": "P7",
-                  "dir": "L"
-                },
-                {
-                  "piece": "P7",
-                  "dir": "D"
-                },
-                {
-                  "piece": "P3",
-                  "dir": "R"
-                },
-                {
-                  "piece": "P3",
+                  "piece": "P1",
                   "dir": "U"
                 },
                 {
-                  "piece": "P4",
+                  "piece": "P1",
+                  "dir": "R"
+                },
+                {
+                  "piece": "P1",
                   "dir": "U"
                 },
                 {
@@ -451,19 +299,31 @@
                 },
                 {
                   "piece": "P6",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P3",
                   "dir": "R"
                 },
                 {
-                  "piece": "P5",
-                  "dir": "U"
+                  "piece": "P3",
+                  "dir": "D"
                 },
                 {
-                  "piece": "P2",
+                  "piece": "P6",
                   "dir": "R"
+                },
+                {
+                  "piece": "P6",
+                  "dir": "D"
+                },
+                {
+                  "piece": "P4",
+                  "dir": "L"
                 },
                 {
                   "piece": "P1",
-                  "dir": "U"
+                  "dir": "D"
                 }
               ]
             }
@@ -473,32 +333,8 @@
             "arguments": {
               "moves": [
                 {
-                  "piece": "P5",
+                  "piece": "P1",
                   "dir": "L"
-                },
-                {
-                  "piece": "P2",
-                  "dir": "U"
-                },
-                {
-                  "piece": "P7",
-                  "dir": "L"
-                },
-                {
-                  "piece": "P6",
-                  "dir": "D"
-                },
-                {
-                  "piece": "P2",
-                  "dir": "R"
-                },
-                {
-                  "piece": "P5",
-                  "dir": "R"
-                },
-                {
-                  "piece": "P7",
-                  "dir": "D"
                 },
                 {
                   "piece": "P5",
@@ -506,26 +342,14 @@
                 },
                 {
                   "piece": "P2",
-                  "dir": "L"
-                },
-                {
-                  "piece": "P4",
-                  "dir": "L"
-                },
-                {
-                  "piece": "P3",
                   "dir": "D"
-                },
-                {
-                  "piece": "P3",
-                  "dir": "L"
                 }
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "b950dc1fbb7a1bc9058f498b6a110f53994ff5b049d79967075784cc20cabc99"
+      "puzzle_hash": "58b7c837bb4c286c039d30cbcba513fd9c552cb3fde0d4f081ad879a983453d0"
     },
     {
       "id": "atomix-hard-02",

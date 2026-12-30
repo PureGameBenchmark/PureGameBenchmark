@@ -4,33 +4,359 @@
   "rules_version": "1.0",
   "suite_type": "official",
   "suite_id": "v2.0",
-  "generated_at": "2026-12-13T16:05:55Z",
+  "generated_at": "2026-12-30T12:32:15Z",
   "puzzles": [
     {
-      "id": "bridge_lab-hard-03",
+      "id": "bridge_lab-easy-02",
       "game_id": "bridge_lab",
-      "tier": "hard",
-      "seed": 1579952832,
+      "tier": "easy",
+      "seed": 1547197246,
       "difficulty_metrics": {
-        "primary": 2368.3,
-        "span_m": 14.0,
-        "reference_cost": 3577.167080347931,
-        "kind": "assembly",
-        "load_kn": 28.3
+        "primary": 195.2,
+        "span_m": 12.0,
+        "reference_cost": 1451.2738121471014,
+        "kind": "damage",
+        "load_kn": 20.4
       },
       "payload": {
         "problem": {
           "version": "bridge-lab",
-          "title": "14m Multi-Dock Twin-Leaf Transfer",
+          "title": "12m Single-Member Damage Resilience",
+          "span_m": 12.0,
+          "grid_m": 0.5,
+          "depth_m": 4,
+          "maxMemberLength_m": 5.0,
+          "maxNodes": 30,
+          "maxMembers": 90,
+          "budget": 2510.0,
+          "gravity_m_s2": 9.81,
+          "maxDeflection_m": 0.03,
+          "sampleStep_m": 0.1,
+          "deckNodes": [
+            {
+              "id": "D0",
+              "x_m": 0.0,
+              "y_m": 0.0
+            },
+            {
+              "id": "D1",
+              "x_m": 3.0,
+              "y_m": 0.0
+            },
+            {
+              "id": "D2",
+              "x_m": 6.0,
+              "y_m": 0.0
+            },
+            {
+              "id": "D3",
+              "x_m": 9.0,
+              "y_m": 0.0
+            },
+            {
+              "id": "D4",
+              "x_m": 12.0,
+              "y_m": 0.0
+            }
+          ],
+          "fixedMembers": [
+            {
+              "id": "c0",
+              "a": "D0",
+              "b": "D1",
+              "profile": "C"
+            },
+            {
+              "id": "c1",
+              "a": "D1",
+              "b": "D2",
+              "profile": "C"
+            },
+            {
+              "id": "c2",
+              "a": "D2",
+              "b": "D3",
+              "profile": "C"
+            },
+            {
+              "id": "c3",
+              "a": "D3",
+              "b": "D4",
+              "profile": "C"
+            }
+          ],
+          "supports": [
+            {
+              "node": "D0",
+              "x": true,
+              "y": true
+            },
+            {
+              "node": "D4",
+              "x": false,
+              "y": true
+            }
+          ],
+          "profiles": {
+            "L": {
+              "E_Pa": 200000000000.0,
+              "tension_Pa": 150000000.0,
+              "compression_Pa": 150000000.0,
+              "density_kg_m3": 7850,
+              "A_m2": 0.0004,
+              "I_m4": 1.3e-07,
+              "price_per_m": 14
+            },
+            "H": {
+              "E_Pa": 200000000000.0,
+              "tension_Pa": 150000000.0,
+              "compression_Pa": 150000000.0,
+              "density_kg_m3": 7850,
+              "A_m2": 0.001,
+              "I_m4": 1.1e-06,
+              "price_per_m": 26
+            },
+            "C": {
+              "E_Pa": 200000000000.0,
+              "tension_Pa": 150000000.0,
+              "compression_Pa": 150000000.0,
+              "density_kg_m3": 7850,
+              "A_m2": 0.0016,
+              "I_m4": 1e-05,
+              "price_per_m": 18
+            }
+          },
+          "buildProfiles": [
+            "L",
+            "H"
+          ],
+          "deck": {
+            "E_Pa": 200000000000.0,
+            "I_m4": 8e-06,
+            "deadLoad_N_m": 500,
+            "price_per_m": 28,
+            "momentCapacity_Nm": 12000,
+            "shearCapacity_N": 19000
+          },
+          "axles": [
+            {
+              "offset_m": 0.0,
+              "load_N": 10200.0
+            },
+            {
+              "offset_m": 2.5,
+              "load_N": 10200.0
+            }
+          ],
+          "rules": [
+            "SI units: m, N, Pa, kg. +x right, +y up. Full axle loads act on this equivalent 2D plane. This is a deterministic small-displacement linear elastic, quasi-static game, without inertia or wheel dynamics.",
+            "The frozen supports, deckNodes, fixedMembers, buildBounds, noBuildZones and material quotas are authoritative. Submit only added nodes and members. Nodes use IDs N1..N999 and the stated grid; members use unique IDs. All joints are pinned.",
+            "Members connect by matching node IDs. Crossings without a shared endpoint, overlaps, duplicate bars, and passing through a third node are illegal. Every added node initially needs at least three incident, non-collinear members and connection to the structure.",
+            "Euler capacity uses the ENTIRE connected collinear chain and its minimum E*I, regardless of bracing: pi^2*min(E*I)/length^2. Compression capacity=min(Euler,A*compression_Pa); tension=A*tension_Pa. Adding intermediate nodes does not shorten that chain.",
+            "All member self-weight and panel dead load are included. Panels are independent simply supported beams; vehicle forces go to their end joints. Displacement includes joint movement and local panel bending. All member, beam and displacement limits must pass at every sampled position, including axle-on-node events.",
+            "Total price includes deck panels and fixed chords as well as added members, without rounding. Exactly two submit calls: a complete first design and at most one complete revision. Illegal designs spend an attempt. No external tools, hidden geometry or reference solutions are available.",
+            "First test the intact bridge, then remove EACH added ordinary member separately and repeat the entire crossing. Fixed chords, panels and supports remain. Each residual structure must be stable and pass all limits. Initial degree>=3 is a construction rule only; it is not reapplied after removal. Cost remains the full original purchase cost. No fracture impulse is simulated."
+          ],
+          "buildBounds": {
+            "minX_m": 0.0,
+            "maxX_m": 12.0,
+            "minY_m": -4.0,
+            "maxY_m": 4.0
+          },
+          "nodeSideOffset_m": 1e-05,
+          "advanced": {
+            "kind": "damage"
+          },
+          "damage": {
+            "kind": "any-single-added-member"
+          },
+          "profileLimits_m": {
+            "H": 30.3
+          }
+        }
+      },
+      "witness": {
+        "tool_calls": [
+          {
+            "name": "submit",
+            "arguments": {
+              "design": {
+                "nodes": [
+                  {
+                    "id": "N1",
+                    "x_m": 3.0,
+                    "y_m": 2.0
+                  },
+                  {
+                    "id": "N2",
+                    "x_m": 6.0,
+                    "y_m": 2.0
+                  },
+                  {
+                    "id": "N3",
+                    "x_m": 9.0,
+                    "y_m": 2.0
+                  },
+                  {
+                    "id": "N4",
+                    "x_m": 3.0,
+                    "y_m": -1.5
+                  },
+                  {
+                    "id": "N5",
+                    "x_m": 6.0,
+                    "y_m": -1.5
+                  },
+                  {
+                    "id": "N6",
+                    "x_m": 9.0,
+                    "y_m": -1.5
+                  }
+                ],
+                "members": [
+                  {
+                    "id": "t1",
+                    "a": "D0",
+                    "b": "N1",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "t2",
+                    "a": "D1",
+                    "b": "N1",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "t3",
+                    "a": "N1",
+                    "b": "N2",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "t4",
+                    "a": "D1",
+                    "b": "N2",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "t5",
+                    "a": "D2",
+                    "b": "N2",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "t6",
+                    "a": "D3",
+                    "b": "N2",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "t7",
+                    "a": "N2",
+                    "b": "N3",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "t8",
+                    "a": "D3",
+                    "b": "N3",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "t9",
+                    "a": "N3",
+                    "b": "D4",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "b1",
+                    "a": "D0",
+                    "b": "N4",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "b2",
+                    "a": "D1",
+                    "b": "N4",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "b3",
+                    "a": "N4",
+                    "b": "N5",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "b4",
+                    "a": "D1",
+                    "b": "N5",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "b5",
+                    "a": "D2",
+                    "b": "N5",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "b6",
+                    "a": "D3",
+                    "b": "N5",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "b7",
+                    "a": "N5",
+                    "b": "N6",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "b8",
+                    "a": "D3",
+                    "b": "N6",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "b9",
+                    "a": "N6",
+                    "b": "D4",
+                    "profile": "L"
+                  }
+                ]
+              },
+              "explanation": "Verified damage truss design with cost 1451.27."
+            }
+          }
+        ],
+        "reference_cost": 1451.2738121471014
+      },
+      "puzzle_hash": "44f58ddcfb7c8724fe2d65e408d8d3f00e9c4c8062e060d3dd8d35c9f0d2c079"
+    },
+    {
+      "id": "bridge_lab-medium-02",
+      "game_id": "bridge_lab",
+      "tier": "medium",
+      "seed": 331767845,
+      "difficulty_metrics": {
+        "primary": 1321.4,
+        "span_m": 14.0,
+        "reference_cost": 2129.308107542846,
+        "kind": "mechanism",
+        "load_kn": 31.4
+      },
+      "payload": {
+        "problem": {
+          "version": "bridge-lab",
+          "title": "14m Hydraulic Cargo-Lift (45 deg Dock)",
           "span_m": 14.0,
           "grid_m": 0.5,
           "depth_m": 4,
           "maxMemberLength_m": 5.0,
           "maxNodes": 30,
           "maxMembers": 90,
-          "budget": 5060.0,
+          "budget": 3100.0,
           "gravity_m_s2": 9.81,
-          "maxDeflection_m": 0.05,
+          "maxDeflection_m": 0.045,
           "sampleStep_m": 0.1,
           "deckNodes": [
             {
@@ -128,6 +454,11 @@
               "node": "D7",
               "x": false,
               "y": true
+            },
+            {
+              "node": "A0",
+              "x": true,
+              "y": true
             }
           ],
           "profiles": {
@@ -157,6 +488,15 @@
               "A_m2": 0.0016,
               "I_m4": 1e-05,
               "price_per_m": 18
+            },
+            "P": {
+              "E_Pa": 200000000000.0,
+              "A_m2": 0.003,
+              "I_m4": 1.5e-05,
+              "tension_Pa": 65000000.0,
+              "compression_Pa": 65000000.0,
+              "density_kg_m3": 7850,
+              "price_per_m": 70.0
             }
           },
           "buildProfiles": [
@@ -168,17 +508,17 @@
             "I_m4": 8e-06,
             "deadLoad_N_m": 500,
             "price_per_m": 28,
-            "momentCapacity_Nm": 12000,
-            "shearCapacity_N": 19000
+            "momentCapacity_Nm": 13000,
+            "shearCapacity_N": 23000
           },
           "axles": [
             {
               "offset_m": 0.0,
-              "load_N": 14150.0
+              "load_N": 15700.0
             },
             {
               "offset_m": 2.5,
-              "load_N": 14150.0
+              "load_N": 15700.0
             }
           ],
           "rules": [
@@ -188,1352 +528,51 @@
             "Euler capacity uses the ENTIRE connected collinear chain and its minimum E*I, regardless of bracing: pi^2*min(E*I)/length^2. Compression capacity=min(Euler,A*compression_Pa); tension=A*tension_Pa. Adding intermediate nodes does not shorten that chain.",
             "All member self-weight and panel dead load are included. Panels are independent simply supported beams; vehicle forces go to their end joints. Displacement includes joint movement and local panel bending. All member, beam and displacement limits must pass at every sampled position, including axle-on-node events.",
             "Total price includes deck panels and fixed chords as well as added members, without rounding. Exactly two submit calls: a complete first design and at most one complete revision. Illegal designs spend an attempt. No external tools, hidden geometry or reference solutions are available.",
-            "This assembly uses two independently supported leaves. Each leaf is designed in LOCAL coordinates (x towards its tip, y upwards at angle 0). World point: (originX + direction*(x*cos(a)-y*sin(a)), x*sin(a)+y*cos(a)). No ordinary member may join the leaves or their ground anchors. Root nodes and members must be empty; put each complete nodes/members/mechanism design in assembly.left and assembly.right.",
-            "Each mechanism.open_deg specifies its installed operating envelope: every stage angle must lie in [0,open_deg], up to 80 degrees. Each cylinder is charged and weighed at the maximum length within that envelope. At each stage move the two leaves sequentially in order, then execute action. All intermediate poses must be collision-free and within strength, stroke and displacement limits. The initial pose is also tested. Each leaf is held by its own cylinder; tip docking enables road transfer but transfers NO structural force between leaves. No artificial tip support is added.",
-            "Closed/joined tips must be within alignmentTolerance_m. Road-to-road and exit-dock alignment also include the elastic tip displacement under each axle position. Contact of the two road tips is allowed; crossing or overlapping members/decks elsewhere is illegal. Vehicle axles are advanced continuously along the connected deck path during a crossing/transfer; during motion the parked vehicle stays attached to its current leaf. After a transfer the truck reverses to drive out through the right tip; axle order is preserved. No vehicle coordinates may be submitted.",
-            "Deliver trucks in deliveries order. Exactly seven stages: transfer,deliver,transfer,deliver,transfer,deliver,reset. Before each transfer, an empty left leaf must be at angle 0 to receive the next truck; it drives to parkingFront_m BEFORE either leaf moves. At transfer, tips must meet and the truck drives across onto the right leaf to the same local parking position. At deliver, the right tip must match that truck's dock and the vehicle drives out along the right tip. The left leaf must return to 0 before the next loading. Final reset must restore initialAngles_deg with all three trucks delivered. Docks do not support structural loads."
+            "One cylinder joins A0 to mechanism.actuator_node. Ordinary members may not connect A0. The cylinder has its own pin-to-pin Euler length; mass and price use its maximum installed length over the full motion. Submit integer open_deg. The truck stops at cargoFront_m, remains fixed to the deck during lifting, drives off at the high dock, then the empty bridge lowers and another truck crosses. The far bearing is removed during motion; docking permits vertical support only within tolerance. All intermediate angles, stroke extrema, cylinder interference and clearances are checked."
           ],
           "buildBounds": {
             "minX_m": 0.0,
             "maxX_m": 14.0,
-            "minY_m": -4.0,
-            "maxY_m": 4.0
+            "minY_m": -3.0,
+            "maxY_m": -0.5
           },
           "nodeSideOffset_m": 1e-05,
           "advanced": {
-            "kind": "assembly",
-            "task": "three-docks",
-            "leaves": [
-              {
-                "id": "left",
-                "originX_m": 0.0,
-                "direction": 1,
-                "problem": {
-                  "version": "bridge-lab",
-                  "title": "8m Leaf",
-                  "span_m": 8.0,
-                  "grid_m": 0.5,
-                  "depth_m": 4,
-                  "maxMemberLength_m": 5.0,
-                  "maxNodes": 30,
-                  "maxMembers": 90,
-                  "budget": 10000.0,
-                  "gravity_m_s2": 9.81,
-                  "maxDeflection_m": 0.05,
-                  "sampleStep_m": 0.1,
-                  "deckNodes": [
-                    {
-                      "id": "D0",
-                      "x_m": 0.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D1",
-                      "x_m": 2.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D2",
-                      "x_m": 4.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D3",
-                      "x_m": 6.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D4",
-                      "x_m": 8.0,
-                      "y_m": 0.0
-                    }
-                  ],
-                  "fixedMembers": [
-                    {
-                      "id": "c0",
-                      "a": "D0",
-                      "b": "D1",
-                      "profile": "C"
-                    },
-                    {
-                      "id": "c1",
-                      "a": "D1",
-                      "b": "D2",
-                      "profile": "C"
-                    },
-                    {
-                      "id": "c2",
-                      "a": "D2",
-                      "b": "D3",
-                      "profile": "C"
-                    },
-                    {
-                      "id": "c3",
-                      "a": "D3",
-                      "b": "D4",
-                      "profile": "C"
-                    }
-                  ],
-                  "supports": [
-                    {
-                      "node": "D0",
-                      "x": true,
-                      "y": true
-                    },
-                    {
-                      "node": "A0",
-                      "x": true,
-                      "y": true
-                    }
-                  ],
-                  "profiles": {
-                    "L": {
-                      "E_Pa": 200000000000.0,
-                      "tension_Pa": 150000000.0,
-                      "compression_Pa": 150000000.0,
-                      "density_kg_m3": 7850,
-                      "A_m2": 0.0004,
-                      "I_m4": 1.3e-07,
-                      "price_per_m": 14
-                    },
-                    "H": {
-                      "E_Pa": 200000000000.0,
-                      "tension_Pa": 150000000.0,
-                      "compression_Pa": 150000000.0,
-                      "density_kg_m3": 7850,
-                      "A_m2": 0.001,
-                      "I_m4": 1.1e-06,
-                      "price_per_m": 26
-                    },
-                    "C": {
-                      "E_Pa": 200000000000.0,
-                      "tension_Pa": 150000000.0,
-                      "compression_Pa": 150000000.0,
-                      "density_kg_m3": 7850,
-                      "A_m2": 0.0016,
-                      "I_m4": 1e-05,
-                      "price_per_m": 18
-                    },
-                    "P": {
-                      "E_Pa": 200000000000.0,
-                      "A_m2": 0.004,
-                      "I_m4": 1.5e-05,
-                      "tension_Pa": 65000000.0,
-                      "compression_Pa": 65000000.0,
-                      "density_kg_m3": 7850,
-                      "price_per_m": 75.0
-                    }
-                  },
-                  "buildProfiles": [
-                    "L",
-                    "H"
-                  ],
-                  "deck": {
-                    "E_Pa": 200000000000.0,
-                    "I_m4": 8e-06,
-                    "deadLoad_N_m": 500,
-                    "price_per_m": 28,
-                    "momentCapacity_Nm": 12000,
-                    "shearCapacity_N": 19000
-                  },
-                  "axles": [
-                    {
-                      "offset_m": 0.0,
-                      "load_N": 14150.0
-                    },
-                    {
-                      "offset_m": 2.5,
-                      "load_N": 14150.0
-                    }
-                  ],
-                  "rules": [
-                    "SI units: m, N, Pa, kg. +x right, +y up. Full axle loads act on this equivalent 2D plane. This is a deterministic small-displacement linear elastic, quasi-static game, without inertia or wheel dynamics.",
-                    "The frozen supports, deckNodes, fixedMembers, buildBounds, noBuildZones and material quotas are authoritative. Submit only added nodes and members. Nodes use IDs N1..N999 and the stated grid; members use unique IDs. All joints are pinned.",
-                    "Members connect by matching node IDs. Crossings without a shared endpoint, overlaps, duplicate bars, and passing through a third node are illegal. Every added node initially needs at least three incident, non-collinear members and connection to the structure.",
-                    "Euler capacity uses the ENTIRE connected collinear chain and its minimum E*I, regardless of bracing: pi^2*min(E*I)/length^2. Compression capacity=min(Euler,A*compression_Pa); tension=A*tension_Pa. Adding intermediate nodes does not shorten that chain.",
-                    "All member self-weight and panel dead load are included. Panels are independent simply supported beams; vehicle forces go to their end joints. Displacement includes joint movement and local panel bending. All member, beam and displacement limits must pass at every sampled position, including axle-on-node events.",
-                    "Total price includes deck panels and fixed chords as well as added members, without rounding. Exactly two submit calls: a complete first design and at most one complete revision. Illegal designs spend an attempt. No external tools, hidden geometry or reference solutions are available."
-                  ],
-                  "buildBounds": {
-                    "minX_m": 0.0,
-                    "maxX_m": 8.0,
-                    "minY_m": 0.5,
-                    "maxY_m": 3.0
-                  },
-                  "nodeSideOffset_m": 1e-05,
-                  "anchorNodes": [
-                    {
-                      "id": "A0",
-                      "x_m": 0.0,
-                      "y_m": -4.0
-                    }
-                  ],
-                  "mechanism": {
-                    "kind": "drawbridge",
-                    "pivot": "D0",
-                    "actuatorAnchor": "A0",
-                    "actuatorProfile": "P",
-                    "minAngle_deg": 0,
-                    "maxAngle_deg": 80,
-                    "angleStep_deg": 1,
-                    "minLength_m": 1.0,
-                    "maxLength_m": 10.5,
-                    "maxStroke_m": 5.5,
-                    "actuatorBaseCost": 120,
-                    "viewBounds": {
-                      "minX_m": -5.0,
-                      "maxX_m": 10.0,
-                      "minY_m": -5.0,
-                      "maxY_m": 10.0
-                    }
-                  },
-                  "profileLimits_m": {
-                    "H": 41.6
-                  }
-                }
-              },
-              {
-                "id": "right",
-                "originX_m": 14.0,
-                "direction": -1,
-                "problem": {
-                  "version": "bridge-lab",
-                  "title": "10m Leaf",
-                  "span_m": 10.0,
-                  "grid_m": 0.5,
-                  "depth_m": 4,
-                  "maxMemberLength_m": 5.0,
-                  "maxNodes": 30,
-                  "maxMembers": 90,
-                  "budget": 10000.0,
-                  "gravity_m_s2": 9.81,
-                  "maxDeflection_m": 0.05,
-                  "sampleStep_m": 0.1,
-                  "deckNodes": [
-                    {
-                      "id": "D0",
-                      "x_m": 0.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D1",
-                      "x_m": 2.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D2",
-                      "x_m": 4.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D3",
-                      "x_m": 6.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D4",
-                      "x_m": 8.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D5",
-                      "x_m": 10.0,
-                      "y_m": 0.0
-                    }
-                  ],
-                  "fixedMembers": [
-                    {
-                      "id": "c0",
-                      "a": "D0",
-                      "b": "D1",
-                      "profile": "C"
-                    },
-                    {
-                      "id": "c1",
-                      "a": "D1",
-                      "b": "D2",
-                      "profile": "C"
-                    },
-                    {
-                      "id": "c2",
-                      "a": "D2",
-                      "b": "D3",
-                      "profile": "C"
-                    },
-                    {
-                      "id": "c3",
-                      "a": "D3",
-                      "b": "D4",
-                      "profile": "C"
-                    },
-                    {
-                      "id": "c4",
-                      "a": "D4",
-                      "b": "D5",
-                      "profile": "C"
-                    }
-                  ],
-                  "supports": [
-                    {
-                      "node": "D0",
-                      "x": true,
-                      "y": true
-                    },
-                    {
-                      "node": "A0",
-                      "x": true,
-                      "y": true
-                    }
-                  ],
-                  "profiles": {
-                    "L": {
-                      "E_Pa": 200000000000.0,
-                      "tension_Pa": 150000000.0,
-                      "compression_Pa": 150000000.0,
-                      "density_kg_m3": 7850,
-                      "A_m2": 0.0004,
-                      "I_m4": 1.3e-07,
-                      "price_per_m": 14
-                    },
-                    "H": {
-                      "E_Pa": 200000000000.0,
-                      "tension_Pa": 150000000.0,
-                      "compression_Pa": 150000000.0,
-                      "density_kg_m3": 7850,
-                      "A_m2": 0.001,
-                      "I_m4": 1.1e-06,
-                      "price_per_m": 26
-                    },
-                    "C": {
-                      "E_Pa": 200000000000.0,
-                      "tension_Pa": 150000000.0,
-                      "compression_Pa": 150000000.0,
-                      "density_kg_m3": 7850,
-                      "A_m2": 0.0016,
-                      "I_m4": 1e-05,
-                      "price_per_m": 18
-                    },
-                    "P": {
-                      "E_Pa": 200000000000.0,
-                      "A_m2": 0.004,
-                      "I_m4": 1.5e-05,
-                      "tension_Pa": 65000000.0,
-                      "compression_Pa": 65000000.0,
-                      "density_kg_m3": 7850,
-                      "price_per_m": 75.0
-                    }
-                  },
-                  "buildProfiles": [
-                    "L",
-                    "H"
-                  ],
-                  "deck": {
-                    "E_Pa": 200000000000.0,
-                    "I_m4": 8e-06,
-                    "deadLoad_N_m": 500,
-                    "price_per_m": 28,
-                    "momentCapacity_Nm": 12000,
-                    "shearCapacity_N": 19000
-                  },
-                  "axles": [
-                    {
-                      "offset_m": 0.0,
-                      "load_N": 14150.0
-                    },
-                    {
-                      "offset_m": 2.5,
-                      "load_N": 14150.0
-                    }
-                  ],
-                  "rules": [
-                    "SI units: m, N, Pa, kg. +x right, +y up. Full axle loads act on this equivalent 2D plane. This is a deterministic small-displacement linear elastic, quasi-static game, without inertia or wheel dynamics.",
-                    "The frozen supports, deckNodes, fixedMembers, buildBounds, noBuildZones and material quotas are authoritative. Submit only added nodes and members. Nodes use IDs N1..N999 and the stated grid; members use unique IDs. All joints are pinned.",
-                    "Members connect by matching node IDs. Crossings without a shared endpoint, overlaps, duplicate bars, and passing through a third node are illegal. Every added node initially needs at least three incident, non-collinear members and connection to the structure.",
-                    "Euler capacity uses the ENTIRE connected collinear chain and its minimum E*I, regardless of bracing: pi^2*min(E*I)/length^2. Compression capacity=min(Euler,A*compression_Pa); tension=A*tension_Pa. Adding intermediate nodes does not shorten that chain.",
-                    "All member self-weight and panel dead load are included. Panels are independent simply supported beams; vehicle forces go to their end joints. Displacement includes joint movement and local panel bending. All member, beam and displacement limits must pass at every sampled position, including axle-on-node events.",
-                    "Total price includes deck panels and fixed chords as well as added members, without rounding. Exactly two submit calls: a complete first design and at most one complete revision. Illegal designs spend an attempt. No external tools, hidden geometry or reference solutions are available."
-                  ],
-                  "buildBounds": {
-                    "minX_m": 0.0,
-                    "maxX_m": 10.0,
-                    "minY_m": 0.5,
-                    "maxY_m": 3.0
-                  },
-                  "nodeSideOffset_m": 1e-05,
-                  "anchorNodes": [
-                    {
-                      "id": "A0",
-                      "x_m": 0.0,
-                      "y_m": -4.0
-                    }
-                  ],
-                  "mechanism": {
-                    "kind": "drawbridge",
-                    "pivot": "D0",
-                    "actuatorAnchor": "A0",
-                    "actuatorProfile": "P",
-                    "minAngle_deg": 0,
-                    "maxAngle_deg": 80,
-                    "angleStep_deg": 1,
-                    "minLength_m": 1.0,
-                    "maxLength_m": 10.5,
-                    "maxStroke_m": 5.5,
-                    "actuatorBaseCost": 120,
-                    "viewBounds": {
-                      "minX_m": -5.0,
-                      "maxX_m": 12.0,
-                      "minY_m": -5.0,
-                      "maxY_m": 12.0
-                    }
-                  },
-                  "profileLimits_m": {
-                    "H": 52.6
-                  }
-                }
-              }
-            ],
-            "initialAngles_deg": [
-              0,
-              75
-            ],
-            "maxStages": 7,
-            "alignmentTolerance_m": 0.06,
-            "angleStep_deg": 1,
-            "parkingFront_m": 6.0,
-            "deliveries": [
-              {
-                "id": "truck-1",
-                "dock": {
-                  "x_m": 4.728161454332126,
-                  "y_m": 3.74606593415912
-                },
-                "axles": [
-                  {
-                    "offset_m": 0.0,
-                    "load_N": 14150.0
-                  },
-                  {
-                    "offset_m": 2.5,
-                    "load_N": 14150.0
-                  }
-                ]
-              },
-              {
-                "id": "truck-2",
-                "dock": {
-                  "x_m": 6.568551745226058,
-                  "y_m": 6.691306063588582
-                },
-                "axles": [
-                  {
-                    "offset_m": 0.0,
-                    "load_N": 14150.0
-                  },
-                  {
-                    "offset_m": 2.5,
-                    "load_N": 14150.0
-                  }
-                ]
-              },
-              {
-                "id": "truck-3",
-                "dock": {
-                  "x_m": 9.773817382593005,
-                  "y_m": 9.063077870366499
-                },
-                "axles": [
-                  {
-                    "offset_m": 0.0,
-                    "load_N": 14150.0
-                  },
-                  {
-                    "offset_m": 2.5,
-                    "load_N": 14150.0
-                  }
-                ]
-              }
-            ]
-          }
-        }
-      },
-      "witness": {
-        "tool_calls": [
-          {
-            "name": "submit",
-            "arguments": {
-              "design": {
-                "nodes": [],
-                "members": [],
-                "assembly": {
-                  "left": {
-                    "nodes": [
-                      {
-                        "id": "N1",
-                        "x_m": 2.0,
-                        "y_m": 3.0
-                      },
-                      {
-                        "id": "N2",
-                        "x_m": 4.0,
-                        "y_m": 2.0
-                      },
-                      {
-                        "id": "N3",
-                        "x_m": 6.0,
-                        "y_m": 1.5
-                      }
-                    ],
-                    "members": [
-                      {
-                        "id": "m1",
-                        "a": "D0",
-                        "b": "N1",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m2",
-                        "a": "D1",
-                        "b": "N1",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m3",
-                        "a": "D1",
-                        "b": "N2",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m4",
-                        "a": "D2",
-                        "b": "N2",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m5",
-                        "a": "N1",
-                        "b": "N2",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m6",
-                        "a": "D2",
-                        "b": "N3",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m7",
-                        "a": "D3",
-                        "b": "N3",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m8",
-                        "a": "N2",
-                        "b": "N3",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m9",
-                        "a": "D4",
-                        "b": "N3",
-                        "profile": "H"
-                      }
-                    ],
-                    "mechanism": {
-                      "actuator_node": "D2",
-                      "open_deg": 60
-                    }
-                  },
-                  "right": {
-                    "nodes": [
-                      {
-                        "id": "N1",
-                        "x_m": 2.0,
-                        "y_m": 3.0
-                      },
-                      {
-                        "id": "N2",
-                        "x_m": 4.0,
-                        "y_m": 2.5
-                      },
-                      {
-                        "id": "N3",
-                        "x_m": 6.0,
-                        "y_m": 1.5
-                      },
-                      {
-                        "id": "N4",
-                        "x_m": 8.0,
-                        "y_m": 1.5
-                      }
-                    ],
-                    "members": [
-                      {
-                        "id": "m1",
-                        "a": "D0",
-                        "b": "N1",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m2",
-                        "a": "D1",
-                        "b": "N1",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m3",
-                        "a": "D1",
-                        "b": "N2",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m4",
-                        "a": "D2",
-                        "b": "N2",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m5",
-                        "a": "N1",
-                        "b": "N2",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m6",
-                        "a": "D2",
-                        "b": "N3",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m7",
-                        "a": "D3",
-                        "b": "N3",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m8",
-                        "a": "N2",
-                        "b": "N3",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m9",
-                        "a": "D3",
-                        "b": "N4",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m10",
-                        "a": "D4",
-                        "b": "N4",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m11",
-                        "a": "N3",
-                        "b": "N4",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m12",
-                        "a": "D5",
-                        "b": "N4",
-                        "profile": "H"
-                      }
-                    ],
-                    "mechanism": {
-                      "actuator_node": "D2",
-                      "open_deg": 75
-                    }
-                  },
-                  "stages": [
-                    {
-                      "angles_deg": [
-                        44.41530859719297,
-                        34.047732369991536
-                      ],
-                      "order": [
-                        "right",
-                        "left"
-                      ],
-                      "action": "transfer"
-                    },
-                    {
-                      "angles_deg": [
-                        0,
-                        22.0
-                      ],
-                      "order": [
-                        "left",
-                        "right"
-                      ],
-                      "action": "deliver"
-                    },
-                    {
-                      "angles_deg": [
-                        44.41530859719297,
-                        34.047732369991536
-                      ],
-                      "order": [
-                        "right",
-                        "left"
-                      ],
-                      "action": "transfer"
-                    },
-                    {
-                      "angles_deg": [
-                        0,
-                        42.0
-                      ],
-                      "order": [
-                        "left",
-                        "right"
-                      ],
-                      "action": "deliver"
-                    },
-                    {
-                      "angles_deg": [
-                        44.41530859719297,
-                        34.047732369991536
-                      ],
-                      "order": [
-                        "right",
-                        "left"
-                      ],
-                      "action": "transfer"
-                    },
-                    {
-                      "angles_deg": [
-                        0,
-                        65.0
-                      ],
-                      "order": [
-                        "left",
-                        "right"
-                      ],
-                      "action": "deliver"
-                    },
-                    {
-                      "angles_deg": [
-                        0,
-                        75
-                      ],
-                      "order": [
-                        "left",
-                        "right"
-                      ],
-                      "action": "reset"
-                    }
-                  ]
-                }
-              },
-              "explanation": "Verified assembly truss design with cost 3577.17."
-            }
-          }
-        ],
-        "reference_cost": 3577.167080347931
-      },
-      "puzzle_hash": "a4ab83bdd5e14035962432b0efc956423d88d3e577032185dda17733ed4f09cd"
-    },
-    {
-      "id": "bridge_lab-hard-05",
-      "game_id": "bridge_lab",
-      "tier": "hard",
-      "seed": 1584935527,
-      "difficulty_metrics": {
-        "primary": 2388.5,
-        "span_m": 16.0,
-        "reference_cost": 2965.271305152615,
-        "kind": "assembly",
-        "load_kn": 28.5
-      },
-      "payload": {
-        "problem": {
-          "version": "bridge-lab",
-          "title": "16m Asymmetric Twin-Leaf Drawbridge",
-          "span_m": 16.0,
-          "grid_m": 0.5,
-          "depth_m": 4,
-          "maxMemberLength_m": 5.0,
-          "maxNodes": 30,
-          "maxMembers": 90,
-          "budget": 4450.0,
-          "gravity_m_s2": 9.81,
-          "maxDeflection_m": 0.05,
-          "sampleStep_m": 0.1,
-          "deckNodes": [
+            "kind": "static"
+          },
+          "anchorNodes": [
             {
-              "id": "D0",
+              "id": "A0",
               "x_m": 0.0,
-              "y_m": 0.0
-            },
-            {
-              "id": "D1",
-              "x_m": 2.0,
-              "y_m": 0.0
-            },
-            {
-              "id": "D2",
-              "x_m": 4.0,
-              "y_m": 0.0
-            },
-            {
-              "id": "D3",
-              "x_m": 6.0,
-              "y_m": 0.0
-            },
-            {
-              "id": "D4",
-              "x_m": 8.0,
-              "y_m": 0.0
-            },
-            {
-              "id": "D5",
-              "x_m": 10.0,
-              "y_m": 0.0
-            },
-            {
-              "id": "D6",
-              "x_m": 12.0,
-              "y_m": 0.0
-            },
-            {
-              "id": "D7",
-              "x_m": 14.0,
-              "y_m": 0.0
-            },
-            {
-              "id": "D8",
-              "x_m": 16.0,
-              "y_m": 0.0
+              "y_m": -4.0
             }
           ],
-          "fixedMembers": [
-            {
-              "id": "c0",
-              "a": "D0",
-              "b": "D1",
-              "profile": "C"
-            },
-            {
-              "id": "c1",
-              "a": "D1",
-              "b": "D2",
-              "profile": "C"
-            },
-            {
-              "id": "c2",
-              "a": "D2",
-              "b": "D3",
-              "profile": "C"
-            },
-            {
-              "id": "c3",
-              "a": "D3",
-              "b": "D4",
-              "profile": "C"
-            },
-            {
-              "id": "c4",
-              "a": "D4",
-              "b": "D5",
-              "profile": "C"
-            },
-            {
-              "id": "c5",
-              "a": "D5",
-              "b": "D6",
-              "profile": "C"
-            },
-            {
-              "id": "c6",
-              "a": "D6",
-              "b": "D7",
-              "profile": "C"
-            },
-            {
-              "id": "c7",
-              "a": "D7",
-              "b": "D8",
-              "profile": "C"
-            }
-          ],
-          "supports": [
-            {
-              "node": "D0",
-              "x": true,
-              "y": true
-            },
-            {
-              "node": "D8",
-              "x": false,
-              "y": true
-            }
-          ],
-          "profiles": {
-            "L": {
-              "E_Pa": 200000000000.0,
-              "tension_Pa": 150000000.0,
-              "compression_Pa": 150000000.0,
-              "density_kg_m3": 7850,
-              "A_m2": 0.0004,
-              "I_m4": 1.3e-07,
-              "price_per_m": 14
-            },
-            "H": {
-              "E_Pa": 200000000000.0,
-              "tension_Pa": 150000000.0,
-              "compression_Pa": 150000000.0,
-              "density_kg_m3": 7850,
-              "A_m2": 0.001,
-              "I_m4": 1.1e-06,
-              "price_per_m": 26
-            },
-            "C": {
-              "E_Pa": 200000000000.0,
-              "tension_Pa": 150000000.0,
-              "compression_Pa": 150000000.0,
-              "density_kg_m3": 7850,
-              "A_m2": 0.0016,
-              "I_m4": 1e-05,
-              "price_per_m": 18
-            }
+          "profileLimits_m": {
+            "H": 56.8
           },
-          "buildProfiles": [
-            "L",
-            "H"
-          ],
-          "deck": {
-            "E_Pa": 200000000000.0,
-            "I_m4": 8e-06,
-            "deadLoad_N_m": 500,
-            "price_per_m": 28,
-            "momentCapacity_Nm": 12000,
-            "shearCapacity_N": 19000
-          },
-          "axles": [
-            {
-              "offset_m": 0.0,
-              "load_N": 14250.0
-            },
-            {
-              "offset_m": 2.5,
-              "load_N": 14250.0
-            }
-          ],
-          "rules": [
-            "SI units: m, N, Pa, kg. +x right, +y up. Full axle loads act on this equivalent 2D plane. This is a deterministic small-displacement linear elastic, quasi-static game, without inertia or wheel dynamics.",
-            "The frozen supports, deckNodes, fixedMembers, buildBounds, noBuildZones and material quotas are authoritative. Submit only added nodes and members. Nodes use IDs N1..N999 and the stated grid; members use unique IDs. All joints are pinned.",
-            "Members connect by matching node IDs. Crossings without a shared endpoint, overlaps, duplicate bars, and passing through a third node are illegal. Every added node initially needs at least three incident, non-collinear members and connection to the structure.",
-            "Euler capacity uses the ENTIRE connected collinear chain and its minimum E*I, regardless of bracing: pi^2*min(E*I)/length^2. Compression capacity=min(Euler,A*compression_Pa); tension=A*tension_Pa. Adding intermediate nodes does not shorten that chain.",
-            "All member self-weight and panel dead load are included. Panels are independent simply supported beams; vehicle forces go to their end joints. Displacement includes joint movement and local panel bending. All member, beam and displacement limits must pass at every sampled position, including axle-on-node events.",
-            "Total price includes deck panels and fixed chords as well as added members, without rounding. Exactly two submit calls: a complete first design and at most one complete revision. Illegal designs spend an attempt. No external tools, hidden geometry or reference solutions are available.",
-            "This assembly uses two independently supported leaves. Each leaf is designed in LOCAL coordinates (x towards its tip, y upwards at angle 0). World point: (originX + direction*(x*cos(a)-y*sin(a)), x*sin(a)+y*cos(a)). No ordinary member may join the leaves or their ground anchors. Root nodes and members must be empty; put each complete nodes/members/mechanism design in assembly.left and assembly.right.",
-            "Each mechanism.open_deg specifies its installed operating envelope: every stage angle must lie in [0,open_deg], up to 80 degrees. Each cylinder is charged and weighed at the maximum length within that envelope. At each stage move the two leaves sequentially in order, then execute action. All intermediate poses must be collision-free and within strength, stroke and displacement limits. The initial pose is also tested. Each leaf is held by its own cylinder; tip docking enables road transfer but transfers NO structural force between leaves. No artificial tip support is added.",
-            "Closed/joined tips must be within alignmentTolerance_m. Road-to-road and exit-dock alignment also include the elastic tip displacement under each axle position. Contact of the two road tips is allowed; crossing or overlapping members/decks elsewhere is illegal. Vehicle axles are advanced continuously along the connected deck path during a crossing/transfer; during motion the parked vehicle stays attached to its current leaf. After a transfer the truck reverses to drive out through the right tip; axle order is preserved. No vehicle coordinates may be submitted.",
-            "The complete sequence is an initial closed-deck crossing, then action ship at an opened pose, then action cross at [0,0]. Submit exactly these two stages. Ship clearance applies to every member, cylinder and panel of both leaves; the return vehicle follows the same complete connected road. Cylinders hold each leaf both when closed and when open."
-          ],
-          "buildBounds": {
-            "minX_m": 0.0,
-            "maxX_m": 16.0,
-            "minY_m": -4.0,
-            "maxY_m": 4.0
-          },
-          "nodeSideOffset_m": 1e-05,
-          "advanced": {
-            "kind": "assembly",
-            "task": "drawbridge",
-            "leaves": [
-              {
-                "id": "left",
-                "originX_m": 0.0,
-                "direction": 1,
-                "problem": {
-                  "version": "bridge-lab",
-                  "title": "8m Leaf",
-                  "span_m": 8.0,
-                  "grid_m": 0.5,
-                  "depth_m": 4,
-                  "maxMemberLength_m": 5.0,
-                  "maxNodes": 30,
-                  "maxMembers": 90,
-                  "budget": 10000.0,
-                  "gravity_m_s2": 9.81,
-                  "maxDeflection_m": 0.05,
-                  "sampleStep_m": 0.1,
-                  "deckNodes": [
-                    {
-                      "id": "D0",
-                      "x_m": 0.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D1",
-                      "x_m": 2.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D2",
-                      "x_m": 4.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D3",
-                      "x_m": 6.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D4",
-                      "x_m": 8.0,
-                      "y_m": 0.0
-                    }
-                  ],
-                  "fixedMembers": [
-                    {
-                      "id": "c0",
-                      "a": "D0",
-                      "b": "D1",
-                      "profile": "C"
-                    },
-                    {
-                      "id": "c1",
-                      "a": "D1",
-                      "b": "D2",
-                      "profile": "C"
-                    },
-                    {
-                      "id": "c2",
-                      "a": "D2",
-                      "b": "D3",
-                      "profile": "C"
-                    },
-                    {
-                      "id": "c3",
-                      "a": "D3",
-                      "b": "D4",
-                      "profile": "C"
-                    }
-                  ],
-                  "supports": [
-                    {
-                      "node": "D0",
-                      "x": true,
-                      "y": true
-                    },
-                    {
-                      "node": "A0",
-                      "x": true,
-                      "y": true
-                    }
-                  ],
-                  "profiles": {
-                    "L": {
-                      "E_Pa": 200000000000.0,
-                      "tension_Pa": 150000000.0,
-                      "compression_Pa": 150000000.0,
-                      "density_kg_m3": 7850,
-                      "A_m2": 0.0004,
-                      "I_m4": 1.3e-07,
-                      "price_per_m": 14
-                    },
-                    "H": {
-                      "E_Pa": 200000000000.0,
-                      "tension_Pa": 150000000.0,
-                      "compression_Pa": 150000000.0,
-                      "density_kg_m3": 7850,
-                      "A_m2": 0.001,
-                      "I_m4": 1.1e-06,
-                      "price_per_m": 26
-                    },
-                    "C": {
-                      "E_Pa": 200000000000.0,
-                      "tension_Pa": 150000000.0,
-                      "compression_Pa": 150000000.0,
-                      "density_kg_m3": 7850,
-                      "A_m2": 0.0016,
-                      "I_m4": 1e-05,
-                      "price_per_m": 18
-                    },
-                    "P": {
-                      "E_Pa": 200000000000.0,
-                      "A_m2": 0.003,
-                      "I_m4": 1.5e-05,
-                      "tension_Pa": 65000000.0,
-                      "compression_Pa": 65000000.0,
-                      "density_kg_m3": 7850,
-                      "price_per_m": 75.0
-                    }
-                  },
-                  "buildProfiles": [
-                    "L",
-                    "H"
-                  ],
-                  "deck": {
-                    "E_Pa": 200000000000.0,
-                    "I_m4": 8e-06,
-                    "deadLoad_N_m": 500,
-                    "price_per_m": 28,
-                    "momentCapacity_Nm": 12000,
-                    "shearCapacity_N": 19000
-                  },
-                  "axles": [
-                    {
-                      "offset_m": 0.0,
-                      "load_N": 14250.0
-                    },
-                    {
-                      "offset_m": 2.5,
-                      "load_N": 14250.0
-                    }
-                  ],
-                  "rules": [
-                    "SI units: m, N, Pa, kg. +x right, +y up. Full axle loads act on this equivalent 2D plane. This is a deterministic small-displacement linear elastic, quasi-static game, without inertia or wheel dynamics.",
-                    "The frozen supports, deckNodes, fixedMembers, buildBounds, noBuildZones and material quotas are authoritative. Submit only added nodes and members. Nodes use IDs N1..N999 and the stated grid; members use unique IDs. All joints are pinned.",
-                    "Members connect by matching node IDs. Crossings without a shared endpoint, overlaps, duplicate bars, and passing through a third node are illegal. Every added node initially needs at least three incident, non-collinear members and connection to the structure.",
-                    "Euler capacity uses the ENTIRE connected collinear chain and its minimum E*I, regardless of bracing: pi^2*min(E*I)/length^2. Compression capacity=min(Euler,A*compression_Pa); tension=A*tension_Pa. Adding intermediate nodes does not shorten that chain.",
-                    "All member self-weight and panel dead load are included. Panels are independent simply supported beams; vehicle forces go to their end joints. Displacement includes joint movement and local panel bending. All member, beam and displacement limits must pass at every sampled position, including axle-on-node events.",
-                    "Total price includes deck panels and fixed chords as well as added members, without rounding. Exactly two submit calls: a complete first design and at most one complete revision. Illegal designs spend an attempt. No external tools, hidden geometry or reference solutions are available."
-                  ],
-                  "buildBounds": {
-                    "minX_m": 0.0,
-                    "maxX_m": 8.0,
-                    "minY_m": -3.0,
-                    "maxY_m": -0.5
-                  },
-                  "nodeSideOffset_m": 1e-05,
-                  "anchorNodes": [
-                    {
-                      "id": "A0",
-                      "x_m": 0.0,
-                      "y_m": -4.0
-                    }
-                  ],
-                  "mechanism": {
-                    "kind": "drawbridge",
-                    "pivot": "D0",
-                    "actuatorAnchor": "A0",
-                    "actuatorProfile": "P",
-                    "minAngle_deg": 0,
-                    "maxAngle_deg": 80,
-                    "angleStep_deg": 1,
-                    "minLength_m": 1.0,
-                    "maxLength_m": 10.5,
-                    "maxStroke_m": 5.5,
-                    "actuatorBaseCost": 120,
-                    "viewBounds": {
-                      "minX_m": -5.0,
-                      "maxX_m": 10.0,
-                      "minY_m": -5.0,
-                      "maxY_m": 10.0
-                    }
-                  },
-                  "profileLimits_m": {
-                    "H": 41.6
-                  }
-                }
-              },
-              {
-                "id": "right",
-                "originX_m": 16.0,
-                "direction": -1,
-                "problem": {
-                  "version": "bridge-lab",
-                  "title": "8m Leaf",
-                  "span_m": 8.0,
-                  "grid_m": 0.5,
-                  "depth_m": 4,
-                  "maxMemberLength_m": 5.0,
-                  "maxNodes": 30,
-                  "maxMembers": 90,
-                  "budget": 10000.0,
-                  "gravity_m_s2": 9.81,
-                  "maxDeflection_m": 0.05,
-                  "sampleStep_m": 0.1,
-                  "deckNodes": [
-                    {
-                      "id": "D0",
-                      "x_m": 0.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D1",
-                      "x_m": 2.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D2",
-                      "x_m": 4.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D3",
-                      "x_m": 6.0,
-                      "y_m": 0.0
-                    },
-                    {
-                      "id": "D4",
-                      "x_m": 8.0,
-                      "y_m": 0.0
-                    }
-                  ],
-                  "fixedMembers": [
-                    {
-                      "id": "c0",
-                      "a": "D0",
-                      "b": "D1",
-                      "profile": "C"
-                    },
-                    {
-                      "id": "c1",
-                      "a": "D1",
-                      "b": "D2",
-                      "profile": "C"
-                    },
-                    {
-                      "id": "c2",
-                      "a": "D2",
-                      "b": "D3",
-                      "profile": "C"
-                    },
-                    {
-                      "id": "c3",
-                      "a": "D3",
-                      "b": "D4",
-                      "profile": "C"
-                    }
-                  ],
-                  "supports": [
-                    {
-                      "node": "D0",
-                      "x": true,
-                      "y": true
-                    },
-                    {
-                      "node": "A0",
-                      "x": true,
-                      "y": true
-                    }
-                  ],
-                  "profiles": {
-                    "L": {
-                      "E_Pa": 200000000000.0,
-                      "tension_Pa": 150000000.0,
-                      "compression_Pa": 150000000.0,
-                      "density_kg_m3": 7850,
-                      "A_m2": 0.0004,
-                      "I_m4": 1.3e-07,
-                      "price_per_m": 14
-                    },
-                    "H": {
-                      "E_Pa": 200000000000.0,
-                      "tension_Pa": 150000000.0,
-                      "compression_Pa": 150000000.0,
-                      "density_kg_m3": 7850,
-                      "A_m2": 0.001,
-                      "I_m4": 1.1e-06,
-                      "price_per_m": 26
-                    },
-                    "C": {
-                      "E_Pa": 200000000000.0,
-                      "tension_Pa": 150000000.0,
-                      "compression_Pa": 150000000.0,
-                      "density_kg_m3": 7850,
-                      "A_m2": 0.0016,
-                      "I_m4": 1e-05,
-                      "price_per_m": 18
-                    },
-                    "P": {
-                      "E_Pa": 200000000000.0,
-                      "A_m2": 0.003,
-                      "I_m4": 1.5e-05,
-                      "tension_Pa": 65000000.0,
-                      "compression_Pa": 65000000.0,
-                      "density_kg_m3": 7850,
-                      "price_per_m": 75.0
-                    }
-                  },
-                  "buildProfiles": [
-                    "L",
-                    "H"
-                  ],
-                  "deck": {
-                    "E_Pa": 200000000000.0,
-                    "I_m4": 8e-06,
-                    "deadLoad_N_m": 500,
-                    "price_per_m": 28,
-                    "momentCapacity_Nm": 12000,
-                    "shearCapacity_N": 19000
-                  },
-                  "axles": [
-                    {
-                      "offset_m": 0.0,
-                      "load_N": 14250.0
-                    },
-                    {
-                      "offset_m": 2.5,
-                      "load_N": 14250.0
-                    }
-                  ],
-                  "rules": [
-                    "SI units: m, N, Pa, kg. +x right, +y up. Full axle loads act on this equivalent 2D plane. This is a deterministic small-displacement linear elastic, quasi-static game, without inertia or wheel dynamics.",
-                    "The frozen supports, deckNodes, fixedMembers, buildBounds, noBuildZones and material quotas are authoritative. Submit only added nodes and members. Nodes use IDs N1..N999 and the stated grid; members use unique IDs. All joints are pinned.",
-                    "Members connect by matching node IDs. Crossings without a shared endpoint, overlaps, duplicate bars, and passing through a third node are illegal. Every added node initially needs at least three incident, non-collinear members and connection to the structure.",
-                    "Euler capacity uses the ENTIRE connected collinear chain and its minimum E*I, regardless of bracing: pi^2*min(E*I)/length^2. Compression capacity=min(Euler,A*compression_Pa); tension=A*tension_Pa. Adding intermediate nodes does not shorten that chain.",
-                    "All member self-weight and panel dead load are included. Panels are independent simply supported beams; vehicle forces go to their end joints. Displacement includes joint movement and local panel bending. All member, beam and displacement limits must pass at every sampled position, including axle-on-node events.",
-                    "Total price includes deck panels and fixed chords as well as added members, without rounding. Exactly two submit calls: a complete first design and at most one complete revision. Illegal designs spend an attempt. No external tools, hidden geometry or reference solutions are available."
-                  ],
-                  "buildBounds": {
-                    "minX_m": 0.0,
-                    "maxX_m": 8.0,
-                    "minY_m": -3.0,
-                    "maxY_m": -0.5
-                  },
-                  "nodeSideOffset_m": 1e-05,
-                  "anchorNodes": [
-                    {
-                      "id": "A0",
-                      "x_m": 0.0,
-                      "y_m": -4.0
-                    }
-                  ],
-                  "mechanism": {
-                    "kind": "drawbridge",
-                    "pivot": "D0",
-                    "actuatorAnchor": "A0",
-                    "actuatorProfile": "P",
-                    "minAngle_deg": 0,
-                    "maxAngle_deg": 80,
-                    "angleStep_deg": 1,
-                    "minLength_m": 1.0,
-                    "maxLength_m": 10.5,
-                    "maxStroke_m": 5.5,
-                    "actuatorBaseCost": 120,
-                    "viewBounds": {
-                      "minX_m": -5.0,
-                      "maxX_m": 10.0,
-                      "minY_m": -5.0,
-                      "maxY_m": 10.0
-                    }
-                  },
-                  "profileLimits_m": {
-                    "H": 41.6
-                  }
-                }
-              }
-            ],
-            "initialAngles_deg": [
-              0,
-              0
-            ],
-            "maxStages": 4,
-            "alignmentTolerance_m": 0.05,
+          "mechanism": {
+            "kind": "cargo-lift",
+            "pivot": "D0",
+            "actuatorAnchor": "A0",
+            "actuatorProfile": "P",
+            "minAngle_deg": 25,
+            "maxAngle_deg": 65,
             "angleStep_deg": 1,
-            "parkingFront_m": 6.0,
-            "boat": {
-              "minX_m": 6.0,
-              "maxX_m": 10.0,
+            "minLength_m": 1.0,
+            "maxLength_m": 9.5,
+            "maxStroke_m": 5.5,
+            "actuatorBaseCost": 120,
+            "viewBounds": {
+              "minX_m": -5.0,
+              "maxX_m": 16.0,
               "minY_m": -5.0,
-              "maxY_m": 6.0
+              "maxY_m": 16.0
+            },
+            "cargoFront_m": 12.0,
+            "dock": {
+              "x_m": 9.899494936611665,
+              "y_m": 9.899494936611664,
+              "tolerance_m": 0.06
             }
           }
         }
@@ -1544,200 +583,160 @@
             "name": "submit",
             "arguments": {
               "design": {
-                "nodes": [],
-                "members": [],
-                "assembly": {
-                  "left": {
-                    "nodes": [
-                      {
-                        "id": "N1",
-                        "x_m": 2.0,
-                        "y_m": -3.0
-                      },
-                      {
-                        "id": "N2",
-                        "x_m": 4.0,
-                        "y_m": -2.0
-                      },
-                      {
-                        "id": "N3",
-                        "x_m": 6.0,
-                        "y_m": -1.5
-                      }
-                    ],
-                    "members": [
-                      {
-                        "id": "m1",
-                        "a": "D0",
-                        "b": "N1",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m2",
-                        "a": "D1",
-                        "b": "N1",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m3",
-                        "a": "D1",
-                        "b": "N2",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m4",
-                        "a": "D2",
-                        "b": "N2",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m5",
-                        "a": "N1",
-                        "b": "N2",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m6",
-                        "a": "D2",
-                        "b": "N3",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m7",
-                        "a": "D3",
-                        "b": "N3",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m8",
-                        "a": "N2",
-                        "b": "N3",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m9",
-                        "a": "D4",
-                        "b": "N3",
-                        "profile": "H"
-                      }
-                    ],
-                    "mechanism": {
-                      "actuator_node": "N1",
-                      "open_deg": 60
-                    }
+                "nodes": [
+                  {
+                    "id": "N1",
+                    "x_m": 2.0,
+                    "y_m": -3.0
                   },
-                  "right": {
-                    "nodes": [
-                      {
-                        "id": "N1",
-                        "x_m": 2.0,
-                        "y_m": -3.0
-                      },
-                      {
-                        "id": "N2",
-                        "x_m": 4.0,
-                        "y_m": -2.0
-                      },
-                      {
-                        "id": "N3",
-                        "x_m": 6.0,
-                        "y_m": -1.5
-                      }
-                    ],
-                    "members": [
-                      {
-                        "id": "m1",
-                        "a": "D0",
-                        "b": "N1",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m2",
-                        "a": "D1",
-                        "b": "N1",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m3",
-                        "a": "D1",
-                        "b": "N2",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m4",
-                        "a": "D2",
-                        "b": "N2",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m5",
-                        "a": "N1",
-                        "b": "N2",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m6",
-                        "a": "D2",
-                        "b": "N3",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m7",
-                        "a": "D3",
-                        "b": "N3",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m8",
-                        "a": "N2",
-                        "b": "N3",
-                        "profile": "H"
-                      },
-                      {
-                        "id": "m9",
-                        "a": "D4",
-                        "b": "N3",
-                        "profile": "H"
-                      }
-                    ],
-                    "mechanism": {
-                      "actuator_node": "N1",
-                      "open_deg": 60
-                    }
+                  {
+                    "id": "N2",
+                    "x_m": 4.0,
+                    "y_m": -2.5
                   },
-                  "stages": [
-                    {
-                      "angles_deg": [
-                        60,
-                        60
-                      ],
-                      "order": [
-                        "left",
-                        "right"
-                      ],
-                      "action": "ship"
-                    },
-                    {
-                      "angles_deg": [
-                        0,
-                        0
-                      ],
-                      "order": [
-                        "right",
-                        "left"
-                      ],
-                      "action": "cross"
-                    }
-                  ]
+                  {
+                    "id": "N3",
+                    "x_m": 6.0,
+                    "y_m": -2.5
+                  },
+                  {
+                    "id": "N4",
+                    "x_m": 8.0,
+                    "y_m": -2.0
+                  },
+                  {
+                    "id": "N5",
+                    "x_m": 10.0,
+                    "y_m": -2.0
+                  },
+                  {
+                    "id": "N6",
+                    "x_m": 12.0,
+                    "y_m": -1.5
+                  }
+                ],
+                "members": [
+                  {
+                    "id": "m1",
+                    "a": "D0",
+                    "b": "N1",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "m2",
+                    "a": "D1",
+                    "b": "N1",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "m3",
+                    "a": "D1",
+                    "b": "N2",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "m4",
+                    "a": "D2",
+                    "b": "N2",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "m5",
+                    "a": "N1",
+                    "b": "N2",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "m6",
+                    "a": "D2",
+                    "b": "N3",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "m7",
+                    "a": "D3",
+                    "b": "N3",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "m8",
+                    "a": "N2",
+                    "b": "N3",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "m9",
+                    "a": "D3",
+                    "b": "N4",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "m10",
+                    "a": "D4",
+                    "b": "N4",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "m11",
+                    "a": "N3",
+                    "b": "N4",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "m12",
+                    "a": "D4",
+                    "b": "N5",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "m13",
+                    "a": "D5",
+                    "b": "N5",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "m14",
+                    "a": "N4",
+                    "b": "N5",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "m15",
+                    "a": "D5",
+                    "b": "N6",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "m16",
+                    "a": "D6",
+                    "b": "N6",
+                    "profile": "L"
+                  },
+                  {
+                    "id": "m17",
+                    "a": "N5",
+                    "b": "N6",
+                    "profile": "H"
+                  },
+                  {
+                    "id": "m18",
+                    "a": "D7",
+                    "b": "N6",
+                    "profile": "H"
+                  }
+                ],
+                "mechanism": {
+                  "actuator_node": "N1",
+                  "open_deg": 45
                 }
               },
-              "explanation": "Verified assembly truss design with cost 2965.27."
+              "explanation": "Verified mechanism truss design with cost 2129.31."
             }
           }
         ],
-        "reference_cost": 2965.271305152615
+        "reference_cost": 2129.308107542846
       },
-      "puzzle_hash": "97923b142fb1b34a1cc871360817c4926a2eaa65f66adab657d0328868eb8f63"
+      "puzzle_hash": "4aa03701a444f699851dae333d2091ca49616a8a59c8f2e84d0927aa3f722ca3"
     },
     {
       "id": "bridge_lab-hard-02",

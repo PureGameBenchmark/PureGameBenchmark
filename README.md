@@ -4,7 +4,7 @@
 
 A dual-tree LLM reasoning benchmark built on **22 pure-Python game engines with zero external compilation dependencies**. Root dispatchers (`run.py` and `run_cli.py`) isolate both versions in separate subprocesses, defaulting to **v2** and routing `--ver 1` to frozen **v1** (see [ADR 0004](docs/adr/0004-v1-v2-full-directory-and-data-isolation.md) and [GLOSSARY-MAP.md](GLOSSARY-MAP.md)).
 
-- **v2 — WitnessBench (`v2/`, default)**: Implicit-rule discovery across the **66 hardest puzzles** (`official v2.0`: 22 games × 3 ordered levels `L1 → L2 → L3`; 12 core = 36 levels, 10 opt-in = 30 levels, sidecar `v2/suites/official/v2_ref_steps.json`), stateless reflection loop (`RuleStore` up to 15 rules / +2 per call, `300` atomic steps/level, `150` reflections/episode, `16` steps/plan, no wall-clock cap, `5` consecutive invalid replies abort), and **OAE `0–100` scoring** (`v2-oae-1.0`, `--seeds N`, no `--eco`).
+- **v2 — WitnessBench (`v2/`, default)**: Implicit-rule discovery across **66 ladder puzzles** (`official v2.0`: 22 games × 3 ordered difficulty tiers `L1(easy) → L2(medium) → L3(hard)`; 12 core = 36 levels, 10 opt-in = 30 levels, sidecar `v2/suites/official/v2_ref_steps.json`), stateless reflection loop (`RuleStore` up to 15 rules / +2 per call, `300` atomic steps/level, `60` reflections/episode, `16` steps/plan, `1800s` (30 min) per-level wall-clock cap, `<=65,536` output tokens/turn, `5` consecutive invalid replies abort), and **OAE `0–100` scoring** (`v2-oae-1.0`, `--seeds N`, no `--eco`).
 - **v1 — Classic Multi-Turn Mode (`v1/`, `--ver 1`)**: Frozen explicit-rule Tool Use over `official v1.3` (22 games × 15 puzzles = 330 puzzles; `rules_version = "2.0"` default/`all` evaluates 12 core games = 180 puzzles, max score **450** = 360 base + 90 speed; 10 opt-in games bring all 22 games to **825.0**).
 
 Dual-version storage isolation:
@@ -25,7 +25,7 @@ Dual-version storage isolation:
 - **22 Pure-Python Game Engines**: 3 original games (structural mechanics / Rubik's Cube / Sokoban), 5 classic games (FreeCell / Klotski / Minesweeper / Sudoku / zero-float `Q(sqrt(2))` Tangram), 8 SGT logic puzzles, 3 Phase 5 opt-in puzzles (Kakuro / Yin-Yang / 3D discrete voxel track), and 3 Phase 6 opt-in puzzles (Atomix / 8×8 Rush Hour / Baba Is You). Except for `bridge_lab` (optional `numpy` acceleration with stdlib fallback), all engines rely solely on the Python standard library.
 - **Strict Suite & Version Isolation**:
   - `v1/suites/official/` (`v1.3`): 22 × 15 = **330 puzzles** (5 each for `easy/medium/hard`), locked with SHA-256 hashes and `witness` checks.
-  - `v2/suites/official/` (`v2.0`): 22 × 3 = **66 hardest levels** (`L1 → L2 → L3`) plus `v2_ref_steps.json`.
+  - `v2/suites/official/` (`v2.0`): 22 × 3 = **66 ladder levels** (`L1: easy → L2: medium → L3: hard`) plus `v2_ref_steps.json`.
   - Default/`--games all` evaluates the **12 core games**; the 10 opt-in games (`atomix`, `baba_is_you`, `bridges`, `dominosa`, `flip`, `kakuro`, `marble_run`, `rush_hour`, `sudoku`, `yinyang`) require explicit `--games`.
 - **LLM-Side Prompt Anonymization (`game1`–`game22`)**: All LLM-visible prompts, feedback, and schemas replace real game names and classic aliases with fixed `GAME_PROMPT_CODES` identifiers (`game1`–`game22`).
 - **Context & Evaluation Reliability**: `v1` uses 512K turn-atomic hysteresis context management with multi-turn Tool Use, `thinking = max` default (no historical thinking echo), stream-drop retry exclusion from speed bonus, and `--eco`. `v2` uses stateless 2-message reflection calls with explicit `RuleStore` carry-over and per-level checkpoint resume.
@@ -117,9 +117,9 @@ Static site export uses **`leaderboard build`**. `--ver` is accepted only by roo
 
 | Command | Purpose & Key Differences (`v2` default vs `--ver 1`) |
 | :--- | :--- |
-| `list-games [--json]` | List all 22 games (`v2`: core/opt-in pool & `300/150/16` budgets; `v1`: E/M/H budgets) |
-| `run` | Run evaluation (`v2`: `--seeds N`, `--tier hard` only, rejects `--game-opt`, no `--eco`; `v1`: `--eco`, `--tier {all,easy,medium,hard}`, Tool Use scoring) |
-| `generate` | Generate suite (`v2`: 3-level hard suite, no `--per-tier`; `v1`: supports `--per-tier K`; add `--freeze-official --force` to rebuild `official`) |
+| `list-games [--json]` | List all 22 games (`v2`: core/opt-in pool & `300/60/16/1800s/65536` budgets; `v1`: E/M/H budgets) |
+| `run` | Run evaluation (`v2`: `--seeds N`, `--tier {easy,medium,hard}`, rejects `--game-opt`, no `--eco`; `v1`: `--eco`, `--tier {all,easy,medium,hard}`, Tool Use scoring) |
+| `generate` | Generate suite (`v2`: 3-level E/M/H ladder suite, no `--per-tier`; `v1`: supports `--per-tier K`; add `--freeze-official --force` to rebuild `official`) |
 | `verify-suite` | Verify `--suite {official,custom}` hashes, witnesses, and ordering (`v2` also verifies `v2_ref_steps.json`) |
 | `leaderboard show` | Show rankings (`v2`: `--suite {official,custom}`; `v1`: `--suite {official,custom,legacy}`) |
 | `leaderboard build` | Export static site (`--data-dir`, `--out`, `--web-dist`; defaults: `data/v2/site` or `data/v1/site`) |

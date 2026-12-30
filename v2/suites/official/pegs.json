@@ -4,218 +4,115 @@
   "rules_version": "1.0",
   "suite_type": "official",
   "suite_id": "v2.0",
-  "generated_at": "2026-12-13T16:05:55Z",
+  "generated_at": "2026-12-30T12:32:15Z",
   "puzzles": [
     {
-      "id": "pegs-hard-03",
+      "id": "pegs-easy-04",
       "game_id": "pegs",
-      "tier": "hard",
-      "seed": 1785296258,
+      "tier": "easy",
+      "seed": 1478894905,
       "difficulty_metrics": {
-        "primary": 3732,
-        "rows": 7,
-        "cols": 7,
-        "variant": "english_7x7",
-        "hole_count": 33,
-        "initial_peg_count": 25,
-        "solution_steps": 24
+        "primary": 1325,
+        "rows": 5,
+        "cols": 5,
+        "variant": "full_5x5",
+        "hole_count": 25,
+        "initial_peg_count": 10,
+        "solution_steps": 9
       },
       "payload": {
-        "rows": 7,
-        "cols": 7,
-        "variant": "english_7x7",
+        "rows": 5,
+        "cols": 5,
+        "variant": "full_5x5",
         "grid": [
           [
-            "void",
-            "void",
             "empty",
             "empty",
-            "peg",
-            "void",
-            "void"
-          ],
-          [
-            "void",
-            "void",
-            "peg",
-            "peg",
             "empty",
-            "void",
-            "void"
-          ],
-          [
-            "empty",
-            "peg",
-            "peg",
-            "peg",
-            "empty",
-            "peg",
-            "peg"
-          ],
-          [
-            "peg",
-            "peg",
-            "peg",
-            "peg",
-            "peg",
-            "peg",
-            "peg"
-          ],
-          [
-            "peg",
-            "empty",
-            "empty",
-            "peg",
-            "peg",
             "peg",
             "empty"
           ],
           [
-            "void",
-            "void",
             "peg",
             "peg",
             "peg",
-            "void",
-            "void"
+            "empty",
+            "empty"
           ],
           [
-            "void",
-            "void",
             "peg",
+            "empty",
             "peg",
+            "empty",
+            "peg"
+          ],
+          [
+            "empty",
             "peg",
-            "void",
-            "void"
+            "empty",
+            "empty",
+            "peg"
+          ],
+          [
+            "empty",
+            "empty",
+            "empty",
+            "peg",
+            "empty"
           ]
         ],
         "target": [
-          5,
+          2,
           3
         ]
       },
       "witness": {
-        "solution_steps": 24,
+        "solution_steps": 9,
         "moves": [
           {
             "r": 2,
-            "c": 3,
-            "dir": "U"
-          },
-          {
-            "r": 6,
             "c": 2,
             "dir": "U"
           },
           {
-            "r": 4,
+            "r": 1,
+            "c": 0,
+            "dir": "D"
+          },
+          {
+            "r": 3,
+            "c": 0,
+            "dir": "R"
+          },
+          {
+            "r": 2,
+            "c": 4,
+            "dir": "D"
+          },
+          {
+            "r": 0,
             "c": 3,
             "dir": "L"
           },
           {
-            "r": 5,
+            "r": 0,
+            "c": 1,
+            "dir": "D"
+          },
+          {
+            "r": 4,
             "c": 4,
             "dir": "L"
           },
           {
             "r": 4,
-            "c": 0,
-            "dir": "U"
-          },
-          {
-            "r": 3,
             "c": 2,
-            "dir": "L"
+            "dir": "U"
           },
           {
             "r": 2,
             "c": 1,
             "dir": "R"
-          },
-          {
-            "r": 0,
-            "c": 4,
-            "dir": "L"
-          },
-          {
-            "r": 2,
-            "c": 6,
-            "dir": "L"
-          },
-          {
-            "r": 3,
-            "c": 4,
-            "dir": "D"
-          },
-          {
-            "r": 3,
-            "c": 6,
-            "dir": "L"
-          },
-          {
-            "r": 3,
-            "c": 4,
-            "dir": "U"
-          },
-          {
-            "r": 6,
-            "c": 4,
-            "dir": "U"
-          },
-          {
-            "r": 0,
-            "c": 2,
-            "dir": "D"
-          },
-          {
-            "r": 2,
-            "c": 0,
-            "dir": "D"
-          },
-          {
-            "r": 2,
-            "c": 2,
-            "dir": "R"
-          },
-          {
-            "r": 1,
-            "c": 4,
-            "dir": "D"
-          },
-          {
-            "r": 3,
-            "c": 4,
-            "dir": "D"
-          },
-          {
-            "r": 4,
-            "c": 0,
-            "dir": "R"
-          },
-          {
-            "r": 4,
-            "c": 2,
-            "dir": "D"
-          },
-          {
-            "r": 6,
-            "c": 2,
-            "dir": "R"
-          },
-          {
-            "r": 6,
-            "c": 4,
-            "dir": "U"
-          },
-          {
-            "r": 4,
-            "c": 5,
-            "dir": "L"
-          },
-          {
-            "r": 3,
-            "c": 3,
-            "dir": "D"
           }
         ],
         "tool_calls": [
@@ -225,144 +122,69 @@
               "moves": [
                 {
                   "r": 2,
-                  "c": 3,
-                  "dir": "U"
-                },
-                {
-                  "r": 6,
                   "c": 2,
                   "dir": "U"
                 },
                 {
-                  "r": 4,
+                  "r": 1,
+                  "c": 0,
+                  "dir": "D"
+                },
+                {
+                  "r": 3,
+                  "c": 0,
+                  "dir": "R"
+                },
+                {
+                  "r": 2,
+                  "c": 4,
+                  "dir": "D"
+                },
+                {
+                  "r": 0,
                   "c": 3,
                   "dir": "L"
                 },
                 {
-                  "r": 5,
+                  "r": 0,
+                  "c": 1,
+                  "dir": "D"
+                },
+                {
+                  "r": 4,
                   "c": 4,
                   "dir": "L"
                 },
                 {
                   "r": 4,
-                  "c": 0,
-                  "dir": "U"
-                },
-                {
-                  "r": 3,
                   "c": 2,
-                  "dir": "L"
+                  "dir": "U"
                 },
                 {
                   "r": 2,
                   "c": 1,
                   "dir": "R"
-                },
-                {
-                  "r": 0,
-                  "c": 4,
-                  "dir": "L"
-                },
-                {
-                  "r": 2,
-                  "c": 6,
-                  "dir": "L"
-                },
-                {
-                  "r": 3,
-                  "c": 4,
-                  "dir": "D"
-                },
-                {
-                  "r": 3,
-                  "c": 6,
-                  "dir": "L"
-                },
-                {
-                  "r": 3,
-                  "c": 4,
-                  "dir": "U"
-                },
-                {
-                  "r": 6,
-                  "c": 4,
-                  "dir": "U"
-                },
-                {
-                  "r": 0,
-                  "c": 2,
-                  "dir": "D"
-                },
-                {
-                  "r": 2,
-                  "c": 0,
-                  "dir": "D"
-                },
-                {
-                  "r": 2,
-                  "c": 2,
-                  "dir": "R"
-                },
-                {
-                  "r": 1,
-                  "c": 4,
-                  "dir": "D"
-                },
-                {
-                  "r": 3,
-                  "c": 4,
-                  "dir": "D"
-                },
-                {
-                  "r": 4,
-                  "c": 0,
-                  "dir": "R"
-                },
-                {
-                  "r": 4,
-                  "c": 2,
-                  "dir": "D"
-                },
-                {
-                  "r": 6,
-                  "c": 2,
-                  "dir": "R"
-                },
-                {
-                  "r": 6,
-                  "c": 4,
-                  "dir": "U"
-                },
-                {
-                  "r": 4,
-                  "c": 5,
-                  "dir": "L"
-                },
-                {
-                  "r": 3,
-                  "c": 3,
-                  "dir": "D"
                 }
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "d91aa90dd5899f71808a1d9a2cac53d23b0cfa4bbe11a25c98cede39316db569"
+      "puzzle_hash": "e92b330cf09480e0ca12898e7f340b096344f77114e5d9a910070b8394c5c8fc"
     },
     {
-      "id": "pegs-hard-05",
+      "id": "pegs-medium-01",
       "game_id": "pegs",
-      "tier": "hard",
-      "seed": 1351961383,
+      "tier": "medium",
+      "seed": 2035405001,
       "difficulty_metrics": {
-        "primary": 3732,
+        "primary": 2557,
         "rows": 7,
         "cols": 7,
         "variant": "english_7x7",
         "hole_count": 33,
-        "initial_peg_count": 25,
-        "solution_steps": 24
+        "initial_peg_count": 18,
+        "solution_steps": 17
       },
       "payload": {
         "rows": 7,
@@ -373,8 +195,8 @@
             "void",
             "void",
             "peg",
-            "peg",
-            "peg",
+            "empty",
+            "empty",
             "void",
             "void"
           ],
@@ -382,15 +204,15 @@
             "void",
             "void",
             "peg",
-            "empty",
+            "peg",
             "peg",
             "void",
             "void"
           ],
           [
-            "peg",
-            "peg",
             "empty",
+            "peg",
+            "peg",
             "peg",
             "empty",
             "peg",
@@ -398,27 +220,27 @@
           ],
           [
             "peg",
+            "empty",
+            "empty",
             "peg",
+            "empty",
+            "empty",
+            "peg"
+          ],
+          [
             "peg",
+            "empty",
+            "empty",
             "peg",
             "empty",
             "peg",
             "peg"
           ],
           [
-            "peg",
-            "empty",
-            "peg",
-            "peg",
-            "empty",
-            "peg",
-            "empty"
-          ],
-          [
             "void",
             "void",
             "peg",
-            "peg",
+            "empty",
             "peg",
             "void",
             "void"
@@ -427,39 +249,74 @@
             "void",
             "void",
             "peg",
-            "peg",
-            "peg",
+            "empty",
+            "empty",
             "void",
             "void"
           ]
         ],
         "target": [
-          0,
-          4
+          3,
+          5
         ]
       },
       "witness": {
-        "solution_steps": 24,
+        "solution_steps": 17,
         "moves": [
           {
-            "r": 3,
+            "r": 2,
             "c": 3,
             "dir": "U"
           },
           {
             "r": 4,
+            "c": 6,
+            "dir": "L"
+          },
+          {
+            "r": 1,
             "c": 2,
+            "dir": "D"
+          },
+          {
+            "r": 4,
+            "c": 0,
+            "dir": "U"
+          },
+          {
+            "r": 6,
+            "c": 2,
+            "dir": "U"
+          },
+          {
+            "r": 4,
+            "c": 3,
+            "dir": "L"
+          },
+          {
+            "r": 2,
+            "c": 0,
             "dir": "R"
           },
           {
-            "r": 3,
+            "r": 2,
+            "c": 2,
+            "dir": "D"
+          },
+          {
+            "r": 4,
             "c": 1,
             "dir": "R"
           },
           {
             "r": 4,
-            "c": 5,
-            "dir": "L"
+            "c": 3,
+            "dir": "R"
+          },
+          {
+            "r": 0,
+            "c": 2,
+            "dir": "R"
           },
           {
             "r": 0,
@@ -467,99 +324,29 @@
             "dir": "D"
           },
           {
-            "r": 3,
+            "r": 2,
+            "c": 4,
+            "dir": "R"
+          },
+          {
+            "r": 2,
+            "c": 6,
+            "dir": "D"
+          },
+          {
+            "r": 4,
             "c": 6,
             "dir": "L"
           },
           {
-            "r": 3,
-            "c": 4,
-            "dir": "U"
-          },
-          {
-            "r": 6,
-            "c": 4,
-            "dir": "U"
-          },
-          {
-            "r": 0,
-            "c": 2,
-            "dir": "D"
-          },
-          {
-            "r": 0,
-            "c": 3,
-            "dir": "D"
-          },
-          {
             "r": 5,
-            "c": 2,
-            "dir": "R"
-          },
-          {
-            "r": 4,
-            "c": 3,
-            "dir": "R"
-          },
-          {
-            "r": 2,
-            "c": 2,
-            "dir": "R"
-          },
-          {
-            "r": 2,
-            "c": 5,
-            "dir": "L"
-          },
-          {
-            "r": 2,
-            "c": 0,
-            "dir": "R"
-          },
-          {
-            "r": 2,
-            "c": 3,
-            "dir": "L"
-          },
-          {
-            "r": 4,
-            "c": 0,
-            "dir": "U"
-          },
-          {
-            "r": 2,
-            "c": 0,
-            "dir": "R"
-          },
-          {
-            "r": 6,
-            "c": 2,
-            "dir": "R"
-          },
-          {
-            "r": 6,
             "c": 4,
             "dir": "U"
           },
           {
-            "r": 4,
-            "c": 5,
-            "dir": "L"
-          },
-          {
-            "r": 4,
+            "r": 3,
             "c": 3,
-            "dir": "U"
-          },
-          {
-            "r": 2,
-            "c": 2,
             "dir": "R"
-          },
-          {
-            "r": 2,
-            "c": 4,
-            "dir": "U"
           }
         ],
         "tool_calls": [
@@ -568,24 +355,59 @@
             "arguments": {
               "moves": [
                 {
-                  "r": 3,
+                  "r": 2,
                   "c": 3,
                   "dir": "U"
                 },
                 {
                   "r": 4,
+                  "c": 6,
+                  "dir": "L"
+                },
+                {
+                  "r": 1,
                   "c": 2,
+                  "dir": "D"
+                },
+                {
+                  "r": 4,
+                  "c": 0,
+                  "dir": "U"
+                },
+                {
+                  "r": 6,
+                  "c": 2,
+                  "dir": "U"
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "dir": "L"
+                },
+                {
+                  "r": 2,
+                  "c": 0,
                   "dir": "R"
                 },
                 {
-                  "r": 3,
+                  "r": 2,
+                  "c": 2,
+                  "dir": "D"
+                },
+                {
+                  "r": 4,
                   "c": 1,
                   "dir": "R"
                 },
                 {
                   "r": 4,
-                  "c": 5,
-                  "dir": "L"
+                  "c": 3,
+                  "dir": "R"
+                },
+                {
+                  "r": 0,
+                  "c": 2,
+                  "dir": "R"
                 },
                 {
                   "r": 0,
@@ -593,106 +415,36 @@
                   "dir": "D"
                 },
                 {
-                  "r": 3,
+                  "r": 2,
+                  "c": 4,
+                  "dir": "R"
+                },
+                {
+                  "r": 2,
+                  "c": 6,
+                  "dir": "D"
+                },
+                {
+                  "r": 4,
                   "c": 6,
                   "dir": "L"
                 },
                 {
-                  "r": 3,
-                  "c": 4,
-                  "dir": "U"
-                },
-                {
-                  "r": 6,
-                  "c": 4,
-                  "dir": "U"
-                },
-                {
-                  "r": 0,
-                  "c": 2,
-                  "dir": "D"
-                },
-                {
-                  "r": 0,
-                  "c": 3,
-                  "dir": "D"
-                },
-                {
                   "r": 5,
-                  "c": 2,
-                  "dir": "R"
-                },
-                {
-                  "r": 4,
-                  "c": 3,
-                  "dir": "R"
-                },
-                {
-                  "r": 2,
-                  "c": 2,
-                  "dir": "R"
-                },
-                {
-                  "r": 2,
-                  "c": 5,
-                  "dir": "L"
-                },
-                {
-                  "r": 2,
-                  "c": 0,
-                  "dir": "R"
-                },
-                {
-                  "r": 2,
-                  "c": 3,
-                  "dir": "L"
-                },
-                {
-                  "r": 4,
-                  "c": 0,
-                  "dir": "U"
-                },
-                {
-                  "r": 2,
-                  "c": 0,
-                  "dir": "R"
-                },
-                {
-                  "r": 6,
-                  "c": 2,
-                  "dir": "R"
-                },
-                {
-                  "r": 6,
                   "c": 4,
                   "dir": "U"
                 },
                 {
-                  "r": 4,
-                  "c": 5,
-                  "dir": "L"
-                },
-                {
-                  "r": 4,
+                  "r": 3,
                   "c": 3,
-                  "dir": "U"
-                },
-                {
-                  "r": 2,
-                  "c": 2,
                   "dir": "R"
-                },
-                {
-                  "r": 2,
-                  "c": 4,
-                  "dir": "U"
                 }
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "e2b928f17c2ae5e49095ae165f5bbd51831bfe0ad1c48b945373fd3d6727dfde"
+      "puzzle_hash": "ab3e8908ecc29287332110e3bf749ec0bb775edbf1523f258d4019c0fdcae8e1"
     },
     {
       "id": "pegs-hard-04",

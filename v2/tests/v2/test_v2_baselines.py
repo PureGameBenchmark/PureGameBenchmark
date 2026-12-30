@@ -205,15 +205,15 @@ def test_compute_ref_steps_matches_official_known_values() -> None:
     expected = {
         "bridge_lab": [(1, "witness_steps"), (1, "witness_steps"), (1, "witness_steps")],
         "minesweeper": [
-            (92, "logic_reveal_solver"),
-            (117, "logic_reveal_solver"),
+            (25, "logic_reveal_solver"),
+            (50, "logic_reveal_solver"),
             (89, "logic_reveal_solver"),
         ],
-        "freecell": [(91, "witness_steps"), (101, "witness_steps"), (103, "witness_steps")],
-        "marble_run": [(39, "witness_steps"), (47, "witness_steps"), (48, "witness_steps")],
-        "tangram": [(8, "witness_steps"), (8, "witness_steps"), (8, "witness_steps")],
-        "cube": [(12, "witness_steps"), (14, "witness_steps"), (14, "witness_steps")],
-        "sokoban": [(82, "witness_steps"), (103, "witness_steps"), (135, "witness_steps")],
+        "freecell": [(34, "witness_steps"), (57, "witness_steps"), (103, "witness_steps")],
+        "marble_run": [(14, "witness_steps"), (29, "witness_steps"), (48, "witness_steps")],
+        "tangram": [(6, "witness_steps"), (8, "witness_steps"), (8, "witness_steps")],
+        "cube": [(6, "witness_steps"), (7, "witness_steps"), (14, "witness_steps")],
+        "sokoban": [(45, "witness_steps"), (101, "witness_steps"), (135, "witness_steps")],
     }
     for gid, exp_list in expected.items():
         plugin = registry.get(gid)
@@ -249,10 +249,10 @@ def test_compute_ref_steps_supports_custom_dynamic_suite() -> None:
     payload = build_v2_ref_steps_payload(cube_only, registry)
     assert payload["schema_version"] == 1
     assert "checksum" not in payload
-    assert [lvl["ref_steps"] for lvl in payload["games"]["cube"]["levels"]] == [12, 14, 14]
+    assert [lvl["ref_steps"] for lvl in payload["games"]["cube"]["levels"]] == [6, 7, 14]
 
 
-def test_frozen_official_v2_ref_steps_json_covers_all_66_hard_levels() -> None:
+def test_frozen_official_v2_ref_steps_json_covers_all_66_ladder_levels() -> None:
     from puregamebench.v2.baselines import (
         compute_v2_manifest_hash,
         load_v2_ref_steps,
@@ -270,30 +270,30 @@ def test_frozen_official_v2_ref_steps_json_covers_all_66_hard_levels() -> None:
     total_levels = sum(len(g["levels"]) for g in ref_data["games"].values())
     assert total_levels == 66
 
-    # Verify exact frozen L1..L3 level_ids match spec §3.1 for all 22 games
+    # Verify exact frozen L1(easy)..L3(hard) level_ids for all 22 games
     expected_level_ids = {
-        "bridge_lab": ["bridge_lab-hard-03", "bridge_lab-hard-05", "bridge_lab-hard-02"],
-        "cube": ["cube-hard-01", "cube-hard-04", "cube-hard-05"],
-        "sokoban": ["sokoban-hard-05", "sokoban-hard-01", "sokoban-hard-03"],
-        "freecell": ["freecell-hard-02", "freecell-hard-01", "freecell-hard-04"],
-        "klotski": ["klotski-hard-02", "klotski-hard-01", "klotski-hard-05"],
-        "minesweeper": ["minesweeper-hard-01", "minesweeper-hard-04", "minesweeper-hard-02"],
-        "tangram": ["tangram-hard-01", "tangram-hard-02", "tangram-hard-03"],
-        "blackbox": ["blackbox-hard-03", "blackbox-hard-05", "blackbox-hard-04"],
-        "guess": ["guess-hard-03", "guess-hard-04", "guess-hard-01"],
-        "loopy": ["loopy-hard-03", "loopy-hard-05", "loopy-hard-02"],
-        "pattern": ["pattern-hard-04", "pattern-hard-05", "pattern-hard-01"],
-        "pegs": ["pegs-hard-03", "pegs-hard-05", "pegs-hard-04"],
-        "sudoku": ["sudoku-hard-01", "sudoku-hard-04", "sudoku-hard-05"],
-        "bridges": ["bridges-hard-03", "bridges-hard-01", "bridges-hard-05"],
-        "dominosa": ["dominosa-hard-04", "dominosa-hard-01", "dominosa-hard-02"],
-        "flip": ["flip-hard-03", "flip-hard-02", "flip-hard-04"],
-        "kakuro": ["kakuro-hard-04", "kakuro-hard-02", "kakuro-hard-05"],
-        "yinyang": ["yinyang-hard-01", "yinyang-hard-02", "yinyang-hard-04"],
-        "marble_run": ["marble_run-hard-01", "marble_run-hard-05", "marble_run-hard-02"],
-        "atomix": ["atomix-hard-01", "atomix-hard-04", "atomix-hard-02"],
-        "rush_hour": ["rush_hour-hard-01", "rush_hour-hard-04", "rush_hour-hard-05"],
-        "baba_is_you": ["baba_is_you-hard-05", "baba_is_you-hard-01", "baba_is_you-hard-02"],
+        "bridge_lab": ["bridge_lab-easy-02", "bridge_lab-medium-02", "bridge_lab-hard-02"],
+        "cube": ["cube-easy-03", "cube-medium-05", "cube-hard-05"],
+        "sokoban": ["sokoban-easy-05", "sokoban-medium-03", "sokoban-hard-03"],
+        "freecell": ["freecell-easy-01", "freecell-medium-03", "freecell-hard-04"],
+        "klotski": ["klotski-easy-01", "klotski-medium-03", "klotski-hard-05"],
+        "minesweeper": ["minesweeper-easy-04", "minesweeper-medium-01", "minesweeper-hard-02"],
+        "tangram": ["tangram-easy-02", "tangram-medium-05", "tangram-hard-03"],
+        "blackbox": ["blackbox-easy-04", "blackbox-medium-04", "blackbox-hard-04"],
+        "guess": ["guess-easy-05", "guess-medium-02", "guess-hard-01"],
+        "loopy": ["loopy-easy-02", "loopy-medium-02", "loopy-hard-02"],
+        "pattern": ["pattern-easy-01", "pattern-medium-02", "pattern-hard-01"],
+        "pegs": ["pegs-easy-04", "pegs-medium-01", "pegs-hard-04"],
+        "sudoku": ["sudoku-easy-05", "sudoku-medium-03", "sudoku-hard-05"],
+        "bridges": ["bridges-easy-05", "bridges-medium-05", "bridges-hard-05"],
+        "dominosa": ["dominosa-easy-02", "dominosa-medium-01", "dominosa-hard-02"],
+        "flip": ["flip-easy-04", "flip-medium-05", "flip-hard-04"],
+        "kakuro": ["kakuro-easy-03", "kakuro-medium-03", "kakuro-hard-05"],
+        "yinyang": ["yinyang-easy-03", "yinyang-medium-01", "yinyang-hard-04"],
+        "marble_run": ["marble_run-easy-03", "marble_run-medium-01", "marble_run-hard-02"],
+        "atomix": ["atomix-easy-04", "atomix-medium-01", "atomix-hard-02"],
+        "rush_hour": ["rush_hour-easy-03", "rush_hour-medium-03", "rush_hour-hard-05"],
+        "baba_is_you": ["baba_is_you-easy-03", "baba_is_you-medium-03", "baba_is_you-hard-02"],
     }
     for gid, ids in expected_level_ids.items():
         levels = ref_data["games"][gid]["levels"]
@@ -304,9 +304,9 @@ def test_frozen_official_v2_ref_steps_json_covers_all_66_hard_levels() -> None:
     assert len(core_games) == 12
     assert len(opt_in_games) == 10
 
-    assert [lvl["ref_steps"] for lvl in ref_data["games"]["minesweeper"]["levels"]] == [92, 117, 89]
-    assert [lvl["ref_steps"] for lvl in ref_data["games"]["freecell"]["levels"]] == [91, 101, 103]
-    assert [lvl["ref_steps"] for lvl in ref_data["games"]["marble_run"]["levels"]] == [39, 47, 48]
+    assert [lvl["ref_steps"] for lvl in ref_data["games"]["minesweeper"]["levels"]] == [25, 50, 89]
+    assert [lvl["ref_steps"] for lvl in ref_data["games"]["freecell"]["levels"]] == [34, 57, 103]
+    assert [lvl["ref_steps"] for lvl in ref_data["games"]["marble_run"]["levels"]] == [14, 29, 48]
     assert [lvl["ref_steps"] for lvl in ref_data["games"]["bridge_lab"]["levels"]] == [1, 1, 1]
 
     joint_hash = compute_v2_manifest_hash(suite.manifest_hash, ref_bytes)
@@ -348,7 +348,7 @@ def test_verify_v2_ref_steps_supports_subset_and_recomputes_with_registry() -> N
         check_extra_games=False,
         registry=registry,
     )
-    assert any("ref_steps" in err and "cube-hard-01" in err for err in step_errors)
+    assert any("ref_steps" in err and "cube-easy-03" in err for err in step_errors)
 
     # Tampered ref_method is also caught when registry is provided
     tampered_method = json.loads(json.dumps(full_ref))
@@ -359,7 +359,7 @@ def test_verify_v2_ref_steps_supports_subset_and_recomputes_with_registry() -> N
         check_extra_games=False,
         registry=registry,
     )
-    assert any("ref_method" in err and "cube-hard-01" in err for err in method_errors)
+    assert any("ref_method" in err and "cube-easy-03" in err for err in method_errors)
 
 
 def test_load_suite_official_verifies_raw_order_count_ref_steps_and_joint_hash(
@@ -428,7 +428,7 @@ def test_load_suite_official_verifies_raw_order_count_ref_steps_and_joint_hash(
         load_suite("official", tampered_paths, games=["cube"], verify_hash=True)
 
 
-def test_custom_generate_suite_defaults_to_three_hard_puzzles(tmp_path: Path) -> None:
+def test_custom_generate_suite_defaults_to_three_ladder_puzzles(tmp_path: Path) -> None:
     from puregamebench.suites.generator import generate_suite
 
     reg = GameRegistry().discover_builtins()
@@ -445,7 +445,7 @@ def test_custom_generate_suite_defaults_to_three_hard_puzzles(tmp_path: Path) ->
     loaded = load_suite("custom", paths, games=["cube"], verify_hash=True)
     puzzles = loaded.puzzles_by_game["cube"]
     assert len(puzzles) == 3
-    assert all(p.tier == "hard" for p in puzzles)
+    assert [p.tier for p in puzzles] == ["easy", "medium", "hard"]
     primaries = [float(p.difficulty_metrics["primary"]) for p in puzzles]
     assert primaries == sorted(primaries)
 

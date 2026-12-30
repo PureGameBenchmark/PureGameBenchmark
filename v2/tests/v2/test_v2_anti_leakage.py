@@ -135,8 +135,12 @@ def _trigger_failure_or_invalid_action(gid: str, puzzle: Any) -> PlanAction:
         return PlanAction("submit", {})
     if gid == "bridge_lab":
         weak = copy.deepcopy(puzzle.witness["tool_calls"][0]["arguments"]["design"])
-        for side in ("left", "right"):
-            for m in weak["assembly"][side]["members"]:
+        if isinstance(weak.get("assembly"), dict):
+            for side in ("left", "right"):
+                for m in weak["assembly"][side]["members"]:
+                    m["profile"] = "L"
+        elif isinstance(weak.get("members"), list):
+            for m in weak["members"]:
                 m["profile"] = "L"
         return PlanAction("submit", {"design": weak})
     if gid == "marble_run":

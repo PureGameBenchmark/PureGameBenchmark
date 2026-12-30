@@ -4,18 +4,18 @@
   "rules_version": "1.0",
   "suite_type": "official",
   "suite_id": "v2.0",
-  "generated_at": "2026-12-25T15:11:54Z",
+  "generated_at": "2026-12-30T12:32:15Z",
   "puzzles": [
     {
-      "id": "rush_hour-hard-01",
+      "id": "rush_hour-easy-03",
       "game_id": "rush_hour",
-      "tier": "hard",
-      "seed": 4534751215536905979,
+      "tier": "easy",
+      "seed": 978109898173323049,
       "difficulty_metrics": {
-        "primary": 43,
-        "optimal_slides": 43,
-        "vehicle_count": 19,
-        "component_size": 1697
+        "primary": 22,
+        "optimal_slides": 22,
+        "vehicle_count": 13,
+        "component_size": 1488
       },
       "payload": {
         "rows": 8,
@@ -25,7 +25,7 @@
           {
             "id": "X",
             "r": 3,
-            "c": 2,
+            "c": 3,
             "length": 2,
             "orient": "H"
           },
@@ -39,117 +39,75 @@
           {
             "id": "B",
             "r": 0,
-            "c": 2,
-            "length": 3,
-            "orient": "H"
+            "c": 4,
+            "length": 2,
+            "orient": "V"
           },
           {
             "id": "C",
-            "r": 0,
-            "c": 5,
-            "length": 3,
-            "orient": "H"
+            "r": 2,
+            "c": 6,
+            "length": 2,
+            "orient": "V"
           },
           {
             "id": "D",
             "r": 1,
             "c": 5,
-            "length": 3,
+            "length": 2,
             "orient": "H"
           },
           {
             "id": "E",
-            "r": 2,
-            "c": 7,
+            "r": 0,
+            "c": 3,
             "length": 2,
             "orient": "V"
           },
           {
             "id": "F",
-            "r": 5,
-            "c": 2,
-            "length": 2,
-            "orient": "V"
+            "r": 2,
+            "c": 3,
+            "length": 3,
+            "orient": "H"
           },
           {
             "id": "G",
-            "r": 1,
-            "c": 4,
+            "r": 3,
+            "c": 1,
             "length": 2,
             "orient": "V"
           },
           {
             "id": "H",
-            "r": 3,
-            "c": 1,
-            "length": 2,
-            "orient": "V"
-          },
-          {
-            "id": "I",
-            "r": 4,
-            "c": 2,
-            "length": 2,
-            "orient": "H"
-          },
-          {
-            "id": "J",
-            "r": 3,
-            "c": 4,
-            "length": 2,
-            "orient": "V"
-          },
-          {
-            "id": "K",
-            "r": 4,
-            "c": 5,
-            "length": 2,
-            "orient": "V"
-          },
-          {
-            "id": "L",
-            "r": 4,
-            "c": 7,
-            "length": 3,
-            "orient": "V"
-          },
-          {
-            "id": "M",
-            "r": 5,
-            "c": 1,
-            "length": 3,
-            "orient": "V"
-          },
-          {
-            "id": "N",
-            "r": 5,
-            "c": 3,
-            "length": 2,
-            "orient": "H"
-          },
-          {
-            "id": "O",
             "r": 4,
             "c": 6,
             "length": 2,
             "orient": "V"
           },
           {
-            "id": "P",
-            "r": 6,
+            "id": "I",
+            "r": 5,
+            "c": 1,
+            "length": 3,
+            "orient": "V"
+          },
+          {
+            "id": "J",
+            "r": 5,
             "c": 3,
             "length": 3,
             "orient": "H"
           },
           {
-            "id": "Q",
+            "id": "K",
             "r": 7,
             "c": 2,
             "length": 3,
             "orient": "H"
           },
           {
-            "id": "R",
+            "id": "L",
             "r": 7,
             "c": 5,
             "length": 3,
@@ -164,104 +122,104 @@
             "arguments": {
               "moves": [
                 {
-                  "piece": "K",
-                  "dir": "U",
-                  "steps": 2
-                },
-                {
-                  "piece": "O",
-                  "dir": "U",
-                  "steps": 2
-                },
-                {
-                  "piece": "N",
-                  "dir": "R",
-                  "steps": 2
-                },
-                {
-                  "piece": "J",
-                  "dir": "D",
-                  "steps": 1
-                },
-                {
-                  "piece": "G",
-                  "dir": "D",
-                  "steps": 1
-                },
-                {
-                  "piece": "D",
+                  "piece": "X",
                   "dir": "L",
                   "steps": 1
                 },
                 {
-                  "piece": "E",
-                  "dir": "U",
-                  "steps": 1
-                },
-                {
-                  "piece": "L",
-                  "dir": "U",
-                  "steps": 1
-                },
-                {
-                  "piece": "P",
-                  "dir": "R",
-                  "steps": 2
-                },
-                {
-                  "piece": "J",
+                  "piece": "H",
                   "dir": "D",
                   "steps": 1
                 },
                 {
-                  "piece": "I",
+                  "piece": "C",
+                  "dir": "D",
+                  "steps": 1
+                },
+                {
+                  "piece": "F",
                   "dir": "R",
+                  "steps": 2
+                },
+                {
+                  "piece": "B",
+                  "dir": "D",
                   "steps": 3
                 },
                 {
-                  "piece": "J",
-                  "dir": "U",
-                  "steps": 1
-                },
-                {
-                  "piece": "P",
+                  "piece": "D",
                   "dir": "L",
                   "steps": 1
                 },
                 {
-                  "piece": "L",
-                  "dir": "D",
-                  "steps": 1
+                  "piece": "F",
+                  "dir": "L",
+                  "steps": 2
                 },
                 {
-                  "piece": "E",
-                  "dir": "D",
-                  "steps": 1
-                },
-                {
-                  "piece": "D",
-                  "dir": "R",
-                  "steps": 1
-                },
-                {
-                  "piece": "G",
+                  "piece": "C",
                   "dir": "U",
+                  "steps": 3
+                },
+                {
+                  "piece": "F",
+                  "dir": "R",
+                  "steps": 2
+                },
+                {
+                  "piece": "H",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
+                  "piece": "J",
+                  "dir": "R",
+                  "steps": 2
+                },
+                {
+                  "piece": "B",
+                  "dir": "D",
                   "steps": 1
                 },
                 {
                   "piece": "X",
                   "dir": "R",
-                  "steps": 1
+                  "steps": 2
                 },
                 {
-                  "piece": "F",
-                  "dir": "U",
+                  "piece": "E",
+                  "dir": "D",
                   "steps": 4
                 },
                 {
                   "piece": "X",
                   "dir": "L",
+                  "steps": 2
+                },
+                {
+                  "piece": "D",
+                  "dir": "L",
+                  "steps": 2
+                },
+                {
+                  "piece": "B",
+                  "dir": "U",
+                  "steps": 3
+                },
+                {
+                  "piece": "X",
+                  "dir": "R",
+                  "steps": 2
+                },
+                {
+                  "piece": "E",
+                  "dir": "U",
                   "steps": 1
+                },
+                {
+                  "piece": "J",
+                  "dir": "L",
+                  "steps": 2
                 }
               ]
             }
@@ -271,144 +229,32 @@
             "arguments": {
               "moves": [
                 {
-                  "piece": "G",
+                  "piece": "H",
                   "dir": "D",
-                  "steps": 1
-                },
-                {
-                  "piece": "D",
-                  "dir": "L",
-                  "steps": 1
-                },
-                {
-                  "piece": "E",
-                  "dir": "U",
-                  "steps": 1
-                },
-                {
-                  "piece": "L",
-                  "dir": "U",
-                  "steps": 1
-                },
-                {
-                  "piece": "P",
-                  "dir": "R",
-                  "steps": 1
-                },
-                {
-                  "piece": "J",
-                  "dir": "D",
-                  "steps": 1
-                },
-                {
-                  "piece": "I",
-                  "dir": "L",
-                  "steps": 3
-                },
-                {
-                  "piece": "J",
-                  "dir": "U",
-                  "steps": 1
-                },
-                {
-                  "piece": "P",
-                  "dir": "L",
-                  "steps": 1
-                },
-                {
-                  "piece": "L",
-                  "dir": "D",
-                  "steps": 1
-                },
-                {
-                  "piece": "E",
-                  "dir": "D",
-                  "steps": 1
-                },
-                {
-                  "piece": "D",
-                  "dir": "R",
-                  "steps": 1
-                },
-                {
-                  "piece": "G",
-                  "dir": "U",
-                  "steps": 1
-                },
-                {
-                  "piece": "J",
-                  "dir": "U",
-                  "steps": 1
-                },
-                {
-                  "piece": "N",
-                  "dir": "L",
-                  "steps": 3
-                },
-                {
-                  "piece": "J",
-                  "dir": "D",
-                  "steps": 1
-                },
-                {
-                  "piece": "K",
-                  "dir": "D",
-                  "steps": 2
-                },
-                {
-                  "piece": "O",
-                  "dir": "D",
-                  "steps": 2
-                },
-                {
-                  "piece": "X",
-                  "dir": "R",
-                  "steps": 3
-                },
-                {
-                  "piece": "G",
-                  "dir": "D",
-                  "steps": 1
-                }
-              ]
-            }
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "piece": "D",
-                  "dir": "L",
-                  "steps": 1
-                },
-                {
-                  "piece": "E",
-                  "dir": "U",
                   "steps": 1
                 },
                 {
                   "piece": "X",
                   "dir": "R",
-                  "steps": 1
+                  "steps": 2
                 }
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "ed472a86349d723a10d4b76424c38fce45cb1c1da92e6114dda7e8e85c445150"
+      "puzzle_hash": "6321fb8787be785b64d16a6491c754fd317d7d9ad5492d74c53783d1b5314fbb"
     },
     {
-      "id": "rush_hour-hard-04",
+      "id": "rush_hour-medium-03",
       "game_id": "rush_hour",
-      "tier": "hard",
-      "seed": 251042518281813616,
+      "tier": "medium",
+      "seed": 4530339811011526630,
       "difficulty_metrics": {
-        "primary": 43,
-        "optimal_slides": 43,
-        "vehicle_count": 19,
-        "component_size": 1697
+        "primary": 33,
+        "optimal_slides": 33,
+        "vehicle_count": 16,
+        "component_size": 1136
       },
       "payload": {
         "rows": 8,
@@ -426,40 +272,40 @@
             "id": "A",
             "r": 0,
             "c": 1,
-            "length": 3,
+            "length": 2,
             "orient": "V"
           },
           {
             "id": "B",
             "r": 0,
-            "c": 2,
+            "c": 5,
             "length": 3,
             "orient": "H"
           },
           {
             "id": "C",
-            "r": 0,
-            "c": 5,
+            "r": 1,
+            "c": 7,
             "length": 3,
-            "orient": "H"
+            "orient": "V"
           },
           {
             "id": "D",
-            "r": 1,
-            "c": 5,
-            "length": 3,
-            "orient": "H"
-          },
-          {
-            "id": "E",
-            "r": 2,
-            "c": 7,
+            "r": 0,
+            "c": 4,
             "length": 2,
             "orient": "V"
           },
           {
+            "id": "E",
+            "r": 2,
+            "c": 1,
+            "length": 3,
+            "orient": "V"
+          },
+          {
             "id": "F",
-            "r": 5,
+            "r": 4,
             "c": 2,
             "length": 2,
             "orient": "V"
@@ -467,82 +313,61 @@
           {
             "id": "G",
             "r": 1,
-            "c": 4,
+            "c": 5,
             "length": 2,
             "orient": "V"
           },
           {
             "id": "H",
-            "r": 3,
-            "c": 1,
+            "r": 2,
+            "c": 4,
             "length": 3,
             "orient": "V"
           },
           {
             "id": "I",
             "r": 4,
-            "c": 2,
-            "length": 2,
-            "orient": "H"
-          },
-          {
-            "id": "J",
-            "r": 3,
-            "c": 4,
-            "length": 2,
-            "orient": "V"
-          },
-          {
-            "id": "K",
-            "r": 4,
-            "c": 5,
-            "length": 2,
-            "orient": "V"
-          },
-          {
-            "id": "L",
-            "r": 4,
             "c": 7,
             "length": 3,
             "orient": "V"
           },
           {
-            "id": "M",
+            "id": "J",
+            "r": 5,
+            "c": 1,
+            "length": 3,
+            "orient": "V"
+          },
+          {
+            "id": "K",
             "r": 5,
             "c": 3,
             "length": 2,
             "orient": "H"
           },
           {
-            "id": "N",
-            "r": 4,
-            "c": 6,
+            "id": "L",
+            "r": 5,
+            "c": 5,
             "length": 2,
             "orient": "V"
           },
           {
-            "id": "O",
+            "id": "M",
             "r": 6,
-            "c": 1,
-            "length": 2,
-            "orient": "V"
-          },
-          {
-            "id": "P",
-            "r": 6,
-            "c": 3,
+            "c": 2,
             "length": 3,
             "orient": "H"
           },
           {
-            "id": "Q",
+            "id": "N",
             "r": 7,
             "c": 2,
             "length": 3,
             "orient": "H"
           },
           {
-            "id": "R",
+            "id": "O",
             "r": 7,
             "c": 5,
             "length": 3,
@@ -557,88 +382,48 @@
             "arguments": {
               "moves": [
                 {
+                  "piece": "L",
+                  "dir": "U",
+                  "steps": 2
+                },
+                {
                   "piece": "K",
-                  "dir": "U",
-                  "steps": 2
-                },
-                {
-                  "piece": "N",
-                  "dir": "U",
-                  "steps": 2
-                },
-                {
-                  "piece": "M",
                   "dir": "R",
                   "steps": 2
                 },
                 {
-                  "piece": "J",
-                  "dir": "D",
-                  "steps": 1
-                },
-                {
-                  "piece": "G",
+                  "piece": "H",
                   "dir": "D",
                   "steps": 1
                 },
                 {
                   "piece": "D",
+                  "dir": "D",
+                  "steps": 1
+                },
+                {
+                  "piece": "B",
                   "dir": "L",
                   "steps": 1
                 },
                 {
-                  "piece": "E",
+                  "piece": "C",
                   "dir": "U",
-                  "steps": 1
-                },
-                {
-                  "piece": "L",
-                  "dir": "U",
-                  "steps": 1
-                },
-                {
-                  "piece": "P",
-                  "dir": "R",
-                  "steps": 2
-                },
-                {
-                  "piece": "J",
-                  "dir": "D",
                   "steps": 1
                 },
                 {
                   "piece": "I",
+                  "dir": "U",
+                  "steps": 1
+                },
+                {
+                  "piece": "M",
                   "dir": "R",
                   "steps": 3
                 },
                 {
-                  "piece": "J",
-                  "dir": "U",
-                  "steps": 1
-                },
-                {
-                  "piece": "P",
-                  "dir": "L",
-                  "steps": 1
-                },
-                {
-                  "piece": "L",
+                  "piece": "H",
                   "dir": "D",
-                  "steps": 1
-                },
-                {
-                  "piece": "E",
-                  "dir": "D",
-                  "steps": 1
-                },
-                {
-                  "piece": "D",
-                  "dir": "R",
-                  "steps": 1
-                },
-                {
-                  "piece": "G",
-                  "dir": "U",
                   "steps": 1
                 },
                 {
@@ -649,119 +434,52 @@
                 {
                   "piece": "F",
                   "dir": "U",
-                  "steps": 4
+                  "steps": 3
                 },
                 {
                   "piece": "X",
                   "dir": "L",
                   "steps": 1
-                }
-              ]
-            }
-          },
-          {
-            "name": "move",
-            "arguments": {
-              "moves": [
-                {
-                  "piece": "G",
-                  "dir": "D",
-                  "steps": 1
                 },
                 {
-                  "piece": "D",
-                  "dir": "L",
-                  "steps": 1
-                },
-                {
-                  "piece": "E",
-                  "dir": "U",
-                  "steps": 1
-                },
-                {
-                  "piece": "L",
-                  "dir": "U",
-                  "steps": 1
-                },
-                {
-                  "piece": "P",
-                  "dir": "R",
-                  "steps": 1
-                },
-                {
-                  "piece": "J",
-                  "dir": "D",
-                  "steps": 1
-                },
-                {
-                  "piece": "I",
-                  "dir": "L",
-                  "steps": 3
-                },
-                {
-                  "piece": "J",
-                  "dir": "U",
-                  "steps": 1
-                },
-                {
-                  "piece": "P",
-                  "dir": "L",
-                  "steps": 1
-                },
-                {
-                  "piece": "L",
-                  "dir": "D",
-                  "steps": 1
-                },
-                {
-                  "piece": "E",
-                  "dir": "D",
-                  "steps": 1
-                },
-                {
-                  "piece": "D",
-                  "dir": "R",
-                  "steps": 1
-                },
-                {
-                  "piece": "G",
-                  "dir": "U",
-                  "steps": 1
-                },
-                {
-                  "piece": "J",
+                  "piece": "H",
                   "dir": "U",
                   "steps": 1
                 },
                 {
                   "piece": "M",
                   "dir": "L",
-                  "steps": 3
+                  "steps": 1
                 },
                 {
-                  "piece": "J",
+                  "piece": "I",
                   "dir": "D",
+                  "steps": 1
+                },
+                {
+                  "piece": "C",
+                  "dir": "D",
+                  "steps": 1
+                },
+                {
+                  "piece": "B",
+                  "dir": "R",
+                  "steps": 1
+                },
+                {
+                  "piece": "D",
+                  "dir": "U",
+                  "steps": 1
+                },
+                {
+                  "piece": "H",
+                  "dir": "U",
                   "steps": 1
                 },
                 {
                   "piece": "K",
-                  "dir": "D",
-                  "steps": 2
-                },
-                {
-                  "piece": "N",
-                  "dir": "D",
-                  "steps": 2
-                },
-                {
-                  "piece": "X",
-                  "dir": "R",
+                  "dir": "L",
                   "steps": 3
-                },
-                {
-                  "piece": "G",
-                  "dir": "D",
-                  "steps": 1
                 }
               ]
             }
@@ -771,13 +489,63 @@
             "arguments": {
               "moves": [
                 {
+                  "piece": "H",
+                  "dir": "D",
+                  "steps": 1
+                },
+                {
                   "piece": "D",
+                  "dir": "D",
+                  "steps": 1
+                },
+                {
+                  "piece": "B",
                   "dir": "L",
                   "steps": 1
                 },
                 {
-                  "piece": "E",
+                  "piece": "C",
                   "dir": "U",
+                  "steps": 1
+                },
+                {
+                  "piece": "I",
+                  "dir": "U",
+                  "steps": 1
+                },
+                {
+                  "piece": "L",
+                  "dir": "D",
+                  "steps": 1
+                },
+                {
+                  "piece": "M",
+                  "dir": "R",
+                  "steps": 1
+                },
+                {
+                  "piece": "H",
+                  "dir": "D",
+                  "steps": 1
+                },
+                {
+                  "piece": "X",
+                  "dir": "R",
+                  "steps": 3
+                },
+                {
+                  "piece": "H",
+                  "dir": "U",
+                  "steps": 1
+                },
+                {
+                  "piece": "M",
+                  "dir": "L",
+                  "steps": 1
+                },
+                {
+                  "piece": "I",
+                  "dir": "D",
                   "steps": 1
                 },
                 {
@@ -790,7 +558,7 @@
           }
         ]
       },
-      "puzzle_hash": "4a070ea73e60b23f11cf224c7ec28b730b8b4b7544af56a7282b1fb63b2a0e01"
+      "puzzle_hash": "3b55c43c96568cbad8c01419a6ea9a86996cdd24846e007d30a6e7742cad6da8"
     },
     {
       "id": "rush_hour-hard-05",

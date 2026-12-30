@@ -138,14 +138,14 @@ def test_lockout_neutralization_and_no_shared_mutation() -> None:
     originals: dict[str, tuple[dict[str, Any], Any]] = {}
     for gid in ("guess", "blackbox", "bridge_lab", "tangram"):
         pl = reg.get(gid)
-        puz = levels_by_game[gid][0]
+        puz = levels_by_game[gid][-1]
         originals[gid] = (
             copy.deepcopy(puz.payload),
             copy.deepcopy(pl.meta.default_limits),
         )
 
     # 1. guess: >10 wrong proposals keep working and fold trailing empty rows.
-    g_puz = levels_by_game["guess"][0]
+    g_puz = levels_by_game["guess"][-1]
     g_adapter = V2GameAdapter(reg.get("guess"), g_puz)
     secret = list(g_puz.witness["secret_code"])
     wrong_color = "W" if secret[0] != "W" else "R"
@@ -165,7 +165,7 @@ def test_lockout_neutralization_and_no_shared_mutation() -> None:
     assert len(rendered_g.splitlines()) < 25
 
     # 2. blackbox: >24 rays allowed; failed submit preserves rays + marks and lets solver win.
-    bb_puz = levels_by_game["blackbox"][0]
+    bb_puz = levels_by_game["blackbox"][-1]
     bb_adapter = V2GameAdapter(reg.get("blackbox"), bb_puz)
     all_ports = [f"{side}{i}" for side in ("T", "B", "L", "R") for i in range(8)]
     r1 = bb_adapter.execute_plan(
@@ -212,7 +212,7 @@ def test_lockout_neutralization_and_no_shared_mutation() -> None:
     assert win_sub.solved is True
 
     # 3. bridge_lab: single-arg post-init override allows >2 failed submits with numeric diagnostics.
-    bl_puz = levels_by_game["bridge_lab"][0]
+    bl_puz = levels_by_game["bridge_lab"][-1]
     bl_adapter = V2GameAdapter(reg.get("bridge_lab"), bl_puz)
     good_design = bl_puz.witness["tool_calls"][0]["arguments"]["design"]
     # Build a valid-but-overstressed design to trigger quantitative failure >2 times.
@@ -238,7 +238,7 @@ def test_lockout_neutralization_and_no_shared_mutation() -> None:
     assert res_bl_ok.solved is True
 
     # 4. tangram: >3 failed submits keep draft and allow solving on submit #5.
-    tg_puz = levels_by_game["tangram"][0]
+    tg_puz = levels_by_game["tangram"][-1]
     tg_adapter = V2GameAdapter(reg.get("tangram"), tg_puz)
     place_args = tg_puz.witness["tool_calls"][0]["arguments"]
     res_tg_fail = tg_adapter.execute_plan(
@@ -271,7 +271,7 @@ def test_lockout_neutralization_and_no_shared_mutation() -> None:
 
     # Confirm zero mutation to shared PuzzleSpec.payload or plugin.meta.default_limits.
     for gid, (orig_payload, orig_limits) in originals.items():
-        assert levels_by_game[gid][0].payload == orig_payload, f"[{gid}] mutated PuzzleSpec.payload"
+        assert levels_by_game[gid][-1].payload == orig_payload, f"[{gid}] mutated PuzzleSpec.payload"
         assert reg.get(gid).meta.default_limits == orig_limits, f"[{gid}] mutated plugin.meta.default_limits"
 
 
@@ -355,8 +355,8 @@ def test_plan_slicing_16_cap_and_public_specs() -> None:
     assert res_seq.truncated is True
     assert len(res_seq.notices) >= 1
 
-    # Batch array slicing (dominosa 28 pairs -> capped at 16).
-    dom_puz = levels_by_game["dominosa"][0]
+    # Batch array slicing (dominosa hard 28 pairs -> capped at 16).
+    dom_puz = levels_by_game["dominosa"][-1]
     dom_adapter = V2GameAdapter(reg.get("dominosa"), dom_puz)
     all_pairs = dom_puz.witness["tool_calls"][0]["arguments"]["pairs"]
     assert len(all_pairs) == 28
@@ -393,10 +393,10 @@ def test_plan_slicing_16_cap_and_public_specs() -> None:
     tg_state = V2GameAdapter(reg.get("tangram"), levels_by_game["tangram"][0]).render_neutral_state()
     assert "LT1" in tg_state and "2*s2" in tg_state and "('0', '0')" in tg_state
 
-    bb_state = V2GameAdapter(reg.get("blackbox"), levels_by_game["blackbox"][0]).render_neutral_state()
+    bb_state = V2GameAdapter(reg.get("blackbox"), levels_by_game["blackbox"][-1]).render_neutral_state()
     assert "5" in bb_state and "submit" in bb_state.lower()
 
-    mr_state = V2GameAdapter(reg.get("marble_run"), levels_by_game["marble_run"][0]).render_neutral_state()
+    mr_state = V2GameAdapter(reg.get("marble_run"), levels_by_game["marble_run"][-1]).render_neutral_state()
     assert "6x6x5" in mr_state and "Inventory" in mr_state
 
 
@@ -568,7 +568,7 @@ def test_syntax_schemas_category_b_oob_and_guess_snapshot_camera() -> None:
     assert "0..8" in oob.steps[0].feedback
 
     # Spec-11: guess snapshot normalizes max_guesses for Three.js camera compatibility.
-    g_puz = levels_by_game["guess"][0]
+    g_puz = levels_by_game["guess"][-1]
     g_adapter = V2GameAdapter(reg.get("guess"), g_puz)
     assert g_adapter.snapshot(False)["state"]["max_guesses"] == 10
     secret = list(g_puz.witness["secret_code"])
@@ -798,7 +798,7 @@ def test_marble_run_remove_blocks_plan_cap_none_exceeds_old_max_batch() -> None:
     from puregamebench.v2.adapters import V2GameAdapter
 
     reg, levels_by_game = _load_official_registry_and_levels()
-    base_puz = levels_by_game["marble_run"][0]
+    base_puz = levels_by_game["marble_run"][-1]
     payload = copy.deepcopy(base_puz.payload)
     payload["inventory"]["spacer"] = 50
     mr_puz = replace(base_puz, payload=payload)

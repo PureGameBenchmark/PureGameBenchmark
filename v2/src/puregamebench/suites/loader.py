@@ -19,7 +19,7 @@ from puregamebench.core.protocol import (
     compute_puzzle_hash,
 )
 from puregamebench.core.registry import GameRegistry
-from puregamebench.v2.protocol import V2_LEVELS_PER_GAME, V2_SUITE_VERSION
+from puregamebench.v2.protocol import V2_LEVELS_PER_GAME, V2_SUITE_VERSION, V2_TIER_LADDER
 
 SUITE_SCHEMA_VERSION = 1
 TIERS: tuple[Tier, ...] = ("easy", "medium", "hard")
@@ -503,13 +503,16 @@ def verify_suite(
         if require_official_counts:
             if len(puzzles) != expected_per_game:
                 errors.append(
-                    f"[{game_id}] Expected {expected_per_game} hard puzzles, got {len(puzzles)}."
+                    f"[{game_id}] Expected {expected_per_game} puzzles, got {len(puzzles)}."
                 )
-            if counts["hard"] != len(puzzles):
+            expected_tiers = tuple(V2_TIER_LADDER[:expected_per_game])
+            actual_tiers = tuple(p.tier for p in puzzles)
+            if actual_tiers != expected_tiers:
                 errors.append(
-                    f"[{game_id}] Official v2 suite only allows tier 'hard', "
-                    f"got counts={counts}."
+                    f"[{game_id}] Official v2 suite requires tier ladder {list(expected_tiers)}, "
+                    f"got {list(actual_tiers)}."
                 )
+            errors.extend(check_monotonic_tiers(game_id, primaries))
             if ordered_keys != sorted(ordered_keys):
                 errors.append(
                     f"[{game_id}] Official v2 puzzles must be ordered ascending by (primary, id)."

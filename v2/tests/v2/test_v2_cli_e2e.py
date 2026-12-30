@@ -72,7 +72,7 @@ def test_v2_cli_rejects_removed_v1_flags_and_invalid_tier_and_seeds(
                 "--games",
                 "cube",
                 "--tier",
-                "easy",
+                "insane",
                 "--config",
                 str(cfg),
                 "--data-dir",
@@ -81,25 +81,8 @@ def test_v2_cli_rejects_removed_v1_flags_and_invalid_tier_and_seeds(
         )
         == 2
     )
-    assert "hard" in capsys.readouterr().err.lower()
-
-    assert (
-        cli.main(
-            [
-                "run",
-                "--games",
-                "cube",
-                "--tier",
-                "medium",
-                "--config",
-                str(cfg),
-                "--data-dir",
-                str(data_dir),
-            ]
-        )
-        == 2
-    )
-    assert "hard" in capsys.readouterr().err.lower()
+    err_txt = capsys.readouterr().err.lower()
+    assert "easy" in err_txt and "medium" in err_txt and "hard" in err_txt
 
     assert (
         cli.main(
@@ -127,19 +110,21 @@ def test_list_games_and_verify_suite_v2(capsys: pytest.CaptureFixture[str]) -> N
     cube = next(g for g in games_payload if g["id"] == "cube")
     assert cube["pool"] == "core"
     assert [lvl["level_id"] for lvl in cube["levels"]] == [
-        "cube-hard-01",
-        "cube-hard-04",
+        "cube-easy-03",
+        "cube-medium-05",
         "cube-hard-05",
     ]
     assert cube["budgets"] == {
         "max_steps_per_level": 300,
-        "max_reflections_per_episode": 150,
+        "max_reflections_per_episode": 60,
         "plan_cap": 16,
+        "level_wall_clock_cap_sec": 1800,
+        "max_output_tokens": 65536,
     }
 
     assert cli.main(["list-games"]) == 0
     out_txt = capsys.readouterr().out
-    assert "300" in out_txt and "150" in out_txt and "16" in out_txt
+    assert "300" in out_txt and "60" in out_txt and "16" in out_txt and "1800" in out_txt and "65536" in out_txt
 
     assert cli.main(["verify-suite"]) == 0
     verify_out = capsys.readouterr().out
@@ -303,7 +288,7 @@ def test_verify_suite_subset_bridges_and_filtered_resume_preserves_batch_plan(
 ) -> None:
     assert cli.main(["verify-suite", "--games", "bridges"]) == 0
     verify_out = capsys.readouterr().out
-    assert "3 hard levels OK" in verify_out
+    assert "3 ladder levels OK" in verify_out
 
     cfg = _write_config(tmp_path / "config.yaml")
     data_dir = tmp_path / "data"

@@ -4,51 +4,43 @@
   "rules_version": "1.0",
   "suite_type": "official",
   "suite_id": "v2.0",
-  "generated_at": "2026-12-13T16:05:55Z",
+  "generated_at": "2026-12-30T12:32:15Z",
   "puzzles": [
     {
-      "id": "yinyang-hard-01",
+      "id": "yinyang-easy-03",
       "game_id": "yinyang",
-      "tier": "hard",
-      "seed": 115115570,
+      "tier": "easy",
+      "seed": 1870033002,
       "difficulty_metrics": {
-        "primary": 3442,
-        "rows": 10,
-        "cols": 10,
-        "given_count": 33,
-        "empty_count": 67,
-        "clue_ratio": 0.33,
-        "prop_waves": 5,
+        "primary": 1150,
+        "rows": 6,
+        "cols": 6,
+        "given_count": 15,
+        "empty_count": 21,
+        "clue_ratio": 0.4167,
+        "prop_waves": 3,
         "branches": 0
       },
       "payload": {
-        "rows": 10,
-        "cols": 10,
+        "rows": 6,
+        "cols": 6,
         "givens": [
-          "...W....W.",
-          "..B...BB..",
-          "W.......BW",
-          "..W.W.B...",
-          "...W.W.B..",
-          ".W.B..WB.B",
-          "..BB..B...",
-          ".BW.B.WB..",
-          "..B...B.BB",
-          "W........W"
+          "...W.B",
+          ".B.BWB",
+          "W..BW.",
+          ".W..W.",
+          "B.W...",
+          ".BB..."
         ]
       },
       "witness": {
         "solution": [
-          "WWWWWWWWWW",
-          "WBBBBBBBBW",
-          "WBWBWWWWBW",
-          "WBWBWBBBBW",
-          "WBWWWWWBWW",
-          "WWWBWBWBWB",
-          "WBBBBBBBWB",
-          "WBWWBWWBWB",
-          "WBBWBWBBBB",
-          "WWWWWWWWWW"
+          "WWWWWB",
+          "WBBBWB",
+          "WWWBWB",
+          "BWBBWB",
+          "BWWBWB",
+          "BBBBBB"
         ],
         "tool_calls": [
           {
@@ -76,64 +68,19 @@
                   "color": "W"
                 },
                 {
-                  "r": 0,
-                  "c": 5,
-                  "color": "W"
-                },
-                {
-                  "r": 0,
-                  "c": 6,
-                  "color": "W"
-                },
-                {
-                  "r": 0,
-                  "c": 7,
-                  "color": "W"
-                },
-                {
-                  "r": 0,
-                  "c": 9,
-                  "color": "W"
-                },
-                {
                   "r": 1,
                   "c": 0,
                   "color": "W"
                 },
                 {
                   "r": 1,
-                  "c": 1,
+                  "c": 2,
                   "color": "B"
-                },
-                {
-                  "r": 1,
-                  "c": 3,
-                  "color": "B"
-                },
-                {
-                  "r": 1,
-                  "c": 4,
-                  "color": "B"
-                },
-                {
-                  "r": 1,
-                  "c": 5,
-                  "color": "B"
-                },
-                {
-                  "r": 1,
-                  "c": 8,
-                  "color": "B"
-                },
-                {
-                  "r": 1,
-                  "c": 9,
-                  "color": "W"
                 },
                 {
                   "r": 2,
                   "c": 1,
-                  "color": "B"
+                  "color": "W"
                 },
                 {
                   "r": 2,
@@ -142,304 +89,115 @@
                 },
                 {
                   "r": 2,
-                  "c": 3,
-                  "color": "B"
-                },
-                {
-                  "r": 2,
-                  "c": 4,
-                  "color": "W"
-                },
-                {
-                  "r": 2,
-                  "c": 5,
-                  "color": "W"
-                },
-                {
-                  "r": 2,
-                  "c": 6,
-                  "color": "W"
-                },
-                {
-                  "r": 2,
-                  "c": 7,
-                  "color": "W"
-                },
-                {
-                  "r": 3,
-                  "c": 0,
-                  "color": "W"
-                },
-                {
-                  "r": 3,
-                  "c": 1,
-                  "color": "B"
-                },
-                {
-                  "r": 3,
-                  "c": 3,
-                  "color": "B"
-                },
-                {
-                  "r": 3,
                   "c": 5,
                   "color": "B"
                 },
                 {
                   "r": 3,
-                  "c": 7,
-                  "color": "B"
-                },
-                {
-                  "r": 3,
-                  "c": 8,
-                  "color": "B"
-                },
-                {
-                  "r": 3,
-                  "c": 9,
-                  "color": "W"
-                },
-                {
-                  "r": 4,
                   "c": 0,
-                  "color": "W"
-                },
-                {
-                  "r": 4,
-                  "c": 1,
                   "color": "B"
                 },
                 {
-                  "r": 4,
+                  "r": 3,
                   "c": 2,
-                  "color": "W"
-                },
-                {
-                  "r": 4,
-                  "c": 4,
-                  "color": "W"
-                },
-                {
-                  "r": 4,
-                  "c": 6,
-                  "color": "W"
-                },
-                {
-                  "r": 4,
-                  "c": 8,
-                  "color": "W"
-                },
-                {
-                  "r": 4,
-                  "c": 9,
-                  "color": "W"
-                },
-                {
-                  "r": 5,
-                  "c": 0,
-                  "color": "W"
-                },
-                {
-                  "r": 5,
-                  "c": 2,
-                  "color": "W"
-                },
-                {
-                  "r": 5,
-                  "c": 4,
-                  "color": "W"
-                },
-                {
-                  "r": 5,
-                  "c": 5,
                   "color": "B"
                 },
                 {
-                  "r": 5,
-                  "c": 8,
-                  "color": "W"
-                },
-                {
-                  "r": 6,
-                  "c": 0,
-                  "color": "W"
-                },
-                {
-                  "r": 6,
-                  "c": 1,
-                  "color": "B"
-                },
-                {
-                  "r": 6,
-                  "c": 4,
-                  "color": "B"
-                },
-                {
-                  "r": 6,
-                  "c": 5,
-                  "color": "B"
-                },
-                {
-                  "r": 6,
-                  "c": 7,
-                  "color": "B"
-                },
-                {
-                  "r": 6,
-                  "c": 8,
-                  "color": "W"
-                },
-                {
-                  "r": 6,
-                  "c": 9,
-                  "color": "B"
-                },
-                {
-                  "r": 7,
-                  "c": 0,
-                  "color": "W"
-                },
-                {
-                  "r": 7,
+                  "r": 3,
                   "c": 3,
-                  "color": "W"
+                  "color": "B"
                 },
                 {
-                  "r": 7,
+                  "r": 3,
                   "c": 5,
-                  "color": "W"
-                },
-                {
-                  "r": 7,
-                  "c": 8,
-                  "color": "W"
-                },
-                {
-                  "r": 7,
-                  "c": 9,
                   "color": "B"
                 },
                 {
-                  "r": 8,
-                  "c": 0,
-                  "color": "W"
-                },
-                {
-                  "r": 8,
-                  "c": 1,
-                  "color": "B"
-                },
-                {
-                  "r": 8,
-                  "c": 3,
-                  "color": "W"
-                },
-                {
-                  "r": 8,
-                  "c": 4,
-                  "color": "B"
-                },
-                {
-                  "r": 8,
-                  "c": 5,
-                  "color": "W"
-                },
-                {
-                  "r": 8,
-                  "c": 7,
-                  "color": "B"
-                },
-                {
-                  "r": 9,
+                  "r": 4,
                   "c": 1,
                   "color": "W"
                 },
                 {
-                  "r": 9,
-                  "c": 2,
-                  "color": "W"
-                },
-                {
-                  "r": 9,
+                  "r": 4,
                   "c": 3,
-                  "color": "W"
+                  "color": "B"
                 },
                 {
-                  "r": 9,
+                  "r": 4,
                   "c": 4,
                   "color": "W"
                 },
                 {
-                  "r": 9,
+                  "r": 4,
                   "c": 5,
-                  "color": "W"
+                  "color": "B"
                 },
                 {
-                  "r": 9,
-                  "c": 6,
-                  "color": "W"
+                  "r": 5,
+                  "c": 0,
+                  "color": "B"
                 },
                 {
-                  "r": 9,
-                  "c": 7,
-                  "color": "W"
+                  "r": 5,
+                  "c": 3,
+                  "color": "B"
                 },
                 {
-                  "r": 9,
-                  "c": 8,
-                  "color": "W"
+                  "r": 5,
+                  "c": 4,
+                  "color": "B"
+                },
+                {
+                  "r": 5,
+                  "c": 5,
+                  "color": "B"
                 }
               ]
             }
           }
         ]
       },
-      "puzzle_hash": "14a6ac58c020fa4281722d56109bdc87a0112b5a8f6e50873896011932e96559"
+      "puzzle_hash": "d6fa51db7689d0f49f03947924cf6d90a8a6ad2ab23af3e4cebb454a1ee24fcf"
     },
     {
-      "id": "yinyang-hard-02",
+      "id": "yinyang-medium-01",
       "game_id": "yinyang",
-      "tier": "hard",
-      "seed": 469104381,
+      "tier": "medium",
+      "seed": 1142831228,
       "difficulty_metrics": {
-        "primary": 3444,
-        "rows": 10,
-        "cols": 10,
-        "given_count": 34,
-        "empty_count": 66,
-        "clue_ratio": 0.34,
-        "prop_waves": 6,
+        "primary": 2272,
+        "rows": 8,
+        "cols": 8,
+        "given_count": 24,
+        "empty_count": 40,
+        "clue_ratio": 0.375,
+        "prop_waves": 4,
         "branches": 0
       },
       "payload": {
-        "rows": 10,
-        "cols": 10,
+        "rows": 8,
+        "cols": 8,
         "givens": [
-          "..B..W....",
-          ".W.B.....W",
-          "...WWB..W.",
-          ".....W.B..",
-          ".W.W..B.BW",
-          "W...WWB...",
-          "WB....BB..",
-          ".B..BBWWWW",
-          "..B.....B.",
-          "W........."
+          "..B..W..",
+          "B....W.W",
+          ".WB.W...",
+          "BB.WBW.W",
+          "B....W.W",
+          ".BW.B...",
+          ".W...B.W",
+          "......W."
         ]
       },
       "witness": {
         "solution": [
-          "BBBBBWWWWW",
-          "BWWBWWBBBW",
-          "BBWWWBBWWW",
-          "WBBBWWBBBW",
-          "WWBWWBBWBW",
-          "WBBBWWBWWW",
-          "WBWWWBBBBW",
-          "WBWBBBWWWW",
-          "WBBBWBBBBW",
-          "WWWWWWWWWW"
+          "BBBBBWWW",
+          "BWWWBWBW",
+          "BWBWWWBW",
+          "BBBWBWBW",
+          "BWWWBWBW",
+          "BBWBBWBW",
+          "BWWWBBBW",
+          "BBBBBWWW"
         ],
         "tool_calls": [
           {
@@ -477,104 +235,59 @@
                   "color": "W"
                 },
                 {
-                  "r": 0,
-                  "c": 8,
-                  "color": "W"
-                },
-                {
-                  "r": 0,
-                  "c": 9,
-                  "color": "W"
-                },
-                {
                   "r": 1,
-                  "c": 0,
-                  "color": "B"
-                },
-                {
-                  "r": 1,
-                  "c": 2,
-                  "color": "W"
-                },
-                {
-                  "r": 1,
-                  "c": 4,
-                  "color": "W"
-                },
-                {
-                  "r": 1,
-                  "c": 5,
-                  "color": "W"
-                },
-                {
-                  "r": 1,
-                  "c": 6,
-                  "color": "B"
-                },
-                {
-                  "r": 1,
-                  "c": 7,
-                  "color": "B"
-                },
-                {
-                  "r": 1,
-                  "c": 8,
-                  "color": "B"
-                },
-                {
-                  "r": 2,
-                  "c": 0,
-                  "color": "B"
-                },
-                {
-                  "r": 2,
                   "c": 1,
-                  "color": "B"
+                  "color": "W"
                 },
                 {
-                  "r": 2,
+                  "r": 1,
                   "c": 2,
                   "color": "W"
                 },
                 {
-                  "r": 2,
-                  "c": 6,
-                  "color": "B"
-                },
-                {
-                  "r": 2,
-                  "c": 7,
-                  "color": "W"
-                },
-                {
-                  "r": 2,
-                  "c": 9,
-                  "color": "W"
-                },
-                {
-                  "r": 3,
-                  "c": 0,
-                  "color": "W"
-                },
-                {
-                  "r": 3,
-                  "c": 1,
-                  "color": "B"
-                },
-                {
-                  "r": 3,
-                  "c": 2,
-                  "color": "B"
-                },
-                {
-                  "r": 3,
+                  "r": 1,
                   "c": 3,
+                  "color": "W"
+                },
+                {
+                  "r": 1,
+                  "c": 4,
                   "color": "B"
                 },
                 {
-                  "r": 3,
-                  "c": 4,
+                  "r": 1,
+                  "c": 6,
+                  "color": "B"
+                },
+                {
+                  "r": 2,
+                  "c": 0,
+                  "color": "B"
+                },
+                {
+                  "r": 2,
+                  "c": 3,
                   "color": "W"
+                },
+                {
+                  "r": 2,
+                  "c": 5,
+                  "color": "W"
+                },
+                {
+                  "r": 2,
+                  "c": 6,
+                  "color": "B"
+                },
+                {
+                  "r": 2,
+                  "c": 7,
+                  "color": "W"
+                },
+                {
+                  "r": 3,
+                  "c": 2,
+                  "color": "B"
                 },
                 {
                   "r": 3,
@@ -582,48 +295,33 @@
                   "color": "B"
                 },
                 {
-                  "r": 3,
-                  "c": 8,
-                  "color": "B"
-                },
-                {
-                  "r": 3,
-                  "c": 9,
-                  "color": "W"
-                },
-                {
                   "r": 4,
-                  "c": 0,
+                  "c": 1,
                   "color": "W"
                 },
                 {
                   "r": 4,
                   "c": 2,
-                  "color": "B"
+                  "color": "W"
+                },
+                {
+                  "r": 4,
+                  "c": 3,
+                  "color": "W"
                 },
                 {
                   "r": 4,
                   "c": 4,
-                  "color": "W"
-                },
-                {
-                  "r": 4,
-                  "c": 5,
                   "color": "B"
                 },
                 {
                   "r": 4,
-                  "c": 7,
-                  "color": "W"
-                },
-                {
-                  "r": 5,
-                  "c": 1,
+                  "c": 6,
                   "color": "B"
                 },
                 {
                   "r": 5,
-                  "c": 2,
+                  "c": 0,
                   "color": "B"
                 },
                 {
@@ -633,18 +331,23 @@
                 },
                 {
                   "r": 5,
+                  "c": 5,
+                  "color": "W"
+                },
+                {
+                  "r": 5,
+                  "c": 6,
+                  "color": "B"
+                },
+                {
+                  "r": 5,
                   "c": 7,
                   "color": "W"
                 },
                 {
-                  "r": 5,
-                  "c": 8,
-                  "color": "W"
-                },
-                {
-                  "r": 5,
-                  "c": 9,
-                  "color": "W"
+                  "r": 6,
+                  "c": 0,
+                  "color": "B"
                 },
                 {
                   "r": 6,
@@ -659,32 +362,27 @@
                 {
                   "r": 6,
                   "c": 4,
-                  "color": "W"
-                },
-                {
-                  "r": 6,
-                  "c": 5,
                   "color": "B"
                 },
                 {
                   "r": 6,
-                  "c": 8,
+                  "c": 6,
                   "color": "B"
-                },
-                {
-                  "r": 6,
-                  "c": 9,
-                  "color": "W"
                 },
                 {
                   "r": 7,
                   "c": 0,
-                  "color": "W"
+                  "color": "B"
+                },
+                {
+                  "r": 7,
+                  "c": 1,
+                  "color": "B"
                 },
                 {
                   "r": 7,
                   "c": 2,
-                  "color": "W"
+                  "color": "B"
                 },
                 {
                   "r": 7,
@@ -692,88 +390,18 @@
                   "color": "B"
                 },
                 {
-                  "r": 8,
-                  "c": 0,
-                  "color": "W"
-                },
-                {
-                  "r": 8,
-                  "c": 1,
-                  "color": "B"
-                },
-                {
-                  "r": 8,
-                  "c": 3,
-                  "color": "B"
-                },
-                {
-                  "r": 8,
+                  "r": 7,
                   "c": 4,
-                  "color": "W"
-                },
-                {
-                  "r": 8,
-                  "c": 5,
                   "color": "B"
                 },
                 {
-                  "r": 8,
-                  "c": 6,
-                  "color": "B"
-                },
-                {
-                  "r": 8,
-                  "c": 7,
-                  "color": "B"
-                },
-                {
-                  "r": 8,
-                  "c": 9,
-                  "color": "W"
-                },
-                {
-                  "r": 9,
-                  "c": 1,
-                  "color": "W"
-                },
-                {
-                  "r": 9,
-                  "c": 2,
-                  "color": "W"
-                },
-                {
-                  "r": 9,
-                  "c": 3,
-                  "color": "W"
-                },
-                {
-                  "r": 9,
-                  "c": 4,
-                  "color": "W"
-                },
-                {
-                  "r": 9,
+                  "r": 7,
                   "c": 5,
                   "color": "W"
                 },
                 {
-                  "r": 9,
-                  "c": 6,
-                  "color": "W"
-                },
-                {
-                  "r": 9,
+                  "r": 7,
                   "c": 7,
-                  "color": "W"
-                },
-                {
-                  "r": 9,
-                  "c": 8,
-                  "color": "W"
-                },
-                {
-                  "r": 9,
-                  "c": 9,
                   "color": "W"
                 }
               ]
@@ -781,7 +409,7 @@
           }
         ]
       },
-      "puzzle_hash": "f0bc7602161c2f0a7667a738b6d0cb2d2014ee05247250802e8cb115f2f2b678"
+      "puzzle_hash": "27552417eda2157aeb94d1a42b81e1dd860ea43ebe8ce9cc260e374998d59554"
     },
     {
       "id": "yinyang-hard-04",

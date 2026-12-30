@@ -1751,7 +1751,8 @@ class LLMClient:
     ) -> ChatResponse:
         """Send a multi-turn conversation + tool schemas and return normalized ChatResponse."""
         _check_abort(deadline_mono, stop_event)
-        effective = self.config.max_output_tokens or max_tokens or _default_max_tokens(self.config.llm_model)
+        base_max = self.config.max_output_tokens or _default_max_tokens(self.config.llm_model)
+        effective = min(base_max, max_tokens) if max_tokens is not None else base_max
         with _watch_stop_event(self._client, stop_event):
             if self.config.llm_type == "anthropic_message":
                 return self._chat_anthropic(

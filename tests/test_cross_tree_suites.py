@@ -43,10 +43,13 @@ def _sort_key(puzzle: dict[str, object]) -> tuple[float, str]:
     return (float(metrics["primary"]), str(puzzle["id"]))
 
 
-def _expected_v2_top3(v1_puzzles: list[dict[str, object]]) -> list[dict[str, object]]:
-    hard = [p for p in v1_puzzles if p["tier"] == "hard"]
-    top_desc = sorted(hard, key=_sort_key, reverse=True)[:3]
-    return sorted(top_desc, key=_sort_key)
+def _expected_v2_ladder(v1_puzzles: list[dict[str, object]]) -> list[dict[str, object]]:
+    selected: list[dict[str, object]] = []
+    for tier in ("easy", "medium", "hard"):
+        candidates = [p for p in v1_puzzles if p["tier"] == tier]
+        if candidates:
+            selected.append(max(candidates, key=_sort_key))
+    return selected
 
 
 def test_v1_official_suite_remains_intact_330_puzzles() -> None:
@@ -67,7 +70,7 @@ def test_v1_official_suite_remains_intact_330_puzzles() -> None:
     assert total == 330
 
 
-def test_v2_official_suite_is_exact_66_level_top3_hard_slice_of_v1() -> None:
+def test_v2_official_suite_is_exact_66_level_ladder_slice_of_v1() -> None:
     v1_manifest = json.loads((V1_OFFICIAL / "manifest.json").read_text(encoding="utf-8"))
     v2_manifest = json.loads((V2_OFFICIAL / "manifest.json").read_text(encoding="utf-8"))
     ref_data = json.loads((V2_OFFICIAL / "v2_ref_steps.json").read_text(encoding="utf-8"))
@@ -91,10 +94,10 @@ def test_v2_official_suite_is_exact_66_level_top3_hard_slice_of_v1() -> None:
         assert v2_data["suite_id"] == "v2.0"
         assert v2_data["game_id"] == gid
 
-        expected = _expected_v2_top3(v1_data["puzzles"])
+        expected = _expected_v2_ladder(v1_data["puzzles"])
         actual = v2_data["puzzles"]
         assert len(actual) == 3
-        assert actual == expected, f"v2 {gid} puzzles do not match v1 hard Top-3 ascending slice"
+        assert actual == expected, f"v2 {gid} puzzles do not match v1 E/M/H ladder slice"
 
         ref_levels = ref_data["games"][gid]["levels"]
         assert len(ref_levels) == 3
